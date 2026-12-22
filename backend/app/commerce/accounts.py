@@ -50,8 +50,8 @@ async def create_evaluator(
             actor,
             city,
             "Evaluation address",
-            f"Synthetic delivery point, central {city.value}",
-            None,
+            "Synthetic delivery point",
+            f"Central {city.value}",
             source="synthetic",
         )
         await ensure_personal_cart(tx, actor)

@@ -1,19 +1,20 @@
 """The signed-in customer's profile, address and external MCP credentials."""
 
-import json
 import uuid
 from datetime import datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, FastAPI, Request, Response
-from pydantic import Field, StringConstraints, model_validator
+from fastapi import APIRouter, FastAPI, Request
+from pydantic import StringConstraints, model_validator
 from sqlalchemy import text
 
 from app.api.deps import Session, WritingSession
-from app.commerce.policy import normalize_allergens
+from app.commerce.geo import haversine_km
+from app.commerce.policy import SERVICE_RADIUS_KM, normalize_allergens
 from app.commerce.profile import (
     archive_other_city_address,
     ensure_personal_cart,
+    read_street,
     write_address,
     write_profile,
 )
@@ -31,16 +32,12 @@ def _text(limit: int) -> Any:
 
 
 class AddressInput(Strict):
-    label: Annotated[str, _text(64)]
-    detail: Annotated[str, _text(500)]
-    lat: Annotated[float, Field(ge=-90, le=90)] | None = None
-    lng: Annotated[float, Field(ge=-180, le=180)] | None = None
+    """The browser says where, in words. The server alone decides the coordinates."""
 
-    @model_validator(mode="after")
-    def both_or_neither(self) -> "AddressInput":
-        if (self.lat is None) != (self.lng is None):
-            raise ValueError("latitude and longitude go together")
-        return self
+    label: Annotated[str, _text(64)]
+    street: Annotated[str, _text(200)]
+    locality: Annotated[str, _text(100)]
+    city: City
 
 
 class ProfileInput(Strict):
@@ -50,11 +47,20 @@ class ProfileInput(Strict):
     default_budget_paise: Paise
     address: AddressInput | None = None
 
+    @model_validator(mode="after")
+    def address_is_in_the_profile_city(self) -> "ProfileInput":
+        if self.address and self.address.city != self.city:
+            raise ValueError("the delivery address must be in the profile city")
+        return self
+
 
 class AddressView(Strict):
     label: str
-    detail: str
-    location_source: str
+    street: str
+    locality: str
+    city: City
+    revision: int
+    serviceable: bool
 
 
 class ProfileView(Strict):
@@ -62,6 +68,7 @@ class ProfileView(Strict):
     diet: Diet
     allergens: list[Allergen]
     default_budget_paise: int
+    revision: int
     address: AddressView | None
 
 
@@ -69,6 +76,7 @@ class TokenView(Strict):
     id: uuid.UUID
     created_at: datetime
     expires_at: datetime
+    revoked_at: datetime | None
 
 
 class TokenList(Strict):
@@ -90,7 +98,8 @@ async def read_profile(app: FastAPI, actor: uuid.UUID) -> ProfileView | None:
         row = (
             await tx.execute(
                 text(
-                    "SELECT city, diet, allergens, default_budget_paise FROM twiggy.profiles "
+                    "SELECT city, diet, allergens, default_budget_paise, version "
+                    "FROM twiggy.profiles "
                     "WHERE actor_id = :a"
                 ),
                 {"a": actor},
@@ -101,23 +110,32 @@ async def read_profile(app: FastAPI, actor: uuid.UUID) -> ProfileView | None:
         address = (
             await tx.execute(
                 text(
-                    "SELECT label, address_detail, location_source FROM twiggy.addresses "
-                    "WHERE actor_id = :a AND is_default AND archived_at IS NULL"
+                    "SELECT a.label, a.city, a.address_detail, a.lat, a.lng, a.version, "
+                    "c.anchor_lat, c.anchor_lng FROM twiggy.addresses a "
+                    "JOIN twiggy.cities c ON c.name = a.city "
+                    "WHERE a.actor_id = :a AND a.is_default AND a.archived_at IS NULL"
                 ),
                 {"a": actor},
             )
         ).first()
     view = None
     if address:
-        detail = json.loads(app.state.secrets.unseal(address.address_detail))["detail"]
+        street, locality = read_street(app.state.secrets, address.address_detail)
+        distance = haversine_km(address.lat, address.lng, address.anchor_lat, address.anchor_lng)
         view = AddressView(
-            label=address.label, detail=detail, location_source=address.location_source
+            label=address.label,
+            street=street,
+            locality=locality,
+            city=address.city,
+            revision=address.version,
+            serviceable=distance <= SERVICE_RADIUS_KM,
         )
     return ProfileView(
         city=row.city,
         diet=row.diet,
         allergens=row.allergens,
         default_budget_paise=row.default_budget_paise,
+        revision=row.version,
         address=view,
     )
 
@@ -138,17 +156,14 @@ async def put_profile(body: ProfileInput, request: Request, session: WritingSess
         await write_profile(tx, actor, body.city, body.diet, allergens, body.default_budget_paise)
         await archive_other_city_address(tx, actor, body.city)
         if body.address:
-            point = None
-            if body.address.lat is not None and body.address.lng is not None:
-                point = (body.address.lat, body.address.lng)
             await write_address(
                 tx,
                 request.app.state.secrets,
                 actor,
                 body.city,
                 body.address.label,
-                body.address.detail,
-                point,
+                body.address.street,
+                body.address.locality,
             )
         await ensure_personal_cart(tx, actor)
     profile = await read_profile(request.app, actor)
@@ -172,7 +187,7 @@ async def issue(request: Request, session: WritingSession, _: Nothing) -> Issued
     return IssuedToken(id=token_id, token=raw, expires_at=expires_at)
 
 
-@router.delete("/mcp-tokens/{token_id}", status_code=204)
-async def revoke(token_id: uuid.UUID, request: Request, session: WritingSession) -> Response:
-    await revoke_external(request.app.state.db, session.principal, token_id)
-    return Response(status_code=204)
+@router.delete("/mcp-tokens/{token_id}")
+async def revoke(token_id: uuid.UUID, request: Request, session: WritingSession) -> TokenView:
+    row = await revoke_external(request.app.state.db, session.principal, token_id)
+    return TokenView.model_validate(row)

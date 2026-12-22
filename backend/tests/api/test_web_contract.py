@@ -2,7 +2,7 @@
 
 import pytest
 
-from tests.api.test_identity import app_client  # noqa: F401
+from tests.api.test_identity import PROFILE, app_client  # noqa: F401
 from tests.support.app import anonymous, register
 
 BODY = {"email": "contract@example.test", "password": "correct horse battery"}
@@ -72,3 +72,42 @@ async def test_a_signed_in_browser_can_switch_account_with_its_session_token(app
     switched = await client.post("/api/auth/login", json=other, headers=session_headers)
     assert switched.status_code == 200
     assert switched.json()["actor_id"] != first
+
+
+async def test_profile_uses_the_planned_address_and_reports_revisions(app_client):  # noqa: F811
+    app, client = app_client
+    csrf = await register(app, client)
+    saved = await client.put("/api/profile", json=PROFILE, headers=csrf)
+    assert saved.status_code == 200, saved.text
+    body = saved.json()
+    assert body["revision"] == 1
+    assert body["address"] == PROFILE["address"] | {"revision": 1, "serviceable": True}
+
+    again = await client.put("/api/profile", json=PROFILE, headers=csrf)
+    assert again.json()["revision"] == 2 and again.json()["address"]["revision"] == 2
+
+
+@pytest.mark.parametrize(
+    "change",
+    [{"city": "Mumbai"}, {"lat": 18.5, "lng": 73.8}, {"detail": "old shape"}],
+)
+async def test_profile_refuses_another_city_or_client_chosen_precision(app_client, change):  # noqa: F811
+    app, client = app_client
+    csrf = await register(app, client)
+    body = PROFILE | {"address": PROFILE["address"] | change}
+    assert (await client.put("/api/profile", json=body, headers=csrf)).status_code == 422
+
+
+async def test_token_list_and_delete_report_revocation(app_client):  # noqa: F811
+    app, client = app_client
+    csrf = await register(app, client)
+    issued = (await client.post("/api/mcp-tokens", headers=csrf, json={})).json()
+    listed = (await client.get("/api/mcp-tokens")).json()["tokens"]
+    assert listed[0]["revoked_at"] is None
+
+    url = f"/api/mcp-tokens/{issued['id']}"
+    deleted = await client.delete(url, headers=csrf)
+    assert deleted.status_code == 200
+    assert deleted.json()["id"] == issued["id"] and deleted.json()["revoked_at"]
+    assert (await client.delete(url, headers=csrf)).json() == deleted.json()
+    assert (await client.get("/api/mcp-tokens")).json()["tokens"] == [deleted.json()]

@@ -14,7 +14,12 @@ PROFILE = {
     "diet": "veg",
     "allergens": ["moongphali", "Milk"],
     "default_budget_paise": 50000,
-    "address": {"label": "Home", "detail": "12 Test Lane, Baner"},
+    "address": {
+        "label": "Home",
+        "street": "12 Test Lane",
+        "locality": "Baner",
+        "city": "Pune",
+    },
 }
 
 
@@ -148,14 +153,11 @@ async def test_signup_login_profile_and_session(app_client, owner_engine):
     assert saved.status_code == 200, saved.text
     body = (await client.get("/api/profile")).json()
     assert body["allergens"] == ["dairy", "peanut"]
-    assert body["address"] == {
-        "label": "Home",
-        "detail": "12 Test Lane, Baner",
-        "location_source": "locality_anchor",
-    }
+    assert body["address"] == PROFILE["address"] | {"revision": 1, "serviceable": True}
     assert (await client.get("/api/session")).json()["profile_complete"] is True
     stored = await scalar(
-        owner_engine, "SELECT bool_or(address_detail LIKE '%Baner%'::bytea) FROM twiggy.addresses"
+        owner_engine,
+        "SELECT bool_or(address_detail LIKE '%Test Lane%'::bytea) FROM twiggy.addresses",
     )
     assert stored is False
 
@@ -290,7 +292,7 @@ async def test_owner_issues_lists_and_revokes_external_tokens_others_cannot(app_
     body = {"email": "owner@example.test", "password": "correct horse battery"}
     await client.post("/api/auth/login", json=body, headers=await anonymous(client))
     csrf = {"x-csrf-token": (await client.get("/api/session")).json()["csrf_token"]}
-    assert (await client.delete(f"/api/mcp-tokens/{issued['id']}", headers=csrf)).status_code == 204
+    assert (await client.delete(f"/api/mcp-tokens/{issued['id']}", headers=csrf)).status_code == 200
     with pytest.raises(DomainError):
         await resolve_bearer(app.state.db, app.state.secrets, issued["token"])
 
@@ -350,7 +352,7 @@ async def test_cleanup_removes_expired_synthetic_credentials_but_keeps_history(
     assert counts == "(0,1,1)"
 
 
-@pytest.mark.parametrize("field", ["label", "detail"])
+@pytest.mark.parametrize("field", ["label", "street", "locality"])
 async def test_blank_address_text_is_rejected_and_keeps_the_saved_address(app_client, field):
     app, client = app_client
     csrf = await register(app, client)
@@ -358,7 +360,7 @@ async def test_blank_address_text_is_rejected_and_keeps_the_saved_address(app_cl
     blank = PROFILE | {"address": PROFILE["address"] | {field: "   "}}
     assert (await client.put("/api/profile", json=blank, headers=csrf)).status_code == 422
     saved = (await client.get("/api/profile")).json()["address"]
-    assert saved["label"] == "Home" and saved["detail"] == "12 Test Lane, Baner"
+    assert saved["label"] == "Home" and saved["street"] == "12 Test Lane"
 
 
 @pytest.mark.parametrize(

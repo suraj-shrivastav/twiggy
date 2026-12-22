@@ -6,11 +6,8 @@ import uuid
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from app.commerce.geo import haversine_km
-from app.commerce.policy import SERVICE_RADIUS_KM
-from app.core.contracts import Allergen, City, Diet, ErrorCode
+from app.core.contracts import Allergen, City, Diet
 from app.core.crypto import Secrets
-from app.core.errors import DomainError
 
 
 async def write_profile(
@@ -40,35 +37,37 @@ async def write_profile(
     )
 
 
+def read_street(secrets: Secrets, sealed: bytes) -> tuple[str, str]:
+    """Street and locality. Addresses saved before the split hold one `detail` line."""
+    stored = json.loads(secrets.unseal(sealed))
+    return stored.get("street", stored.get("detail", "")), stored.get("locality", "")
+
+
 async def write_address(
     tx: AsyncConnection,
     secrets: Secrets,
     actor: uuid.UUID,
     city: City,
     label: str,
-    detail: str,
-    point: tuple[float, float] | None,
-    source: str | None = None,
+    street: str,
+    locality: str,
+    source: str = "locality_anchor",
 ) -> None:
-    """Replace the default address. Without coordinates the city anchor stands in."""
+    """Replace the default address. The documented city anchor is its delivery point."""
     anchor = (
         await tx.execute(
             text("SELECT anchor_lat, anchor_lng FROM twiggy.cities WHERE name = :c"),
             {"c": city.value},
         )
     ).one()
-    if point is None:
-        point, source = (anchor.anchor_lat, anchor.anchor_lng), source or "locality_anchor"
-    elif haversine_km(point[0], point[1], anchor.anchor_lat, anchor.anchor_lng) > SERVICE_RADIUS_KM:
-        raise DomainError(ErrorCode.INVALID_ARGUMENT, field="address")
     values = {
         "actor": actor,
         "city": city.value,
         "label": label,
-        "detail": secrets.seal(json.dumps({"detail": detail}).encode()),
-        "lat": point[0],
-        "lng": point[1],
-        "source": source or "saved",
+        "detail": secrets.seal(json.dumps({"street": street, "locality": locality}).encode()),
+        "lat": anchor.anchor_lat,
+        "lng": anchor.anchor_lng,
+        "source": source,
     }
     updated = await tx.execute(
         text(

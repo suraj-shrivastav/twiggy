@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.commerce import cart as carts
 from app.commerce import data, orders
-from app.commerce.profile import ensure_personal_cart
+from app.commerce.profile import ensure_personal_cart, read_street
 from app.core.contracts import (
     ErrorCode,
     OrderStatus,
@@ -55,6 +55,7 @@ async def _facts(
     address = customer.address
     if address is None:
         raise DomainError(ErrorCode.INVALID_ARGUMENT, reason="address_required")
+    street, locality = read_street(secrets, address.address_detail)
     profile_version = (
         await tx.execute(
             text("SELECT version FROM twiggy.profiles WHERE actor_id = :a"),
@@ -70,7 +71,9 @@ async def _facts(
         "address_version": address.version,
         "destination": {
             "label": address.label,
-            "detail": json.loads(secrets.unseal(address.address_detail))["detail"],
+            "street": street,
+            "locality": locality,
+            "city": address.city,
             "lat": address.lat,
             "lng": address.lng,
         },

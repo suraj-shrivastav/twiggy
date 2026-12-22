@@ -85,12 +85,10 @@
       },
       "AddressInput": {
         "additionalProperties": false,
+        "description": "The browser says where, in words. The server alone decides the coordinates.",
         "properties": {
-          "detail": {
-            "maxLength": 500,
-            "minLength": 1,
-            "title": "Detail",
-            "type": "string"
+          "city": {
+            "$ref": "#/components/schemas/City"
           },
           "label": {
             "maxLength": 64,
@@ -98,36 +96,24 @@
             "title": "Label",
             "type": "string"
           },
-          "lat": {
-            "anyOf": [
-              {
-                "maximum": 90.0,
-                "minimum": -90.0,
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Lat"
+          "locality": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Locality",
+            "type": "string"
           },
-          "lng": {
-            "anyOf": [
-              {
-                "maximum": 180.0,
-                "minimum": -180.0,
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Lng"
+          "street": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Street",
+            "type": "string"
           }
         },
         "required": [
           "label",
-          "detail"
+          "street",
+          "locality",
+          "city"
         ],
         "title": "AddressInput",
         "type": "object"
@@ -135,23 +121,37 @@
       "AddressView": {
         "additionalProperties": false,
         "properties": {
-          "detail": {
-            "title": "Detail",
-            "type": "string"
+          "city": {
+            "$ref": "#/components/schemas/City"
           },
           "label": {
             "title": "Label",
             "type": "string"
           },
-          "location_source": {
-            "title": "Location Source",
+          "locality": {
+            "title": "Locality",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "serviceable": {
+            "title": "Serviceable",
+            "type": "boolean"
+          },
+          "street": {
+            "title": "Street",
             "type": "string"
           }
         },
         "required": [
           "label",
-          "detail",
-          "location_source"
+          "street",
+          "locality",
+          "city",
+          "revision",
+          "serviceable"
         ],
         "title": "AddressView",
         "type": "object"
@@ -1587,6 +1587,10 @@
           },
           "diet": {
             "$ref": "#/components/schemas/Diet"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
           }
         },
         "required": [
@@ -1594,6 +1598,7 @@
           "diet",
           "allergens",
           "default_budget_paise",
+          "revision",
           "address"
         ],
         "title": "ProfileView",
@@ -2205,12 +2210,25 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
           }
         },
         "required": [
           "id",
           "created_at",
-          "expires_at"
+          "expires_at",
+          "revoked_at"
         ],
         "title": "TokenView",
         "type": "object"
@@ -3407,7 +3425,14 @@
           }
         ],
         "responses": {
-          "204": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenView"
+                }
+              }
+            },
             "description": "Successful Response"
           },
           "422": {

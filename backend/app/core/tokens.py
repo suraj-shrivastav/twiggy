@@ -163,8 +163,8 @@ async def list_external(db: Database, principal: Principal) -> list[dict[str, ob
     async with db.transaction(Role.IDENTITY) as tx:
         rows = await tx.execute(
             text(
-                "SELECT id, created_at, expires_at FROM twiggy.mcp_tokens "
-                "WHERE actor_id = :a AND kind = 'external' AND revoked_at IS NULL "
+                "SELECT id, created_at, expires_at, revoked_at FROM twiggy.mcp_tokens "
+                "WHERE actor_id = :a AND kind = 'external' "
                 "AND expires_at > now() ORDER BY created_at DESC, id LIMIT 50"
             ),
             {"a": principal.actor_id},
@@ -172,18 +172,25 @@ async def list_external(db: Database, principal: Principal) -> list[dict[str, ob
         return [dict(row._mapping) for row in rows]
 
 
-async def revoke_external(db: Database, principal: Principal, token_id: uuid.UUID) -> None:
+async def revoke_external(
+    db: Database, principal: Principal, token_id: uuid.UUID
+) -> dict[str, object]:
+    """Revoking twice reports the first revocation."""
     async with db.transaction(Role.IDENTITY) as tx:
         await gate(tx)
-        revoked = await tx.execute(
-            text(
-                "UPDATE twiggy.mcp_tokens SET revoked_at = now() "
-                "WHERE id = :t AND actor_id = :a AND kind = 'external' AND revoked_at IS NULL"
-            ),
-            {"t": token_id, "a": principal.actor_id},
-        )
-        if not revoked.rowcount:
-            raise DomainError(ErrorCode.NOT_FOUND)
+        row = (
+            await tx.execute(
+                text(
+                    "UPDATE twiggy.mcp_tokens SET revoked_at = coalesce(revoked_at, now()) "
+                    "WHERE id = :t AND actor_id = :a AND kind = 'external' "
+                    "RETURNING id, created_at, expires_at, revoked_at"
+                ),
+                {"t": token_id, "a": principal.actor_id},
+            )
+        ).first()
+    if row is None:
+        raise DomainError(ErrorCode.NOT_FOUND)
+    return dict(row._mapping)
 
 
 async def cleanup_expired(db: Database) -> None:
