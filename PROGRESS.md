@@ -14,7 +14,7 @@ Last updated: 22 December 2026.
 | Agent 1, frontend | Not started (waits for G1 PASS) |
 | Agent 3, AI and MCP | Not started (waits for G1 PASS) |
 
-Live app: https://twiggy-8ja9.onrender.com (database connection still to be fixed)
+Live app: https://twiggy-8ja9.onrender.com
 
 ## Work done
 
@@ -78,12 +78,14 @@ The six review findings, all fixed with regression tests:
 
 22 December: the owner chose a Render free web service instead of Fly, kept awake by an external monitor. Render deployment and stream check are pending.
 
-The Fly app was deleted on 22 December at the owner's request. The Render service is live, but readiness fails until its `DATABASE_URL` uses the Supabase session pooler, because the direct database host is IPv6 only.
+The Fly app was deleted on 22 December at the owner's request. Render readiness passed once `DATABASE_URL` used the Supabase session pooler. The deployed stream check passed (36 of 36 events, 350 s).
+
+New finding: parallel token requests from one address can get 503 (2 s lock timeout), and token calls take 5 to 8 s on the free instance.
 
 ## Next steps for the repository owner
 
-1. Create the Render web service (steps in the [README](README.md)) and add the external monitor.
-2. Ask the agent to verify the deployment and run the stream check.
+1. Find trace `9dec6b5a1a1743179c8f28d6776aebef` in the Render logs, then remove `ENABLE_SSE_SMOKE`.
+2. Add the external monitor for `/api/health/ready`, every 10 minutes, if not done.
 3. Set custom SMTP in Supabase, or wait for the mail limit to reset and use a project team address. Then run the email flows.
 4. After G1 PASS, start Agent 1 and Agent 3. To start them earlier, say so: this overrides the current rule.
 5. Before Agent 3 starts real model calls, provide the AI provider keys.
