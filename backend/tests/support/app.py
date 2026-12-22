@@ -1,5 +1,6 @@
 """A real application on the disposable database, with only Supabase Auth replaced."""
 
+import asyncio
 import uuid
 from contextlib import asynccontextmanager
 
@@ -22,6 +23,8 @@ class FakeAuth:
         self.codes: dict[str, str] = {}
         self.signed_out: list[str] = []
         self.refreshes = 0
+        self.used: set[str] = set()
+        self.refresh_started = asyncio.Event()
         self.expires_in = 3600
 
     async def _user(self, email, password):
@@ -37,7 +40,7 @@ class FakeAuth:
         return ProviderSession(
             user_id=self.users[email][0],
             access_token=f"access-{uuid.uuid4().hex}",
-            refresh_token=f"refresh-{email}",
+            refresh_token=f"refresh-{email}#{uuid.uuid4().hex}",
             expires_in=self.expires_in,
         )
 
@@ -62,9 +65,14 @@ class FakeAuth:
         return self._session(email)
 
     async def refresh(self, refresh_token):
+        """A refresh token works once, and the provider takes a moment to answer."""
         self.refreshes += 1
-        email = refresh_token.removeprefix("refresh-")
-        if email in self.signed_out:
+        email = refresh_token.removeprefix("refresh-").split("#")[0]
+        used = refresh_token in self.used
+        self.used.add(refresh_token)
+        self.refresh_started.set()
+        await asyncio.sleep(0.05)
+        if used or email in self.signed_out:
             raise AuthError("revoked")
         return self._session(email)
 

@@ -3,12 +3,14 @@
 The browser holds one opaque HttpOnly cookie. Provider tokens stay sealed in the database.
 """
 
+import asyncio
 import json
 import secrets as random
 import time
 import uuid
 from dataclasses import dataclass
 from typing import Any
+from weakref import WeakValueDictionary
 
 from fastapi import FastAPI
 from sqlalchemy import text
@@ -111,38 +113,62 @@ async def _read(db: Database, cookie_digest: str) -> Any:
         ).first()
 
 
+# One refresh per session at a time. A refresh token works once, and the single deployed
+# instance makes an in-process lock enough. An entry goes away with its last waiter.
+_refreshing: WeakValueDictionary[uuid.UUID, asyncio.Lock] = WeakValueDictionary()
+
+
+def _due(data: dict[str, Any]) -> bool:
+    return bool(data["expires_at"] - time.time() < REFRESH_MARGIN_SECONDS)
+
+
+async def _refreshed(app: FastAPI, cookie_digest: str, session_id: uuid.UUID) -> Any:
+    """Current provider data, rotating it if still due. None once the session is over."""
+    db: Database = app.state.db
+    secrets: Secrets = app.state.secrets
+    lock = _refreshing.setdefault(session_id, asyncio.Lock())
+    async with lock:
+        row = await _read(db, cookie_digest)  # A request ahead of us may have rotated it.
+        if row is None:
+            return None
+        data = json.loads(secrets.unseal(row.provider_session))
+        if not _due(data):
+            return data
+        provider: AuthProvider = app.state.auth_provider
+        try:
+            fresh = await provider.refresh(data["refresh"])
+        except AuthError:
+            await revoke_session(db, row.id)
+            return None
+        sealed = _sealed(secrets, fresh, data["recovery"])
+        async with db.transaction(Role.IDENTITY) as tx:
+            saved = await tx.execute(
+                text(
+                    "UPDATE twiggy.web_sessions SET provider_session = :new "
+                    "WHERE id = :s AND revoked_at IS NULL AND expires_at > clock_timestamp()"
+                ),
+                {"new": sealed, "s": row.id},
+            )
+        if not saved.rowcount:  # Signed out while the provider was answering.
+            return None
+        return json.loads(secrets.unseal(sealed))
+
+
 async def load_session(app: FastAPI, cookie: str | None) -> WebSession | None:
     """Verify the cookie, refreshing the provider session outside any transaction."""
     if not cookie or len(cookie) > 128:
         return None
     db: Database = app.state.db
     secrets: Secrets = app.state.secrets
-    row = await _read(db, digest(secrets.session, cookie))
+    cookie_digest = digest(secrets.session, cookie)
+    row = await _read(db, cookie_digest)
     if row is None:
         return None
     data = json.loads(secrets.unseal(row.provider_session))
-    if data["expires_at"] - time.time() < REFRESH_MARGIN_SECONDS:
-        provider: AuthProvider = app.state.auth_provider
-        try:
-            fresh = await provider.refresh(data["refresh"])
-        except AuthError:
-            # A competing request may have rotated the token first.
-            latest = await _read(db, digest(secrets.session, cookie))
-            if latest is None or latest.provider_session == row.provider_session:
-                await revoke_session(db, row.id)
-                return None
-            data = json.loads(secrets.unseal(latest.provider_session))
-        else:
-            sealed = _sealed(secrets, fresh, data["recovery"])
-            async with db.transaction(Role.IDENTITY) as tx:
-                await tx.execute(
-                    text(
-                        "UPDATE twiggy.web_sessions SET provider_session = :new "
-                        "WHERE id = :s AND provider_session = :old"
-                    ),
-                    {"new": sealed, "s": row.id, "old": row.provider_session},
-                )
-            data["access"] = fresh.access_token
+    if _due(data):
+        data = await _refreshed(app, cookie_digest, row.id)
+        if data is None:
+            return None
     return WebSession(
         principal=Principal(row.actor_id, row.kind, session_id=row.id),
         csrf_token=csrf_for(secrets, cookie),
