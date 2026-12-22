@@ -172,12 +172,12 @@ def load_source(directory: Path) -> Source:
             "prep_minutes": _whole(row.get("prep_minutes"), 0, 1440),
             "allergen_coverage": coverage,
         }
-        for name in ("rating", "veg_type", "jain_friendly", "spice_level", "prep_minutes"):
-            lack(name, identifier, dish[name])
+        for field in ("rating", "veg_type", "jain_friendly", "spice_level", "prep_minutes"):
+            lack(field, identifier, dish[field])
         lack("allergens", identifier, raw if coverage != "invalid" else None)
         # Embedding input holds only reviewed labels and structured facts.
         reviewed = name_ok and coverage == "known"
-        facts = [name, parent["cuisine"], dish["veg_type"], dish["spice_level"], allergens]
+        facts = [dish["name"], parent["cuisine"], dish["veg_type"], dish["spice_level"], allergens]
         dish["embedding_input_hash"] = (
             hashlib.sha256(json.dumps(facts).encode()).hexdigest() if reviewed else None
         )

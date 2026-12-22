@@ -135,3 +135,16 @@ def test_missing_fields_are_listed_by_source_id(tmp_path):
         assert dishes[0]["id"] in missing[name]
     for name in ("coordinates", "open_hours"):
         assert missing[name] == [restaurants[0]["id"]]
+
+
+def test_a_renamed_dish_changes_its_embedding_input(tmp_path):
+    for name in ("restaurants.json", "dishes.json"):
+        shutil.copy(SEED_DIR / name, tmp_path / name)
+    dishes = json.loads((tmp_path / "dishes.json").read_text())
+    before = load_source(tmp_path).dishes[0]
+    dishes[0]["name"] = "Renamed Thali"
+    (tmp_path / "dishes.json").write_text(json.dumps(dishes))
+    after = load_source(tmp_path).dishes[0]
+    assert after["name"] == "Renamed Thali"
+    assert before["embedding_input_hash"] is not None
+    assert after["embedding_input_hash"] != before["embedding_input_hash"]
