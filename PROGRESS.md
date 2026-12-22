@@ -19,6 +19,10 @@ Live app: https://twiggy-8ja9.onrender.com
 
 ## Work done
 
+### UI concepts, 23 December
+
+Added [three interaction studies](docs/Twiggy-Interaction-Studies.md) covering meal comparison, swaps and simulated approval. Design only. Verify support for proposed cart totals and ETA before displaying savings. Usability testing remains open.
+
 ### Planning and setup
 
 - Reviewed the repository, product plans and seed data.
