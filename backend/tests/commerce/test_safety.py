@@ -1,6 +1,8 @@
 """Regressions for bound constraints, revocation, gate-free reads and keyed approval."""
 
 import asyncio
+import json
+import shutil
 import uuid
 
 import pytest
@@ -22,13 +24,14 @@ from app.core.contracts import (
 from app.core.errors import DomainError
 from app.core.tokens import issue_external, resolve_bearer
 from app.db.gate import gate
+from app.db.import_catalogue import SEED_DIR, import_catalogue
 from app.db.session import Database, Role
 from tests.support.app import register, running_app
-from tests.support.commerce import commerce, customer, open_dishes, rows
+from tests.support.commerce import commerce, customer, has_allergen, open_dishes, rows
 
 
-async def reviewed(shop, me, owner_engine):
-    dish = (await open_dishes(owner_engine, limit=1))[0]
+async def reviewed(shop, me, owner_engine, where="true"):
+    dish = (await open_dishes(owner_engine, limit=1, where=where))[0]
     cart = await shop.add_to_cart(me, AddToCartInput(dish_id=dish.id, quantity=1))
     return await shop.preview_order(me, PreviewOrderInput(cart_id=cart.cart_id))
 
@@ -246,3 +249,69 @@ async def test_a_logout_that_commits_first_stops_queued_web_writes(
             a=me.actor_id,
         )
         assert budget[0][0] == PROFILE["default_budget_paise"]
+
+
+@pytest.mark.parametrize(
+    "change, restore",
+    [
+        (
+            "UPDATE twiggy.restaurants SET is_open = false WHERE id = :r",
+            "UPDATE twiggy.restaurants SET is_open = true WHERE id = :r",
+        ),
+        (
+            "INSERT INTO twiggy.dish_allergens (dish_id, allergen) VALUES (:d, 'shellfish')",
+            "DELETE FROM twiggy.dish_allergens WHERE dish_id = :d AND allergen = 'shellfish'",
+        ),
+    ],
+)
+async def test_an_hours_or_allergen_change_that_commits_first_stops_a_queued_placement(
+    db, owner_engine, change, restore
+):
+    shop = commerce(db)
+    me = await customer(db, allergens=("shellfish",))
+    safe = "d.allergen_coverage = 'known' AND NOT " + has_allergen("shellfish")
+    preview = await reviewed(shop, me, owner_engine, where=safe)
+    item = (await shop.view_cart(me, ViewCartInput())).items[0]
+    restaurant = (await shop.view_cart(me, ViewCartInput())).restaurant_id
+    params = {"r": restaurant, "d": item.dish_id}
+    request = PlaceOrderInput(confirmation_id=preview.confirmation_id)
+    try:
+        with pytest.raises(DomainError) as refused:
+            await queued_behind(owner_engine, change, params, lambda: shop.place_order(me, request))
+    finally:
+        async with owner_engine.begin() as connection:
+            await connection.execute(text(restore), params)
+    assert refused.value.code in ("STALE_PREVIEW", "RESTAURANT_CLOSED", "ALLERGEN_BLOCKED")
+    assert await order_count(owner_engine, me.actor_id) == 0
+
+
+async def test_a_catalogue_import_that_commits_first_stales_a_queued_placement(
+    db, database_urls, owner_engine, tmp_path
+):
+    shop = commerce(db)
+    me = await customer(db)
+    preview = await reviewed(shop, me, owner_engine)
+    dish_id = (await shop.view_cart(me, ViewCartInput())).items[0].dish_id
+    shutil.copytree(SEED_DIR, tmp_path, dirs_exist_ok=True)
+    dishes = json.loads((tmp_path / "dishes.json").read_text())
+    for dish in dishes:
+        if dish["id"] == dish_id:
+            dish["price"] += 1
+    (tmp_path / "dishes.json").write_text(json.dumps(dishes))
+    request = PlaceOrderInput(confirmation_id=preview.confirmation_id)
+    try:
+        async with owner_engine.connect() as holder:
+            transaction = await holder.begin()
+            await gate(holder)
+            imported = asyncio.create_task(import_catalogue(database_urls[0], tmp_path))
+            await waiting_on_gate(owner_engine, 1)
+            placing = asyncio.create_task(shop.place_order(me, request))
+            await waiting_on_gate(owner_engine, 2)
+            await transaction.commit()
+        await imported
+        with pytest.raises(DomainError) as refused:
+            await placing
+    finally:
+        await import_catalogue(database_urls[0], SEED_DIR)
+    assert refused.value.code == "STALE_PREVIEW"
+    assert await order_count(owner_engine, me.actor_id) == 0

@@ -120,3 +120,18 @@ def test_missing_and_malformed_allergens_are_never_known_empty(tmp_path, change,
     dishes[0].update(change)
     (tmp_path / "dishes.json").write_text(json.dumps(dishes))
     assert load_source(tmp_path).dishes[0]["allergen_coverage"] == coverage
+
+
+def test_missing_fields_are_listed_by_source_id(tmp_path):
+    shutil.copytree(SEED_DIR, tmp_path, dirs_exist_ok=True)
+    dishes = json.loads((tmp_path / "dishes.json").read_text())
+    dishes[0].update(veg_type=None, prep_minutes=None, allergens=None)
+    restaurants = json.loads((tmp_path / "restaurants.json").read_text())
+    restaurants[0].update(lat=None, lng=None, open_hours="")
+    (tmp_path / "dishes.json").write_text(json.dumps(dishes))
+    (tmp_path / "restaurants.json").write_text(json.dumps(restaurants))
+    missing = load_source(tmp_path).missing
+    for name in ("veg_type", "prep_minutes", "allergens"):
+        assert dishes[0]["id"] in missing[name]
+    for name in ("coordinates", "open_hours"):
+        assert missing[name] == [restaurants[0]["id"]]

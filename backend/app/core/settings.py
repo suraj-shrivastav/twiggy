@@ -2,8 +2,9 @@
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Self
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT_ENV = Path(__file__).resolve().parents[3] / ".env"
@@ -69,6 +70,31 @@ class Settings(BaseSettings):
     tts_model: str | None = None
     tts_voice: str | None = None
     tts_response_format: str = "mp3"
+
+    def enabled_providers(self) -> set[str]:
+        """A client is on only when it has its own key. Nothing is inherited."""
+        keys = {
+            "llm": self.llm_api_key,
+            "embedding": self.embedding_api_key,
+            "stt": self.stt_api_key,
+            "tts": self.tts_api_key,
+        }
+        return {name for name, key in keys.items() if key}
+
+    @model_validator(mode="after")
+    def enabled_providers_are_complete(self) -> Self:
+        extra = {
+            "embedding": ("provider", "model_revision", "dimensions"),
+            "tts": ("voice", "response_format"),
+        }
+        for name in self.enabled_providers():
+            fields = ("base_url", "model", *extra.get(name, ()))
+            absent = [f"{name}_{f}" for f in fields if not getattr(self, f"{name}_{f}")]
+            if absent:
+                raise ValueError(f"{name} has a key but is missing {', '.join(absent)}")
+            if not getattr(self, f"{name}_base_url").startswith("https://"):
+                raise ValueError(f"{name}_base_url must use https")
+        return self
 
     @field_validator("database_url")
     @classmethod

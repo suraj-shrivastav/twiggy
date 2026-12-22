@@ -1,5 +1,6 @@
 """Built-in Supabase Auth over HTTPS with the publishable key only."""
 
+import re
 import uuid
 from dataclasses import dataclass
 from typing import Any, Protocol
@@ -8,6 +9,9 @@ import httpx
 
 from app.core.contracts import ErrorCode
 from app.core.errors import DomainError
+from app.core.telemetry import event
+
+_CODE = re.compile(r"[a-z0-9_]{1,64}")
 
 
 class AuthError(Exception):
@@ -30,6 +34,15 @@ class AuthProvider(Protocol):
     async def refresh(self, refresh_token: str) -> ProviderSession: ...
     async def update_password(self, access_token: str, password: str) -> None: ...
     async def logout(self, access_token: str) -> None: ...
+
+
+def _refusal_code(response: httpx.Response) -> str:
+    """The provider's own short code. Anything else might echo what the user typed."""
+    try:
+        code = response.json().get("error_code")
+    except (ValueError, AttributeError):
+        return "unknown"
+    return code if isinstance(code, str) and _CODE.fullmatch(code) else "unknown"
 
 
 class SupabaseAuth:
@@ -60,6 +73,11 @@ class SupabaseAuth:
         if response.status_code >= 500:
             raise DomainError(ErrorCode.TEMPORARILY_UNAVAILABLE)
         if response.status_code >= 400:
+            event(
+                "auth_provider_refused",
+                status_code=response.status_code,
+                error_code=_refusal_code(response),
+            )
             raise AuthError(str(response.status_code))
         data: dict[str, Any] = response.json() if response.content else {}
         return data

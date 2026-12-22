@@ -28,6 +28,7 @@ class Source:
     restaurants: list[dict[str, Any]]
     dishes: list[dict[str, Any]]
     quarantined: list[str] = field(default_factory=list)
+    missing: dict[str, list[str]] = field(default_factory=dict)
 
 
 @dataclass
@@ -37,6 +38,7 @@ class Report:
     dishes: int
     closed_restaurants: int
     quarantined: list[str]
+    missing: dict[str, list[str]]
 
 
 def safe_label(raw: object, generic: str) -> tuple[str, bool]:
@@ -97,6 +99,10 @@ def load_source(directory: Path) -> Source:
     cities = {city.value for city in City}
     seen: set[str] = set()
 
+    def lack(name: str, identifier: str, value: object) -> None:
+        if value is None:
+            source.missing.setdefault(name, []).append(identifier)
+
     def unique(identifier: str) -> None:
         if not identifier or identifier in seen:
             raise ImportRejected(f"duplicate or missing id {identifier!r}")
@@ -112,6 +118,8 @@ def load_source(directory: Path) -> Source:
         if not (name_ok and cuisine_ok):
             source.quarantined.append(f"{identifier}:label")
         opens, closes = _hours(row.get("open_hours"))
+        lack("open_hours", identifier, opens)
+        lack("coordinates", identifier, row.get("lat") if row.get("lng") is not None else None)
         source.restaurants.append(
             {
                 "id": identifier,
@@ -164,6 +172,9 @@ def load_source(directory: Path) -> Source:
             "prep_minutes": _whole(row.get("prep_minutes"), 0, 1440),
             "allergen_coverage": coverage,
         }
+        for name in ("rating", "veg_type", "jain_friendly", "spice_level", "prep_minutes"):
+            lack(name, identifier, dish[name])
+        lack("allergens", identifier, raw if coverage != "invalid" else None)
         # Embedding input holds only reviewed labels and structured facts.
         reviewed = name_ok and coverage == "known"
         facts = [name, parent["cuisine"], dish["veg_type"], dish["spice_level"], allergens]
@@ -250,4 +261,5 @@ async def import_catalogue(owner_url: str, directory: Path) -> Report:
         dishes=len(dishes),
         closed_restaurants=sum(not r["is_open"] for r in source.restaurants),
         quarantined=source.quarantined,
+        missing=source.missing,
     )
