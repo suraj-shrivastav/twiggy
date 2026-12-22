@@ -89,6 +89,47 @@ Confirm email is turned off in Supabase for now (owner decision). Signup, login,
 
 `review.md` (17 findings, revision `2f539b7`) was validated, with no fixes made. All 17 describe real behaviour: 12 reproduced, 4 confirmed by reading the code (S4, S5, S7, P3), and P2 rests on an existing test. Fix before Agent 1 and Agent 3 start: P1, P3, P2, P7, P5, S1, S3, S2. The G0 row in the audit is out of date. The full suite passes (196) on the local disposable database.
 
+## Audit fixes, 23 December
+
+All 17 findings are fixed, each with a test that failed first. The suite has 258 tests and passes on the local disposable database. ruff and mypy pass.
+
+| Finding | Fix | Commit |
+| --- | --- | --- |
+| P1 exported address schema | Exporter refuses two models under one name | `dfa5c02` |
+| P7 blank address | Delivery text is trimmed and required | `baf5a53` |
+| P5 stale embedding hash | Hash uses the dish name | `7aa2553`, `a1f4e39` |
+| P9 rounded paise | Exact comparison | `9f5f8bf` |
+| P6 bad cart ID returned 500 | Typed 422 | `fa84b44` |
+| P3 web contract | Session and CSRF, profile and tokens, write preconditions as in master C1 | `3db8f4b`, `b5170b1`, `172c29e` |
+| P2 private cart actions | Web session only | `3532daf` |
+| S1 stale credential | Expiry judged after the gate is won | `0983fe0` |
+| S3 refresh race | One refresh per session | `3f19dd8`, `167fa1b` |
+| S2 password reset | Claimed once, old credentials revoked first | `307802b` |
+| S4 tests changed `twiggy_app` | Per-run login role | `213f2fa` |
+| S5 wide grants | Migration `0003` | `0116fd5` |
+| S7 replay data kept | Migration `0004` and worker cleanup | `f4b7a63` |
+| S8 lost add events | One event per added or increased dish | `8e5df62` |
+| S6 order and history disagree | One database snapshot | `238e1fc` |
+| P8 chat contract | Approval names its prompt; events are typed | `7b5c6d3` |
+| P4 ranking ignored the draft | Draft rules, cap, ETA, city and filters apply | `e2dda5a` |
+
+Migrations `0003` and `0004` are applied to the Supabase development database, and the catalogue is imported again.
+
+**Changes Agent 1 must follow** (the generated `backend/contracts/openapi.json` is current):
+
+- `GET /api/session` returns `authenticated`, `actor_id`, `profile_complete`, `csrf_token`, `features`. Signup, login and recovery send `X-CSRF-Token` too.
+- Login returns the session. Logout returns the signed-out session with `200`.
+- An address is `label`, `street`, `locality`, `city`. The browser sends no coordinates.
+- Adding to the cart sends `If-Match: "<version>"` and `Idempotency-Key`; a stale version is `412`. Editing and cancelling require `idempotency_key`.
+- Deleting an MCP token returns its metadata with `200`.
+
+**Still open after these fixes:**
+
+- Real Supabase recovery and verification emails are untested, so G1 stays blocked.
+- The refresh queue is per process. A second instance would need a database claim.
+- Not covered by the audit: parallel token requests from one address return `503`, and requests take 2 to 7 seconds on Render.
+- Request and response samples for each private route are not written; only the OpenAPI schema is.
+
 ## Next steps for the repository owner
 
 1. Remove `ENABLE_SSE_SMOKE` from Render.
