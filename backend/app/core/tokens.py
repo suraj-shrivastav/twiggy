@@ -91,21 +91,26 @@ async def resolve_bearer(db: Database, secrets: Secrets, raw: str) -> Principal:
 
 async def require_live(tx: AsyncConnection, principal: Principal) -> None:
     """Re-verify the credential under the commerce gate, so a revocation or logout that
-    committed first wins. Requires the identity role."""
+    committed first wins. Requires the identity role.
+
+    Expiry is compared with clock_timestamp(): now() is the start of the transaction, which
+    can be before a long wait for the gate."""
     if principal.token_id is not None:
         query = (
             "SELECT 1 FROM twiggy.mcp_tokens t JOIN twiggy.actors a ON a.id = t.actor_id "
             "LEFT JOIN twiggy.web_sessions s ON s.id = t.session_id "
             "WHERE t.id = :credential AND t.actor_id = :actor AND t.revoked_at IS NULL "
-            "AND t.expires_at > now() AND a.disabled_at IS NULL "
-            "AND (a.expires_at IS NULL OR a.expires_at > now()) "
-            "AND (t.session_id IS NULL OR (s.revoked_at IS NULL AND s.expires_at > now()))"
+            "AND t.expires_at > clock_timestamp() AND a.disabled_at IS NULL "
+            "AND (a.expires_at IS NULL OR a.expires_at > clock_timestamp()) "
+            "AND (t.session_id IS NULL OR "
+            "     (s.revoked_at IS NULL AND s.expires_at > clock_timestamp()))"
         )
     else:
         query = (
             "SELECT 1 FROM twiggy.web_sessions s JOIN twiggy.actors a ON a.id = s.actor_id "
             "WHERE s.id = :credential AND s.actor_id = :actor AND s.revoked_at IS NULL "
-            "AND s.expires_at > now() AND a.disabled_at IS NULL"
+            "AND s.expires_at > clock_timestamp() AND a.disabled_at IS NULL "
+            "AND (a.expires_at IS NULL OR a.expires_at > clock_timestamp())"
         )
     values = {
         "credential": principal.token_id or principal.session_id,
@@ -176,8 +181,7 @@ async def revoke_external(
     db: Database, principal: Principal, token_id: uuid.UUID
 ) -> dict[str, object]:
     """Revoking twice reports the first revocation."""
-    async with db.transaction(Role.IDENTITY) as tx:
-        await gate(tx)
+    async with gated(db, principal, Role.IDENTITY) as tx:
         row = (
             await tx.execute(
                 text(

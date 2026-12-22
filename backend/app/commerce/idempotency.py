@@ -44,7 +44,7 @@ class Retry[Result: BaseModel]:
         row = (
             await tx.execute(
                 text(
-                    "SELECT request_digest, result, expires_at <= now() AS expired "
+                    "SELECT request_digest, result, expires_at <= clock_timestamp() AS expired "
                     "FROM twiggy.idempotency_results WHERE actor_id = :actor "
                     "AND operation = :operation AND key_digest = :key"
                 ),
