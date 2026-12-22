@@ -3,10 +3,10 @@
 import json
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, FastAPI, Request, Response
-from pydantic import Field, model_validator
+from pydantic import Field, StringConstraints, model_validator
 from sqlalchemy import text
 
 from app.api.deps import Session, WritingSession
@@ -25,9 +25,14 @@ from app.db.session import Role
 router = APIRouter(prefix="/api", tags=["profile"])
 
 
+def _text(limit: int) -> Any:
+    """Delivery text must say something; surrounding space is not part of it."""
+    return StringConstraints(strip_whitespace=True, min_length=1, max_length=limit)
+
+
 class AddressInput(Strict):
-    label: Annotated[str, Field(min_length=1, max_length=64)]
-    detail: Annotated[str, Field(min_length=1, max_length=500)]
+    label: Annotated[str, _text(64)]
+    detail: Annotated[str, _text(500)]
     lat: Annotated[float, Field(ge=-90, le=90)] | None = None
     lng: Annotated[float, Field(ge=-180, le=180)] | None = None
 

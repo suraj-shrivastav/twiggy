@@ -339,3 +339,14 @@ async def test_cleanup_removes_expired_synthetic_credentials_but_keeps_history(
         a=actor,
     )
     assert counts == "(0,1,1)"
+
+
+@pytest.mark.parametrize("field", ["label", "detail"])
+async def test_blank_address_text_is_rejected_and_keeps_the_saved_address(app_client, field):
+    app, client = app_client
+    csrf = await register(app, client)
+    assert (await client.put("/api/profile", json=PROFILE, headers=csrf)).status_code == 200
+    blank = PROFILE | {"address": PROFILE["address"] | {field: "   "}}
+    assert (await client.put("/api/profile", json=blank, headers=csrf)).status_code == 422
+    saved = (await client.get("/api/profile")).json()["address"]
+    assert saved["label"] == "Home" and saved["detail"] == "12 Test Lane, Baner"
