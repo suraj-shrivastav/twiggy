@@ -294,7 +294,7 @@ This matrix defines proposed policy behavior, not executable SQL. **R** reads, *
 | Table | Actor-scoped reads | Actor-scoped writes | Restricted operations |
 | --- | --- | --- | --- |
 | actors | Own active identity | None | Identity RIU for verified subject or fresh evaluator. Cleanup U disables expired identities |
-| web_sessions | No direct app read | None | Identity RIU for verified same-actor session or exact cookie lookup. Cleanup D expired unreferenced sessions |
+| web_sessions | No direct app read | None | Identity RI for verified subject or exact cookie lookup. U only of provider data and revocation. Cleanup D expired or revoked sessions |
 | mcp_tokens | Identity projects own metadata only | Identity issues or revokes own scoped token | Identity RIU for exact credential or authorized issuance. Cleanup D expired tokens |
 | eval_rate_hits | None | None | Limiter RI for current source and window. Cleanup D old hits |
 | profiles | Own | Own IU for validated editable fields | Identity I for bootstrap. Validation R limited to involved diners |
@@ -313,7 +313,7 @@ This matrix defines proposed policy behavior, not executable SQL. **R** reads, *
 | order_revisions | Own via order | None directly | Checkout RI append to owned order. Lifecycle R for due order |
 | order_items | Own via revision and order | None directly | Checkout RI for the approved revision. Lifecycle R for due order |
 | order_events | Own via order | None directly | Checkout RI initial state or reapproval. Lifecycle RI actual transition |
-| idempotency_results | None directly | None directly | Replay RI own actor, operation and key after access check. Cleanup D expired entries |
+| idempotency_results | None directly | None directly | Replay RI own actor, operation and key after access check. Cleanup U clears the expired result and keeps the key and fingerprint |
 | conversations | Own | Own IU to start or close | No shared conversation access |
 | chat_turns | Controller R own conversation | Controller IU own turn, restricted state transitions | No other role |
 | approval_prompts | Controller R own thread and confirmation | Controller IU same owner, visible step and conversation | Cleanup U retires expired prompts and clears secret bundle |
