@@ -177,6 +177,8 @@ Render checks, 22 December, service https://twiggy-8ja9.onrender.com:
 - Finding: parallel token requests from one address can get 503, because they queue on one lock with a 2 s timeout. Token calls took 5 to 8 s.
 - G1 also still needs the emailed-link flows.
 
+Web account journey on Render, 22 December, with **Confirm email temporarily off** (owner decision, to be turned on again): signup, wrong password, login, session, profile save, search, cart add and reload, CSRF rejection, logout and old-cookie rejection passed. Verification and recovery links remain unverified. Database-backed calls took 2 to 7 s.
+
 ### Blocked handoff record, 22 December 2026
 
 Code revision `db979f7`. Schema revision `0002`. A2 has implemented B1–B6. G1 stays BLOCKED on the G0 stream check and on the emailed-link flows.

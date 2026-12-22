@@ -83,11 +83,13 @@ The Fly app was deleted on 22 December at the owner's request. Render readiness 
 
 New finding: parallel token requests from one address can get 503 (2 s lock timeout), and token calls take 5 to 8 s on the free instance.
 
+Confirm email is turned off in Supabase for now (owner decision). Signup, login, profile, search, cart and logout passed on Render. Turn it on again before submission. The checks left synthetic `twiggy-check-…@example.com` accounts in the project.
+
 ## Next steps for the repository owner
 
 1. Remove `ENABLE_SSE_SMOKE` from Render.
 2. Add the external monitor for `/api/health/ready`, every 10 minutes, if not done.
-3. Set custom SMTP in Supabase, or wait for the mail limit to reset and use a project team address. Then run the email flows.
+3. Before submission: turn Confirm email on, set up mail delivery and run verification and recovery.
 4. After G1 PASS, start Agent 1 and Agent 3. To start them earlier, say so: this overrides the current rule.
 5. Before Agent 3 starts real model calls, provide the AI provider keys.
 
