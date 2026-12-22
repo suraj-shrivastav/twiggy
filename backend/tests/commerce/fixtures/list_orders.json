@@ -1,0 +1,20 @@
+{
+  "orders": [
+    {
+      "order_id": "order-1",
+      "status": "DELIVERED",
+      "placed_at": "2026-12-22T12:00:00Z",
+      "scheduled_for": null,
+      "restaurant_id": "R001",
+      "restaurant_name": "Sample Kitchen",
+      "items": [
+        {
+          "dish_id": "D0001",
+          "quantity": 2
+        }
+      ],
+      "total_paise": 40000
+    }
+  ],
+  "next_cursor": null
+}

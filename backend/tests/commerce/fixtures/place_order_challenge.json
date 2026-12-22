@@ -1,0 +1,7 @@
+{
+  "outcome": "HIGH_VALUE_CONFIRMATION_REQUIRED",
+  "order": null,
+  "high_value_challenge": "sample-challenge",
+  "total_paise": 250000,
+  "expires_at": "2026-12-22T12:05:00Z"
+}

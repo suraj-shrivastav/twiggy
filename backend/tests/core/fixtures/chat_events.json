@@ -1,0 +1,254 @@
+[
+  {
+    "turn_id": "00000000-0000-4000-8000-000000000001",
+    "conversation_id": "00000000-0000-4000-8000-000000000001",
+    "seq": 1,
+    "type": "tool_started",
+    "payload": {
+      "call_id": "c1",
+      "label": "Searching menus"
+    }
+  },
+  {
+    "turn_id": "00000000-0000-4000-8000-000000000001",
+    "conversation_id": "00000000-0000-4000-8000-000000000001",
+    "seq": 2,
+    "type": "tool_finished",
+    "payload": {
+      "call_id": "c1",
+      "label": "Searching menus",
+      "outcome": "success"
+    }
+  },
+  {
+    "turn_id": "00000000-0000-4000-8000-000000000001",
+    "conversation_id": "00000000-0000-4000-8000-000000000001",
+    "seq": 3,
+    "type": "text_delta",
+    "payload": {
+      "text": "Here is a match"
+    }
+  },
+  {
+    "turn_id": "00000000-0000-4000-8000-000000000001",
+    "conversation_id": "00000000-0000-4000-8000-000000000001",
+    "seq": 4,
+    "type": "recommendations",
+    "payload": {
+      "recommendation_id": "rec-sample",
+      "cards": [
+        {
+          "restaurant": {
+            "restaurant_id": "R001",
+            "name": "Chaat Hub 1",
+            "city": "Bengaluru",
+            "cuisine": "South Indian",
+            "rating": 4.7,
+            "is_open": true
+          },
+          "dish": {
+            "dish_id": "D0001",
+            "name": "Mysore Masala Dosa",
+            "veg_type": "veg",
+            "jain_friendly": false,
+            "spice_level": 4,
+            "allergens": [],
+            "price_paise": 34300,
+            "prep_minutes": 10,
+            "eta_minutes": 22,
+            "availability": "AVAILABLE"
+          },
+          "rank": 1,
+          "reason": "Spicy and within budget"
+        }
+      ]
+    }
+  },
+  {
+    "turn_id": "00000000-0000-4000-8000-000000000001",
+    "conversation_id": "00000000-0000-4000-8000-000000000001",
+    "seq": 5,
+    "type": "cart_updated",
+    "payload": {
+      "cart": {
+        "cart_id": "cart-sample",
+        "cart_version": 2,
+        "restaurant_id": "R001",
+        "items": [
+          {
+            "dish_id": "D0001",
+            "name": "Mysore Masala Dosa",
+            "quantity": 1,
+            "unit_price_paise": 34300,
+            "line_total_paise": 34300
+          }
+        ],
+        "subtotal_paise": 34300,
+        "fees_paise": 0,
+        "total_paise": 34300,
+        "eta_minutes": 22,
+        "constraints": {
+          "diet": "veg",
+          "excluded_allergens": [
+            "peanut"
+          ]
+        },
+        "max_total_paise": 50000,
+        "blockers": []
+      }
+    }
+  },
+  {
+    "turn_id": "00000000-0000-4000-8000-000000000001",
+    "conversation_id": "00000000-0000-4000-8000-000000000001",
+    "seq": 6,
+    "type": "replacement_required",
+    "payload": {
+      "offer_ref": "offer-sample",
+      "cart_id": "cart-sample",
+      "expected_cart_version": 2,
+      "restaurant_id": "R002",
+      "expires_at": "2026-12-22T13:35:00Z"
+    }
+  },
+  {
+    "turn_id": "00000000-0000-4000-8000-000000000001",
+    "conversation_id": "00000000-0000-4000-8000-000000000001",
+    "seq": 7,
+    "type": "review_required",
+    "payload": {
+      "display_ref": "view-1",
+      "step": "review",
+      "cart": {
+        "cart_id": "cart-sample",
+        "cart_version": 2,
+        "restaurant_id": "R001",
+        "items": [
+          {
+            "dish_id": "D0001",
+            "name": "Mysore Masala Dosa",
+            "quantity": 1,
+            "unit_price_paise": 34300,
+            "line_total_paise": 34300
+          }
+        ],
+        "subtotal_paise": 34300,
+        "fees_paise": 0,
+        "total_paise": 34300,
+        "eta_minutes": 22,
+        "constraints": {
+          "diet": "veg",
+          "excluded_allergens": [
+            "peanut"
+          ]
+        },
+        "max_total_paise": 50000,
+        "blockers": []
+      },
+      "address": {
+        "label": "Home",
+        "street": "1 Sample Road",
+        "locality": "Indiranagar",
+        "city": "Bengaluru"
+      },
+      "destination_label": "Home",
+      "expires_at": "2026-12-22T13:35:00Z",
+      "delivery_window": null
+    }
+  },
+  {
+    "turn_id": "00000000-0000-4000-8000-000000000001",
+    "conversation_id": "00000000-0000-4000-8000-000000000001",
+    "seq": 8,
+    "type": "review_required",
+    "payload": {
+      "display_ref": "view-2",
+      "step": "high_value",
+      "cart": {
+        "cart_id": "cart-sample",
+        "cart_version": 2,
+        "restaurant_id": "R001",
+        "items": [
+          {
+            "dish_id": "D0001",
+            "name": "Mysore Masala Dosa",
+            "quantity": 1,
+            "unit_price_paise": 34300,
+            "line_total_paise": 34300
+          }
+        ],
+        "subtotal_paise": 34300,
+        "fees_paise": 0,
+        "total_paise": 34300,
+        "eta_minutes": 22,
+        "constraints": {
+          "diet": "veg",
+          "excluded_allergens": [
+            "peanut"
+          ]
+        },
+        "max_total_paise": 50000,
+        "blockers": []
+      },
+      "address": {
+        "label": "Home",
+        "street": "1 Sample Road",
+        "locality": "Indiranagar",
+        "city": "Bengaluru"
+      },
+      "destination_label": "Home",
+      "expires_at": "2026-12-22T13:35:00Z",
+      "delivery_window": null
+    }
+  },
+  {
+    "turn_id": "00000000-0000-4000-8000-000000000001",
+    "conversation_id": "00000000-0000-4000-8000-000000000001",
+    "seq": 9,
+    "type": "order_updated",
+    "payload": {
+      "order": {
+        "order_id": "order-sample",
+        "restaurant_id": "R001",
+        "items": [
+          {
+            "dish_id": "D0001",
+            "name": "Mysore Masala Dosa",
+            "quantity": 1,
+            "unit_price_paise": 34300,
+            "line_total_paise": 34300
+          }
+        ],
+        "total_paise": 34300,
+        "status": "PLACED",
+        "created_at": "2026-12-22T13:30:00Z",
+        "updated_at": "2026-12-22T13:30:00Z",
+        "placed_at": "2026-12-22T13:30:00Z",
+        "delivery_window": null,
+        "can_cancel": true
+      }
+    }
+  },
+  {
+    "turn_id": "00000000-0000-4000-8000-000000000001",
+    "conversation_id": "00000000-0000-4000-8000-000000000001",
+    "seq": 10,
+    "type": "error",
+    "payload": {
+      "error": {
+        "code": "CART_CONFLICT",
+        "message": "The cart changed. Refresh and retry."
+      },
+      "recoverable": true
+    }
+  },
+  {
+    "turn_id": "00000000-0000-4000-8000-000000000001",
+    "conversation_id": "00000000-0000-4000-8000-000000000001",
+    "seq": 11,
+    "type": "done",
+    "payload": {
+      "state": "completed"
+    }
+  }
+]

@@ -1,0 +1,80 @@
+"""Startup-validated configuration. AI provider settings are optional until Genie runs."""
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+ROOT_ENV = Path(__file__).resolve().parents[3] / ".env"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=ROOT_ENV, env_ignore_empty=True, extra="ignore", hide_input_in_errors=True
+    )
+
+    app_env: str = "development"
+    app_base_url: str = "http://localhost:3000"
+    api_base_url: str = "http://localhost:8000"
+    app_timezone: str = "Asia/Kolkata"
+    log_level: str = "INFO"
+    sse_keepalive_seconds: float = Field(default=20, gt=0)
+    enable_sse_smoke: bool = False
+
+    database_url: SecretStr | None = None
+
+    supabase_url: str | None = None
+    supabase_publishable_key: SecretStr | None = None
+    supabase_auth_redirect_url: str = "http://localhost:3000/api/auth/callback"
+
+    session_secret: SecretStr | None = None
+    csrf_secret: SecretStr | None = None
+    token_digest_secret: SecretStr | None = None
+    data_encryption_key: SecretStr | None = None
+    data_encryption_key_version: int = 1
+    rate_limit_ip_secret: SecretStr | None = None
+
+    mcp_server_url: str = "http://localhost:8000/mcp"
+    mcp_allowed_origins: str = "http://localhost:3000,http://localhost:8000"
+    mcp_external_token_ttl_seconds: int = Field(default=86400, gt=0, le=86400)
+    mcp_delegated_token_ttl_seconds: int = Field(default=600, gt=0, le=600)
+    eval_token_ttl_seconds: int = Field(default=86400, gt=0, le=86400)
+    eval_token_limit_per_minute: int = Field(default=30, gt=0)
+    eval_token_limit_per_hour: int = Field(default=120, gt=0)
+
+    sim_accepted_minutes: int = Field(default=2, ge=0)
+    sim_preparing_minutes: int = Field(default=5, ge=0)
+    sim_out_for_delivery_minutes: int = Field(default=10, ge=0)
+    sim_delivered_minutes: int = Field(default=16, ge=0)
+
+    llm_base_url: str | None = None
+    llm_api_key: SecretStr | None = None
+    llm_model: str | None = None
+    embedding_provider: str | None = None
+    embedding_base_url: str | None = None
+    embedding_api_key: SecretStr | None = None
+    embedding_model: str | None = None
+    embedding_model_revision: str | None = None
+    embedding_dimensions: int | None = Field(default=None, gt=0)
+    embedding_send_dimensions: bool = False
+    stt_base_url: str | None = None
+    stt_api_key: SecretStr | None = None
+    stt_model: str | None = None
+    tts_base_url: str | None = None
+    tts_api_key: SecretStr | None = None
+    tts_model: str | None = None
+    tts_voice: str | None = None
+    tts_response_format: str = "mp3"
+
+    @field_validator("database_url")
+    @classmethod
+    def database_url_uses_asyncpg(cls, value: SecretStr | None) -> SecretStr | None:
+        if value and not value.get_secret_value().startswith("postgresql+asyncpg://"):
+            raise ValueError("database URL must start with postgresql+asyncpg://")
+        return value
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

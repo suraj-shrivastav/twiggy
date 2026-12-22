@@ -1,0 +1,27 @@
+{
+  "cart_id": "cart-1",
+  "cart_version": 1,
+  "restaurant_id": "R001",
+  "items": [
+    {
+      "dish_id": "D0001",
+      "name": "Sample Dosa",
+      "quantity": 2,
+      "unit_price_paise": 18000,
+      "line_total_paise": 36000,
+      "diner_membership_id": null
+    }
+  ],
+  "subtotal_paise": 36000,
+  "fees_paise": 4000,
+  "total_paise": 40000,
+  "eta_minutes": 40,
+  "constraints": {
+    "diet": "veg",
+    "excluded_allergens": null,
+    "max_eta_minutes": null,
+    "max_total_paise": null
+  },
+  "max_total_paise": 60000,
+  "blockers": []
+}

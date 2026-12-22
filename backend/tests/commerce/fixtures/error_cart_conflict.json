@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "CART_CONFLICT",
+    "message": "The cart changed. Refresh and retry."
+  }
+}

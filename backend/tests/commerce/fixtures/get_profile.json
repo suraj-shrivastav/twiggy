@@ -1,0 +1,9 @@
+{
+  "city": "Bengaluru",
+  "diet": "veg",
+  "allergens": [
+    "peanut"
+  ],
+  "default_budget_paise": 60000,
+  "has_delivery_address": true
+}

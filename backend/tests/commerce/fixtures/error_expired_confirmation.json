@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "EXPIRED_CONFIRMATION",
+    "message": "The confirmation expired. Review the order again."
+  }
+}

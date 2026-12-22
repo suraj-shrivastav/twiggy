@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "STALE_PREVIEW",
+    "message": "The preview is out of date. Review the order again."
+  }
+}

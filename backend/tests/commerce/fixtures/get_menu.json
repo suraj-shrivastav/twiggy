@@ -1,0 +1,27 @@
+{
+  "restaurant": {
+    "restaurant_id": "R001",
+    "name": "Sample Kitchen",
+    "city": "Bengaluru",
+    "cuisine": "South Indian",
+    "rating": 4.4,
+    "is_open": true
+  },
+  "dishes": [
+    {
+      "dish_id": "D0001",
+      "name": "Sample Dosa",
+      "veg_type": "veg",
+      "jain_friendly": false,
+      "spice_level": 2,
+      "allergens": [
+        "dairy"
+      ],
+      "price_paise": 18000,
+      "prep_minutes": 15,
+      "eta_minutes": 40,
+      "availability": "AVAILABLE"
+    }
+  ],
+  "next_cursor": null
+}
