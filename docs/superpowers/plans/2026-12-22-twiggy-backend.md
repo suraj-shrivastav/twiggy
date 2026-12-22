@@ -1,6 +1,6 @@
 # Agent 2 — Backend and core services implementation plan
 
-> For future agent work, use the executing-plans skill. B1–B6 are implemented; G1 is BLOCKED. Ticked boxes have direct code and test evidence; unticked ones are partial, unverified or later work: see the [blocked handoff record](2026-12-22-twiggy-master.md#blocked-handoff-record-22-december-2026). Use the [master plan](2026-12-22-twiggy-master.md) for shared contracts C1–C3, gates G0–G5 and coordination.
+> For future agent work, use the executing-plans skill. B1–B6 are implemented; G1 passed on 23 December with a recovery-mail waiver. Ticked boxes have direct code and test evidence; unticked ones are partial, unverified or later work: see the [handoff record](2026-12-22-twiggy-master.md#g1-handoff-record-23-december-2026). Use the [master plan](2026-12-22-twiggy-master.md) for shared contracts C1–C3, gates G0–G5 and coordination.
 
 **Goal** — Deliver isolated commerce and order processing, run the shared environment and integrate one deployable release.
 

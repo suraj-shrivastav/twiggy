@@ -148,7 +148,7 @@ A2 owns server settings in [the template](../../../.env.example). No live AI key
 
 ## Foundation handoff
 
-**Current status — G1 BLOCKED (22 December 2026).** See the [blocked handoff record](#blocked-handoff-record-22-december-2026). A1 and A3 wait for PASS. A2 owns this decision and the ledger below. Complete B1–B6 and the [backend verification checklist](2026-12-22-twiggy-backend.md#foundation-verification) on a reproducible build. G0 provides deployment evidence. G1 requires every row below to pass.
+**Current status — G1 PASS (23 December 2026), with one waiver.** See the [handoff record](#g1-handoff-record-23-december-2026). A1 and A3 are released. The owner waived the real-mailbox recovery test. A2 owns this decision and the ledger below. Complete B1–B6 and the [backend verification checklist](2026-12-22-twiggy-backend.md#foundation-verification) on a reproducible build. G0 provides deployment evidence. G1 requires every row below to pass.
 
 | Required completion | Evidence A2 must attach before releasing A1 and A3 |
 | --- | --- |
@@ -178,6 +178,51 @@ Render checks, 22 December, service https://twiggy-8ja9.onrender.com:
 - G1 also still needs the emailed-link flows.
 
 Web account journey on Render, 22 December, with **Confirm email temporarily off** (owner decision, to be turned on again): signup, wrong password, login, session, profile save, search, cart add and reload, CSRF rejection, logout and old-cookie rejection passed. Verification and recovery links remain unverified. Database-backed calls took 2 to 7 s.
+
+### G1 handoff record, 23 December 2026
+
+**G1 PASS.** Agent 1 and Agent 3 start from this revision. The owner starts them.
+
+| Item | Value |
+| --- | --- |
+| Build | Code revision `e2dda5a` (later commits change documents only) |
+| Schema revision | `0004`, pgvector 0.8.2 |
+| API | https://twiggy-8ja9.onrender.com; local `http://localhost:8000` |
+| OpenAPI | `backend/contracts/openapi.json`, served at `/api/openapi.json` |
+| Ports | API 8000, local frontend 3000, local test database 54329 |
+| Environment key names | [.env.example](../../../.env.example) |
+| Setup, test and evaluator token commands | [README](../../../README.md) |
+| Clock | Tests inject it through `Commerce(clock=...)`; the app uses `APP_TIMEZONE` |
+| Synthetic fixtures | `POST /api/eval/token` creates a new customer; samples in `backend/tests/commerce/fixtures/` and `backend/tests/core/fixtures/` |
+| Embedding contract | [Semantic search handoff](#semantic-search-handoff); vector fixture in `backend/tests/core/test_pgvector.py` |
+
+**Evidence, 23 December:**
+
+- `uv run pytest -q`: 258 passed. `ruff check`, `ruff format --check` and `mypy app scripts` (46 files) are clean.
+- The Docker image builds.
+- A new local database, migrated from empty and imported twice: 6 cities, 120 restaurants, 3,000 dishes, 9 closures, 0 quarantined, no missing fields. Coverage by city is in the 22 December record below.
+- Hosted database, read only: revision `0004`, 21 of 21 tables with forced RLS, no schema usage for `anon` or `authenticated`, same catalogue counts.
+- Row-level security, roles and grants: `test_rls.py` and `test_grants.py` against local PostgreSQL.
+- Deployed stream: 36 of 36 events on one connection, 350 s, trace `ed00718c823940c9a35b53c8aac8f363`. The matching server log for this run was not collected; the owner supplied it for the earlier run.
+- Deployed evaluator route: two distinct tokens; an unknown allergen is rejected with `422`.
+- Real mailbox: signup and verification passed on the deployed app with Confirm email on; the link returned `?auth=verified`.
+
+**Waiver (owner, 23 December):** password recovery and reset are not tested with a real mailbox. The Supabase built-in mailer's limit stopped the attempt. Both are covered by `backend/tests/api/test_password_reset.py` with a fake provider.
+
+**Custom SMTP (owner, 23 December): to be added.** The built-in mailer delivers only to Supabase team members, so with Confirm email on, other users cannot sign up until then. After adding it, run recovery and reset on the deployed app.
+
+**Known nonblocking gaps:**
+
+- No request and response example per private route.
+- Parallel token requests from one address can return `503`; accepted by the owner for now.
+- Database-backed requests take 2 to 8 s on the free instance.
+- The session refresh lock is per process.
+- `PRIVATE_EVAL_TOKEN_LIMIT_*` are ignored.
+- Unticked items in the backend plan are partial or lack direct evidence.
+
+**For Agent 1:** the email link returns to `/?auth=verified`, `/?auth=reset` or `/?auth=sign_in`. Writes send `X-CSRF-Token` from `GET /api/session`, including signup, login and recovery.
+
+**Time:** B1–B6 on 22 December; audit fixes and G1 on 23 December. Two days remain to the assumed submission on 25 December. Each workstream now estimates G2–G5.
 
 ### Blocked handoff record, 22 December 2026
 
@@ -238,7 +283,7 @@ All boxes start open. A2 records date, status, build revision, evidence location
 | G5 · Final candidate | F8, B9 and I8 after baseline stabilization and any enabled extras. | A2 verifies final public URLs and setup. A1 repeats the browser journey on the candidate. A3 reruns both MCP modes, supplied evals and safety cases. The human owner checks publication and submission status. |
 
 - [x] G0 · A2 verified the Docker deployment, SSE duration and trace
-- [ ] G1 · A2 recorded PASS with the complete commerce handoff and released A1 and A3
+- [x] G1 · A2 recorded PASS with the complete commerce handoff and released A1 and A3
 - [ ] G2 · Both MCP modes and checkout safety verified
 - [ ] G3 · Real chat, recovery, first scored run and safety gate verified
 - [ ] G4 · Enabled extras verified or deferrals recorded

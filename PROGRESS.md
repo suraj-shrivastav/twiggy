@@ -10,10 +10,10 @@ Last updated: 23 December 2026.
 | --- | --- |
 | Agent 2, backend B1–B6 | Implemented, committed, pushed and deployed |
 | Gate G0 | Passed on Render |
-| Gate G1 | **BLOCKED**: emailed-link flows |
-| Agent 2, B7–B9 | Not started (after G1) |
-| Agent 1, frontend | Not started (waits for G1 PASS) |
-| Agent 3, AI and MCP | Not started (waits for G1 PASS) |
+| Gate G1 | **PASS** on 23 December; recovery mail test waived |
+| Agent 2, B7–B9 | Not started |
+| Agent 1, frontend | Released, not started |
+| Agent 3, AI and MCP | Released, not started |
 
 Live app: https://twiggy-8ja9.onrender.com
 
@@ -129,18 +129,24 @@ Deployed on Render. Readiness reports database and schema `ok`. A live web journ
 
 - Real Supabase recovery and verification emails are untested, so G1 stays blocked.
 - The refresh queue is per process. A second instance would need a database claim.
-- Not covered by the audit: parallel token requests from one address return `503`, and requests take 2 to 7 seconds on Render.
+- Not covered by the audit: parallel token requests from one address return `503`, and requests take 2 to 7 seconds on Render. The owner accepted the parallel `503` for now (23 December), assuming one signup is used from one device.
 - Request and response samples for each private route are not written; only the OpenAPI schema is.
+
+## G1 PASS, 23 December
+
+Signup and verification passed with a real mailbox. The owner waived the recovery test and accepted the parallel token `503`. Tests (258), lint, types, image build, fresh import, hosted database audit, stream check and evaluator tokens were re-run. Details are in the [handoff record](docs/superpowers/plans/2026-12-22-twiggy-master.md#g1-handoff-record-23-december-2026).
+
+**Custom SMTP will be added.** Until then, only Supabase team members receive mail, so other users cannot sign up while Confirm email is on.
 
 ## Next steps for the repository owner
 
-1. Remove `ENABLE_SSE_SMOKE` from Render.
-2. Add the external monitor for `/api/health/ready`, every 10 minutes, if not done.
-3. Before submission: turn Confirm email on, set up mail delivery and run verification and recovery.
-4. After G1 PASS, start Agent 1 and Agent 3. To start them earlier, say so: this overrides the current rule.
+1. Start Agent 1 (frontend) and Agent 3 (AI and MCP).
+2. Before submission: add custom SMTP, then run recovery and reset on the deployed app.
+3. Remove `ENABLE_SSE_SMOKE` from Render.
+4. Add the external monitor for `/api/health/ready`, every 10 minutes, if not done.
 5. Before Agent 3 starts real model calls, provide the AI provider keys.
 
-Submission is assumed for 25 December. The proposed latest G1 handoff is 23 December.
+Submission is assumed for 25 December. 
 
 ## Obstacles during Agent 2's work
 
