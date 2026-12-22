@@ -1,5 +1,6 @@
 # The app name is chosen at launch: fly deploy --app <name>
-primary_region = "bom"
+# Next to the database (AWS Europe). Each request makes many round trips to it.
+primary_region = "lhr"
 
 [build]
   dockerfile = "Dockerfile"

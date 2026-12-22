@@ -22,11 +22,17 @@ class Role(StrEnum):
 
 
 async def assume(connection: AsyncConnection, role: Role, actor_id: uuid.UUID | None) -> None:
-    """Switch role and actor for the rest of the current transaction only."""
-    await connection.execute(text(f"SET LOCAL ROLE {Role(role).value}"))
+    """Switch role and actor for the rest of the current transaction only.
+
+    One statement, because every round trip to a hosted database is felt by the customer.
+    The settings are transaction-local, the same as SET LOCAL.
+    """
     await connection.execute(
-        text("SELECT set_config('twiggy.actor_id', :actor, true)"),
-        {"actor": str(actor_id) if actor_id else ""},
+        text(
+            "SELECT set_config('lock_timeout', '2s', true), set_config('role', :role, true), "
+            "set_config('twiggy.actor_id', :actor, true)"
+        ),
+        {"role": Role(role).value, "actor": str(actor_id) if actor_id else ""},
     )
 
 
@@ -36,7 +42,7 @@ class Database:
             url,
             pool_size=pool_size,
             max_overflow=pool_size,
-            pool_pre_ping=True,
+            pool_recycle=300,
             hide_parameters=True,
         )
 
@@ -45,7 +51,6 @@ class Database:
         self, role: Role, actor_id: uuid.UUID | None = None
     ) -> AsyncIterator[AsyncConnection]:
         async with self.engine.begin() as connection:
-            await connection.execute(text("SET LOCAL lock_timeout = '2s'"))
             await assume(connection, role, actor_id)
             yield connection
 
