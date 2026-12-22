@@ -74,10 +74,14 @@ The six review findings, all fixed with regression tests:
 - Request and response example for each private route.
 - Unticked items in the [backend plan](docs/superpowers/plans/2026-12-22-twiggy-backend.md), which are partial or lack direct evidence.
 
+## Hosting change
+
+22 December: the owner chose a Render free web service instead of Fly, kept awake by an external monitor. Render deployment and stream check are pending.
+
 ## Next steps for the repository owner
 
-1. Add a payment card at https://fly.io/trial. The trial stops the machine after five minutes without one.
-2. Ask the agent to rerun the deployed stream check.
+1. Create the Render web service (steps in the [README](README.md)) and add the external monitor.
+2. Ask the agent to verify the deployment and run the stream check.
 3. Set custom SMTP in Supabase, or wait for the mail limit to reset and use a project team address. Then run the email flows.
 4. After G1 PASS, start Agent 1 and Agent 3. To start them earlier, say so: this overrides the current rule.
 5. Before Agent 3 starts real model calls, provide the AI provider keys.

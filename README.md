@@ -56,14 +56,13 @@ curl -X POST http://localhost:8000/api/eval/token \
 
 ## Deploy
 
-```bash
-fly apps create <name>          # once; set the same name as `app` in fly.toml
-fly secrets set DATABASE_URL=... SUPABASE_URL=... SUPABASE_PUBLISHABLE_KEY=... \
-  SESSION_SECRET=... CSRF_SECRET=... TOKEN_DIGEST_SECRET=... DATA_ENCRYPTION_KEY=... \
-  RATE_LIMIT_IP_SECRET=... APP_BASE_URL=... API_BASE_URL=... SUPABASE_AUTH_REDIRECT_URL=...
-fly deploy --ha=false           # one machine; the app runs its own background job
-```
+Render, free web service, built from the root Dockerfile:
 
-The deployed app is https://twiggy-genie.fly.dev. Add its `/api/auth/callback` URL to the Supabase redirect allowlist.
+1. New Web Service, connect this repository, language Docker, region Frankfurt, instance type Free.
+2. Health check path `/api/health/live`.
+3. Environment: the runtime variables (`DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, the session, CSRF, token digest, encryption and rate limit secrets, the deployed URLs), plus `APP_ENV=production`, `PORT=8000` and `CLIENT_IP_HEADER=cf-connecting-ip`.
+4. Add the deployed `/api/auth/callback` URL to the Supabase redirect allow list.
+
+A free service sleeps after 15 minutes without incoming requests. An external monitor calls `/api/health/ready` every 10 minutes to keep it awake.
 
 Keep the app in a region close to the database, because each request makes many round trips. Do not give the running app the migration URL or any Supabase secret key. Migrations and imports run from a checkout, not inside the image.

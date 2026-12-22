@@ -165,6 +165,10 @@ A2 owns server settings in [the template](../../../.env.example). No live AI key
 
 On failure or missing evidence, mark G1 BLOCKED with the failed check, owner and rerun steps. A2 continues independent repairs. Both consumers wait. If the baseline later regresses, reopen G1, pause dependent work, rerun affected checks and share the corrected revision. G1 establishes the commerce baseline. Public MCP compatibility freezes separately at G2. Live chat, LLM and optional provider calls, browser proof, optional features and advanced performance work are outside the foundation.
 
+### Hosting decision, 22 December 2026
+
+The owner moved hosting from Fly.io to a Render free web service, kept awake by an external request every 10 minutes. This replaces the Fly.io mentions in the PRD, architecture and plans. The Fly record below stays as history. G0 now needs the stream check on Render.
+
 ### Blocked handoff record, 22 December 2026
 
 Code revision `db979f7`. Schema revision `0002`. A2 has implemented B1–B6. G1 stays BLOCKED on the G0 stream check and on the emailed-link flows.
