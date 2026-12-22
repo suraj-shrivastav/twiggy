@@ -57,11 +57,13 @@ curl -X POST http://localhost:8000/api/eval/token \
 ## Deploy
 
 ```bash
-fly launch --no-deploy --copy-config
+fly apps create <name>          # once; set the same name as `app` in fly.toml
 fly secrets set DATABASE_URL=... SUPABASE_URL=... SUPABASE_PUBLISHABLE_KEY=... \
   SESSION_SECRET=... CSRF_SECRET=... TOKEN_DIGEST_SECRET=... DATA_ENCRYPTION_KEY=... \
   RATE_LIMIT_IP_SECRET=... APP_BASE_URL=... API_BASE_URL=... SUPABASE_AUTH_REDIRECT_URL=...
-fly deploy
+fly deploy --ha=false           # one machine; the app runs its own background job
 ```
+
+The deployed app is https://twiggy-genie.fly.dev. Add its `/api/auth/callback` URL to the Supabase redirect allowlist.
 
 Keep the app in a region close to the database, because each request makes many round trips. Do not give the running app the migration URL or any Supabase secret key. Migrations and imports run from a checkout, not inside the image.

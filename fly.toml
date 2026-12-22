@@ -1,4 +1,4 @@
-# The app name is chosen at launch: fly deploy --app <name>
+app = "twiggy-genie"
 # Next to the database (AWS Europe). Each request makes many round trips to it.
 primary_region = "lhr"
 

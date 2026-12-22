@@ -349,3 +349,5 @@ No extra database is required for vectors. No persistent tables are planned for 
 | G5 | Audit all deployed tables and role grants again. Test disabled paths, recovery and backups. Record unverified controls and disabled features. No development administration credential may be part of the application image. |
 
 **Open decisions.** Confirm project-specific roles, extension schema, Auth settings, external token lifetime, retention periods, provider and model dimension before their respective release gates. Table boundaries and role names here are design decisions. They have not been applied to Supabase.
+
+**Demo assumption (2026-12-22):** the seed has no dish stock field, so every imported dish starts as available.

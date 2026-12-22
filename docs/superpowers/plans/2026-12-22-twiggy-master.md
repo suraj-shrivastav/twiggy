@@ -148,7 +148,7 @@ A2 owns server settings in [the template](../../../.env.example). No live AI key
 
 ## Foundation handoff
 
-**Current status — G1 PENDING.** A1 and A3 wait for PASS. A2 owns this decision and the ledger below. Complete B1–B6 and the [backend verification checklist](2026-12-22-twiggy-backend.md#foundation-verification) on a reproducible build. G0 provides deployment evidence. G1 requires every row below to pass.
+**Current status — G1 BLOCKED (22 December 2026).** See the [blocked handoff record](#blocked-handoff-record-22-december-2026). A1 and A3 wait for PASS. A2 owns this decision and the ledger below. Complete B1–B6 and the [backend verification checklist](2026-12-22-twiggy-backend.md#foundation-verification) on a reproducible build. G0 provides deployment evidence. G1 requires every row below to pass.
 
 | Required completion | Evidence A2 must attach before releasing A1 and A3 |
 | --- | --- |
@@ -164,6 +164,51 @@ A2 owns server settings in [the template](../../../.env.example). No live AI key
 **Record the decision here.** A2 replaces PENDING with PASS only after all rows pass, confirms G0 and marks G1 below, and supplies a dated handoff containing the build identifier, schema revision, RLS evidence, vector fixture and embedding contract, test results and evidence paths, API URL, environment key names, setup and verification commands, synthetic fixture instructions, clock, ports and known nonblocking gaps. Notify both agents of the same revision. No consumer approval is needed to finish G1.
 
 On failure or missing evidence, mark G1 BLOCKED with the failed check, owner and rerun steps. A2 continues independent repairs. Both consumers wait. If the baseline later regresses, reopen G1, pause dependent work, rerun affected checks and share the corrected revision. G1 establishes the commerce baseline. Public MCP compatibility freezes separately at G2. Live chat, LLM and optional provider calls, browser proof, optional features and advanced performance work are outside the foundation.
+
+### Blocked handoff record, 22 December 2026
+
+Code revision `db979f7`. Schema revision `0002`. A2 has implemented B1–B6. G1 stays BLOCKED on the G0 stream check and on the emailed-link flows.
+
+| Row | Result | Evidence and gaps |
+| --- | --- | --- |
+| G0 · Deployment | **Blocked** | Deployed to https://twiggy-genie.fly.dev (region `lhr`, one machine). HTTPS health and readiness pass with database and schema `ok`. The stream check failed: the Fly trial stops a machine after five minutes without a payment card, and it cut the stream after 29 of 36 events (314 s). The same image kept a local stream of 36 events open for 350 s. |
+| B2 · Data | Met | Empty database migrated and imported twice with identical counts: 6 cities, 120 restaurants, 3,000 dishes, 9 closures, 0 quarantined, no missing fields. Dishes within 30 minutes at 19:00 Asia/Kolkata, restaurants non-veg/veg/Jain: Bengaluru 5/5/4 of 18 open, Mumbai 9/8/4 of 18, Delhi 9/9/2 of 18, Hyderabad 4/3/1 of 19, Chennai 7/7/4 of 19, Pune 7/7/3 of 19. Distances use synthetic city anchors. |
+| B2–B4 · Supabase | Met | Verified development project: migrations applied, pgvector 0.8.2, 21 tables with forced RLS, no schema access for `anon` or `authenticated`, restricted runtime login. Columns, constraints, indexes, policies, grants and functions match a clean replay. Role, foreign-access, pooled-reuse, cosine and empty-table tests run against local PostgreSQL. |
+| B3 · Identity | Partial | Real Supabase Auth: login, wrong password, profile save, delegated bearer, provider refresh, logout and revocation. The deployed evaluator token route issues distinct tokens and rejects an unknown allergen. Signup, verification and recovery links are not verified with a real mailbox: the built-in mailer refused the attempt with a rate limit. |
+| B4 · Cart | Met locally | `test_policy.py`, `test_cart.py`, `test_safety.py` under `backend/tests/commerce/`. |
+| B5 · Checkout | Met locally | Races against revocation, logout, actor disable, profile, address, price, hours, allergen and catalogue import changes, competing placement and rollback. |
+| B6 · Lifecycle | Met | `test_lifecycle.py`. One full search-to-delivery journey also ran against Supabase with an injected lunchtime clock. |
+| C1–C3 · Interfaces | Met, with one gap | OpenAPI export, service fixtures, chat payload fixtures and the [interface notes](#interfaces-for-the-later-workstreams). No request and response example per private route. |
+
+One review round ran on authentication, RLS and checkout. It found six defects; all are fixed with regression tests in `test_safety.py`.
+
+**Checks at `db979f7`:** `uv run pytest -q` 196 passed; `ruff check` clean; `mypy app scripts` clean on 46 files.
+
+**Local use:** setup, test, evaluator token and deployment commands are in the root [README](../../../README.md). Local API `http://localhost:8000`; OpenAPI in `backend/contracts/openapi.json` and served at `/api/openapi.json`.
+
+**Not built:** separate private-harness rate limits (`PRIVATE_EVAL_TOKEN_LIMIT_*` are ignored). The unticked boxes in the backend plan mark items that are partial or lack direct evidence.
+
+**Rerun steps to unblock (owner: repository owner, then A2):**
+1. Add a payment card at https://fly.io/trial.
+2. A2 enables `ENABLE_SSE_SMOKE`, holds one stream for over five minutes, records the trace and disables it again.
+3. Configure custom SMTP in Supabase, or wait for the mail limit to reset and use a project team address. Then run signup, verification, recovery and reset on the deployed app.
+
+### Interfaces for the later workstreams
+
+For Agents 1 and 3. Items marked *proposed* have no code yet; agree a change with A2 before relying on another shape.
+
+- **Identity.** `app.core.tokens.resolve_bearer(db, secrets, raw)` returns the verified `Principal`. `issue_delegated(db, secrets, principal, ttl_seconds)` returns a bearer of at most ten minutes, bound to a live web session. Never build a `Principal` elsewhere.
+- **Commerce.** `app.state.commerce` (`app/commerce/service.py`). Every method takes the principal first and raises `DomainError`. Method names match tool names; inputs and results are in `app/core/contracts.py`. Tests inject a clock through `Commerce(clock=...)`.
+- **Write gate.** Advisory lock key `92733868296025`, 2 s lock timeout. Holders: cart writes, preview, placement, cancellation, due order steps, profile save, evaluator creation, external token issue and revocation, logout, password reset, catalogue import. Plain reads do not take it.
+- **MCP app** (*proposed*). `app/mcp_server/app.py` exports an ASGI app and a lifespan context manager. A2 mounts it at exactly `/mcp`, before any static mount.
+- **Chat routes** (*proposed*). `app/genie/routes.py` exports `router`; A2 includes it in `create_app`. Payloads are in `app/core/chat_contracts.py`.
+- **Turn store** (*proposed*, persistence arrives in B7). `claim(principal, request, input_digest)` returns new, stored, pending or conflict. `record_dispatch(turn_id, generation, operation, key, payload)` runs before each native write. `finish(turn_id, generation, status)` stores the outcome. `status(principal, turn_id)` returns `TurnStatus`.
+- **Static export.** A1 builds `frontend/out/`. A2 adds it to the image and mounts it at `/` after the API routes; `/api` and `/mcp` never fall back to `index.html`.
+- **Local frontend.** Port 3000 with a development-only proxy of `/api` to `http://localhost:8000`. The browser origin must equal `APP_BASE_URL`. Cookie writes send `X-CSRF-Token` from `GET /api/session`.
+
+### Time forecast, 22 December 2026
+
+Recorded after B1–B6, not before the start as planned. B1–B6 were implemented on 22 December. Three days remain to the assumed submission on 25 December. Proposed latest G1 handoff: 23 December. The owner has not stated available work hours. Each workstream estimates G2–G5 at G1 PASS. Outside dependencies: Fly payment card, mail delivery, AI provider keys.
 
 ## Integration sequence and progress ledger
 
