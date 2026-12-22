@@ -3,25 +3,37 @@
 Every call takes a principal verified by authentication. Method names match tool names.
 """
 
+import uuid
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.commerce import cart as carts
-from app.commerce import catalogue, data, events, ranking
+from app.commerce import catalogue, checkout, data, events, orders, ranking
 from app.commerce.idempotency import Retry
 from app.core.contracts import (
     AddToCartInput,
+    CancelOrderInput,
+    CancelOrderResult,
     Cart,
     Constraints,
     ErrorCode,
     GetMenuInput,
     GetMenuResult,
+    ListOrdersInput,
+    ListOrdersResult,
+    PlaceOrderInput,
+    PlaceOrderResult,
+    PreviewOrderInput,
+    PreviewOrderResult,
     ProfileSummary,
     SearchRestaurantsInput,
     SearchRestaurantsResult,
+    TrackOrderInput,
+    TrackOrderResult,
     UpdateCartInput,
     ViewCartInput,
 )
@@ -43,7 +55,9 @@ class Commerce:
         secrets: Secrets,
         clock: Callable[[], datetime] = utc_now,
         environment: str = "development",
+        timeline: orders.Timeline | None = None,
     ) -> None:
+        self.timeline = timeline or orders.Timeline()
         self.db = db
         self.secrets = secrets
         self.clock = clock
@@ -269,3 +283,113 @@ class Commerce:
             return await ranking.rank(
                 tx, customer, shortlist, query_vector, model_revision, self.clock()
             )
+
+    async def preview_order(
+        self, principal: Principal, request: PreviewOrderInput, surface: str = "mcp"
+    ) -> PreviewOrderResult:
+        if request.requested_delivery_at is not None:
+            raise DomainError(ErrorCode.INVALID_ARGUMENT, reason="scheduling_unavailable")
+        async with self._write(principal) as tx:
+            retry = Retry(
+                self.secrets,
+                principal.actor_id,
+                "preview_order",
+                request.idempotency_key,
+                request.model_dump(mode="json", exclude={"idempotency_key"}),
+                PreviewOrderResult,
+            )
+            if stored := await retry.stored(tx):
+                return stored
+            customer = await data.load_customer(tx, principal.actor_id)
+            draft = await carts.load_draft(tx, principal.actor_id, request.cart_id)
+            result = await checkout.preview(tx, self.secrets, customer, draft, self.clock())
+            await events.record(
+                tx, principal, self.environment, surface, "preview", cart_id=draft.cart_id
+            )
+            return await retry.save(tx, result)
+
+    async def place_order(
+        self, principal: Principal, request: PlaceOrderInput, surface: str = "mcp"
+    ) -> PlaceOrderResult:
+        async with self._write(principal) as tx:
+            retry = Retry(
+                self.secrets,
+                principal.actor_id,
+                "place_order",
+                request.idempotency_key,
+                request.model_dump(mode="json", exclude={"idempotency_key"}),
+                PlaceOrderResult,
+            )
+            if stored := await retry.stored(tx):
+                return stored
+            customer = await data.load_customer(tx, principal.actor_id)
+            result = await checkout.place(
+                tx, self.secrets, customer, request, self.timeline, self.clock()
+            )
+            if result.order is None:
+                # The challenge is derived from the confirmation, so a retry repeats it.
+                return result
+            order_id = uuid.UUID(result.order.order_id)
+            await events.record(
+                tx,
+                principal,
+                self.environment,
+                surface,
+                "order",
+                operation_id=order_id,
+                order_id=order_id,
+            )
+            return await retry.save(tx, result, expires=False)
+
+    async def track_order(self, principal: Principal, request: TrackOrderInput) -> TrackOrderResult:
+        async with self._write(principal) as tx:
+            row = await self._current_order(tx, principal, request.order_id)
+            return TrackOrderResult(
+                order=await orders.view(tx, row, self.timeline, self.clock()),
+                events=await orders.events_of(tx, row.id),
+            )
+
+    async def cancel_order(
+        self, principal: Principal, request: CancelOrderInput, surface: str = "mcp"
+    ) -> CancelOrderResult:
+        async with self._write(principal) as tx:
+            retry = Retry(
+                self.secrets,
+                principal.actor_id,
+                "cancel_order",
+                request.idempotency_key,
+                {"order_id": request.order_id},
+                CancelOrderResult,
+            )
+            if stored := await retry.stored(tx):
+                return stored
+            row = await self._current_order(tx, principal, request.order_id)
+            await orders.cancel(tx, row, self.timeline, self.clock())
+            row = await orders.order_row(tx, principal.actor_id, request.order_id)
+            view = await orders.view(tx, row, self.timeline, self.clock())
+            return await retry.save(tx, CancelOrderResult(order=view))
+
+    async def list_orders(self, principal: Principal, request: ListOrdersInput) -> ListOrdersResult:
+        cursor = catalogue.Cursor(self.secrets, "orders", principal.actor_id)
+        position = cursor.read(request.cursor)
+        after = None
+        if position:
+            after = (datetime.fromisoformat(str(position[0])), uuid.UUID(str(position[1])))
+        async with self._write(principal) as tx:
+            found = await orders.summaries(tx, principal.actor_id, after, request.limit)
+            stale = [s for s, _, _ in found if s.status not in ("DELIVERED", "CANCELLED")]
+            for summary in stale:
+                await self._current_order(tx, principal, summary.order_id)
+            if stale:
+                found = await orders.summaries(tx, principal.actor_id, after, request.limit)
+        page = found[: request.limit]
+        next_cursor = None
+        if len(found) > request.limit:
+            next_cursor = cursor.write(page[-1][1].isoformat(), str(page[-1][2]))
+        return ListOrdersResult(orders=[s for s, _, _ in page], next_cursor=next_cursor)
+
+    async def _current_order(self, tx: AsyncConnection, principal: Principal, order_id: str) -> Any:
+        """The order after every due simulated step has been applied."""
+        row = await orders.order_row(tx, principal.actor_id, order_id)
+        await orders.reconcile(tx, row, self.timeline, self.clock())
+        return await orders.order_row(tx, principal.actor_id, order_id)

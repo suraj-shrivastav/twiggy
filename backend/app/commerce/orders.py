@@ -1,0 +1,217 @@
+"""Owner-scoped history, the simulated timeline and cancellation."""
+
+import uuid
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from typing import Any
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+from app.core.contracts import (
+    CartLine,
+    ErrorCode,
+    Order,
+    OrderedDish,
+    OrderEvent,
+    OrderStatus,
+    OrderSummary,
+    Window,
+)
+from app.core.errors import DomainError
+
+CANCELLABLE = (OrderStatus.PLACED, OrderStatus.ACCEPTED)
+
+
+@dataclass(frozen=True)
+class Timeline:
+    """Minutes after placement at which each simulated step happens."""
+
+    accepted: int = 2
+    preparing: int = 5
+    out_for_delivery: int = 10
+    delivered: int = 16
+
+    @property
+    def steps(self) -> list[tuple[OrderStatus, int]]:
+        return [
+            (OrderStatus.PLACED, 0),
+            (OrderStatus.ACCEPTED, self.accepted),
+            (OrderStatus.PREPARING, self.preparing),
+            (OrderStatus.OUT_FOR_DELIVERY, self.out_for_delivery),
+            (OrderStatus.DELIVERED, self.delivered),
+        ]
+
+    def cancellable(self, status: str, placed_at: datetime | None, now: datetime) -> bool:
+        if status not in CANCELLABLE or placed_at is None:
+            return False
+        return now < placed_at + timedelta(minutes=self.preparing)
+
+
+async def add_event(
+    tx: AsyncConnection, order_id: uuid.UUID, status: OrderStatus, at: datetime
+) -> None:
+    await tx.execute(
+        text(
+            "INSERT INTO twiggy.order_events (order_id, seq, status, at) VALUES (:o, "
+            "(SELECT coalesce(max(seq), 0) + 1 FROM twiggy.order_events WHERE order_id = :o), "
+            ":s, :at)"
+        ),
+        {"o": order_id, "s": status.value, "at": at},
+    )
+
+
+async def reconcile(tx: AsyncConnection, order: Any, timeline: Timeline, now: datetime) -> None:
+    """Apply every step that is due. Hold the commerce gate so each happens once."""
+    steps = timeline.steps
+    statuses = [status for status, _ in steps]
+    if order.status not in statuses or order.placed_at is None:
+        return
+    index = statuses.index(OrderStatus(order.status))
+    reached = None
+    for status, minutes in steps[index + 1 :]:
+        at = order.placed_at + timedelta(minutes=minutes)
+        if at > now:
+            break
+        await add_event(tx, order.id, status, at)
+        reached = (status, at)
+        index += 1
+    if reached is None:
+        return
+    following = None
+    if index + 1 < len(steps):
+        following = order.placed_at + timedelta(minutes=steps[index + 1][1])
+    await tx.execute(
+        text(
+            "UPDATE twiggy.orders SET status = :s, updated_at = :at, next_action_at = :next "
+            "WHERE id = :o"
+        ),
+        {"s": reached[0].value, "at": reached[1], "next": following, "o": order.id},
+    )
+
+
+def _parse_id(order_id: str) -> uuid.UUID:
+    try:
+        return uuid.UUID(order_id)
+    except ValueError:
+        raise DomainError(ErrorCode.NOT_FOUND) from None
+
+
+async def order_row(tx: AsyncConnection, owner: uuid.UUID, order_id: str) -> Any:
+    row = (
+        await tx.execute(
+            text("SELECT * FROM twiggy.orders WHERE id = :o AND owner_id = :a"),
+            {"o": _parse_id(order_id), "a": owner},
+        )
+    ).first()
+    if row is None:
+        raise DomainError(ErrorCode.NOT_FOUND)
+    return row
+
+
+async def view(tx: AsyncConnection, row: Any, timeline: Timeline, now: datetime) -> Order:
+    revision = (
+        await tx.execute(
+            text(
+                "SELECT revision, total_paise, window_start, window_end "
+                "FROM twiggy.order_revisions WHERE order_id = :o ORDER BY revision DESC LIMIT 1"
+            ),
+            {"o": row.id},
+        )
+    ).one()
+    items = await tx.execute(
+        text(
+            "SELECT dish_id, dish_name, quantity, unit_price_paise, line_total_paise "
+            "FROM twiggy.order_items WHERE order_id = :o AND revision = :r ORDER BY line_no"
+        ),
+        {"o": row.id, "r": revision.revision},
+    )
+    window = None
+    if revision.window_start and revision.window_end:
+        window = Window(start=revision.window_start, end=revision.window_end)
+    return Order(
+        order_id=str(row.id),
+        restaurant_id=row.restaurant_id,
+        items=[
+            CartLine(
+                dish_id=i.dish_id,
+                name=i.dish_name,
+                quantity=i.quantity,
+                unit_price_paise=i.unit_price_paise,
+                line_total_paise=i.line_total_paise,
+            )
+            for i in items
+        ],
+        total_paise=revision.total_paise,
+        status=OrderStatus(row.status),
+        created_at=row.created_at,
+        updated_at=row.updated_at,
+        placed_at=row.placed_at,
+        delivery_window=window,
+        can_cancel=timeline.cancellable(row.status, row.placed_at, now),
+    )
+
+
+async def events_of(tx: AsyncConnection, order_id: uuid.UUID) -> list[OrderEvent]:
+    rows = await tx.execute(
+        text("SELECT status, at FROM twiggy.order_events WHERE order_id = :o ORDER BY seq"),
+        {"o": order_id},
+    )
+    return [OrderEvent(status=OrderStatus(r.status), at=r.at) for r in rows]
+
+
+async def cancel(tx: AsyncConnection, row: Any, timeline: Timeline, now: datetime) -> None:
+    """The row must already be reconciled. Cancelling twice is not an error."""
+    if row.status == OrderStatus.CANCELLED:
+        return
+    if not timeline.cancellable(row.status, row.placed_at, now):
+        raise DomainError(ErrorCode.CANCELLATION_NOT_ALLOWED)
+    await add_event(tx, row.id, OrderStatus.CANCELLED, now)
+    await tx.execute(
+        text(
+            "UPDATE twiggy.orders SET status = 'CANCELLED', updated_at = :now, "
+            "next_action_at = NULL WHERE id = :o"
+        ),
+        {"now": now, "o": row.id},
+    )
+
+
+async def summaries(
+    tx: AsyncConnection, owner: uuid.UUID, after: tuple[datetime, uuid.UUID] | None, limit: int
+) -> list[tuple[OrderSummary, datetime, uuid.UUID]]:
+    """Newest first. One row more than asked tells the caller there is another page."""
+    values: dict[str, object] = {"a": owner, "n": limit + 1}
+    where = "o.owner_id = :a"
+    if after:
+        where += " AND (o.created_at, o.id) < (:at, :id)"
+        values |= {"at": after[0], "id": after[1]}
+    rows = await tx.execute(
+        text(
+            "SELECT o.id, o.status, o.placed_at, o.created_at, o.restaurant_id, "  # noqa: S608
+            "v.restaurant_name, v.total_paise, v.revision, v.window_start, "
+            "(SELECT json_agg(json_build_object('dish_id', i.dish_id, 'quantity', i.quantity) "
+            " ORDER BY i.line_no) FROM twiggy.order_items i "
+            " WHERE i.order_id = o.id AND i.revision = v.revision) AS items "
+            "FROM twiggy.orders o JOIN LATERAL (SELECT * FROM twiggy.order_revisions r "
+            "WHERE r.order_id = o.id ORDER BY r.revision DESC LIMIT 1) v ON true "
+            f"WHERE {where} ORDER BY o.created_at DESC, o.id DESC LIMIT :n"
+        ),
+        values,
+    )
+    return [
+        (
+            OrderSummary(
+                order_id=str(r.id),
+                status=OrderStatus(r.status),
+                placed_at=r.placed_at,
+                scheduled_for=r.window_start if r.status == OrderStatus.SCHEDULED else None,
+                restaurant_id=r.restaurant_id,
+                restaurant_name=r.restaurant_name,
+                items=[OrderedDish(**item) for item in r.items],
+                total_paise=r.total_paise,
+            ),
+            r.created_at,
+            r.id,
+        )
+        for r in rows
+    ]
