@@ -1,7 +1,8 @@
 """Composition root for the single Twiggy application."""
 
+import asyncio
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -9,9 +10,11 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
-from app.api import auth, cart, catalogue, health, profile
+from app.api import auth, cart, catalogue, health, orders, profile
 from app.api import eval as eval_api
+from app.commerce.orders import Timeline
 from app.commerce.service import Commerce
+from app.core import jobs
 from app.core.contracts import ErrorCode
 from app.core.crypto import Secrets
 from app.core.errors import DomainError
@@ -58,7 +61,15 @@ def _readiness(db: Database):  # type: ignore[no-untyped-def]
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    worker = None
+    if app.state.commerce:
+        commerce = app.state.commerce
+        worker = asyncio.create_task(jobs.run(app.state.db, commerce.clock, commerce.timeline))
     yield
+    if worker:
+        worker.cancel()
+        with suppress(asyncio.CancelledError):
+            await worker
     if app.state.db:
         await app.state.db.dispose()
 
@@ -79,7 +90,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.db = Database(settings.database_url.get_secret_value())
         app.state.secrets = Secrets.from_settings(settings)
         app.state.readiness = _readiness(app.state.db)
-        app.state.commerce = Commerce(app.state.db, app.state.secrets, environment=settings.app_env)
+        app.state.commerce = Commerce(
+            app.state.db,
+            app.state.secrets,
+            environment=settings.app_env,
+            timeline=Timeline(
+                settings.sim_accepted_minutes,
+                settings.sim_preparing_minutes,
+                settings.sim_out_for_delivery_minutes,
+                settings.sim_delivered_minutes,
+            ),
+        )
     if settings.supabase_url and settings.supabase_publishable_key:
         app.state.auth_provider = SupabaseAuth(
             settings.supabase_url, settings.supabase_publishable_key.get_secret_value()
@@ -95,6 +116,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(eval_api.router)
     app.include_router(catalogue.router)
     app.include_router(cart.router)
+    app.include_router(orders.router)
     if settings.enable_sse_smoke:
         app.include_router(health.smoke_router)
     return app

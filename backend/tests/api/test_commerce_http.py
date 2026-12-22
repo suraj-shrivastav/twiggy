@@ -58,3 +58,32 @@ async def test_signed_in_search_menu_add_edit_and_reload(app_client, owner_engin
     }
     fresh = await client.post("/api/cart/discard", json=discard, headers=csrf)
     assert fresh.json()["cart_id"] != cart["cart_id"] and fresh.json()["items"] == []
+
+
+async def test_orders_are_read_and_cancelled_over_http(app_client, owner_engine):  # noqa: F811
+    from app.core.contracts import AddToCartInput, PlaceOrderInput, PreviewOrderInput
+    from tests.support.commerce import Clock
+
+    app, client = app_client
+    shop = app.state.commerce
+    shop.clock = Clock()
+    csrf = await register(app, client)
+    profile = PROFILE | {"diet": "nonveg", "allergens": [], "default_budget_paise": 500000}
+    await client.put("/api/profile", json=profile, headers=csrf)
+    from app.core.auth import load_session
+
+    me = (await load_session(app, client.cookies["twiggy_session"])).principal
+    dish = (await open_dishes(owner_engine))[0]
+    await shop.add_to_cart(me, AddToCartInput(dish_id=dish.id, quantity=1), surface="web")
+    preview = await shop.preview_order(me, PreviewOrderInput(), surface="web")
+    placed = await shop.place_order(
+        me, PlaceOrderInput(confirmation_id=preview.confirmation_id), surface="web"
+    )
+    order_id = placed.order.order_id
+
+    history = (await client.get("/api/orders")).json()["orders"]
+    assert [o["order_id"] for o in history] == [order_id]
+    assert (await client.get(f"/api/orders/{order_id}")).json()["events"][0]["status"] == "PLACED"
+    assert (await client.post(f"/api/orders/{order_id}/cancel", json={})).status_code == 403
+    cancelled = await client.post(f"/api/orders/{order_id}/cancel", json={}, headers=csrf)
+    assert cancelled.json()["order"]["status"] == "CANCELLED"
