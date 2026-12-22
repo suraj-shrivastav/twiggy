@@ -47,6 +47,12 @@ def utc_now() -> datetime:
     return datetime.now(UTC)
 
 
+def _first_party(principal: Principal) -> None:
+    """The browser's own session. No bearer, not even Genie's delegated one."""
+    if principal.token_id is not None or principal.session_id is None:
+        raise DomainError(ErrorCode.UNAUTHENTICATED)
+
+
 class Commerce:
     def __init__(
         self,
@@ -206,6 +212,7 @@ class Commerce:
     ) -> Cart:
         """Private: constraints verified from the user's own words persist even if an
         add later fails. Lines that now conflict stay and are reported as blockers."""
+        _first_party(principal)
         async with self._write(principal) as tx:
             customer = await data.load_customer(tx, principal.actor_id)
             draft = await carts.load_draft(tx, principal.actor_id, cart_id)
@@ -226,6 +233,7 @@ class Commerce:
         source: str = "button",
     ) -> Cart:
         """Private and web only: the one path that may raise a draft's cap."""
+        _first_party(principal)
         async with self._write(principal) as tx:
             request: dict[str, object] = {
                 "cart_id": cart_id,
@@ -260,6 +268,7 @@ class Commerce:
         key: str | None = None,
     ) -> Cart:
         """Private and web only."""
+        _first_party(principal)
         async with self._write(principal) as tx:
             request: dict[str, object] = {"cart_id": cart_id, "version": expected_version}
             retry = Retry(self.secrets, principal.actor_id, "discard_cart", key, request, Cart)

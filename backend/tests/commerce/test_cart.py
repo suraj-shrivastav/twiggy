@@ -15,7 +15,16 @@ from app.core.contracts import (
     ViewCartInput,
 )
 from app.core.errors import DomainError
-from tests.support.commerce import Clock, commerce, customer, has_allergen, open_dishes, rows
+from app.core.tokens import issue_delegated, resolve_bearer
+from tests.support.commerce import (
+    Clock,
+    commerce,
+    customer,
+    has_allergen,
+    open_dishes,
+    rows,
+    signed_in,
+)
 
 
 async def refused(code, awaitable):
@@ -156,7 +165,10 @@ async def test_verified_constraint_survives_and_blocked_lines_can_only_shrink(db
     dairy = (await open_dishes(owner_engine, where=has_allergen("dairy")))[0]
     cart = await shop.add_to_cart(me, add(dairy.id, 2))
     bound = await shop.bind_constraints(
-        me, cart.cart_id, cart.cart_version, Constraints(excluded_allergens=["milk"])
+        await signed_in(owner_engine, me),
+        cart.cart_id,
+        cart.cart_version,
+        Constraints(excluded_allergens=["milk"]),
     )
     assert bound.cart_version == cart.cart_version + 1
     assert bound.blockers == ["ALLERGEN_BLOCKED"]
@@ -171,17 +183,34 @@ async def test_verified_constraint_survives_and_blocked_lines_can_only_shrink(db
 async def test_discard_starts_a_fresh_draft_from_the_profile(db, owner_engine):
     shop, me = commerce(db), await customer(db)
     cart = await shop.view_cart(me, ViewCartInput())
+    web = await signed_in(owner_engine, me)
     bound = await shop.bind_constraints(
-        me, cart.cart_id, cart.cart_version, Constraints(max_eta_minutes=30)
+        web, cart.cart_id, cart.cart_version, Constraints(max_eta_minutes=30)
     )
-    fresh = await shop.discard_cart(me, bound.cart_id, bound.cart_version)
+    fresh = await shop.discard_cart(web, bound.cart_id, bound.cart_version)
     assert fresh.cart_id != bound.cart_id and fresh.constraints.max_eta_minutes is None
     stale = add((await open_dishes(owner_engine))[0].id, cart_id=bound.cart_id)
     await refused("CART_CONFLICT", shop.add_to_cart(me, stale))
 
 
-async def test_only_the_approval_button_raises_the_cap(db):
+@pytest.mark.parametrize("bearer", ["evaluator", "delegated"])
+async def test_a_bearer_token_cannot_use_a_first_party_action(db, owner_engine, bearer):
     shop, me = commerce(db), await customer(db, budget=10_000)
+    if bearer == "delegated":
+        web = await signed_in(owner_engine, me)
+        secrets = shop.secrets
+        me = await resolve_bearer(db, secrets, await issue_delegated(db, secrets, web, 600))
+    cart = await shop.view_cart(me, ViewCartInput())
+    ident, version = cart.cart_id, cart.cart_version
+    tighter = Constraints(max_eta_minutes=30)
+    await refused("UNAUTHENTICATED", shop.approve_budget(me, ident, version, 90_000))
+    await refused("UNAUTHENTICATED", shop.bind_constraints(me, ident, version, tighter))
+    await refused("UNAUTHENTICATED", shop.discard_cart(me, ident, version))
+    assert await shop.view_cart(me, ViewCartInput()) == cart
+
+
+async def test_only_the_approval_button_raises_the_cap(db, owner_engine):
+    shop, me = commerce(db), await signed_in(owner_engine, await customer(db, budget=10_000))
     cart = await shop.view_cart(me, ViewCartInput())
     raised = await shop.approve_budget(me, cart.cart_id, cart.cart_version, 90_000)
     assert raised.max_total_paise == 90_000 and raised.cart_version == cart.cart_version + 1

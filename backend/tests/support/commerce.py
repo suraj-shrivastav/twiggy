@@ -1,5 +1,6 @@
 """Real service on the seeded catalogue, with a controllable clock."""
 
+import uuid
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import text
@@ -70,3 +71,19 @@ def has_allergen(label):
         "EXISTS (SELECT 1 FROM twiggy.dish_allergens a "
         f"WHERE a.dish_id = d.id AND a.allergen = '{label}')"
     )
+
+
+async def signed_in(owner_engine, principal: Principal) -> Principal:
+    """The same actor as the browser sees it: a live web session and no bearer token."""
+    async with owner_engine.begin() as connection:
+        session_id = (
+            await connection.execute(
+                text(
+                    "INSERT INTO twiggy.web_sessions "
+                    "(actor_id, cookie_digest, csrf_digest, expires_at) "
+                    "VALUES (:a, :cookie, 'unused', now() + interval '1 hour') RETURNING id"
+                ),
+                {"a": principal.actor_id, "cookie": uuid.uuid4().hex},
+            )
+        ).scalar_one()
+    return Principal(principal.actor_id, principal.kind, session_id=session_id)

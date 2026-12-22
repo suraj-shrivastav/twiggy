@@ -13,7 +13,7 @@ from app.core.contracts import (
     ViewCartInput,
 )
 from app.core.errors import DomainError
-from tests.support.commerce import Clock, commerce, customer, open_dishes, rows
+from tests.support.commerce import Clock, commerce, customer, open_dishes, rows, signed_in
 
 
 async def refused(code, awaitable):
@@ -163,7 +163,8 @@ async def test_budget_must_be_raised_before_an_expensive_order(db, owner_engine,
     await priced(dish.id, 200_001)
     await refused("BUDGET_EXCEEDED", shop.preview_order(me, PreviewOrderInput()))
     cart = await shop.view_cart(me, ViewCartInput())
-    await shop.approve_budget(me, cart.cart_id, cart.cart_version, 200_001)
+    web = await signed_in(owner_engine, me)
+    await shop.approve_budget(web, cart.cart_id, cart.cart_version, 200_001)
     preview = await shop.preview_order(me, PreviewOrderInput())
     assert preview.requires_second_approval
 
