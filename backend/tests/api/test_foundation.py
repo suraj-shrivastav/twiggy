@@ -3,6 +3,7 @@
 import io
 import json
 import logging
+import uuid
 
 from sqlalchemy import text
 
@@ -99,13 +100,9 @@ async def test_journey_from_signup_to_delivery_and_a_second_identity(
     cart = (await client.get("/api/cart")).json()
 
     async def add(version):
-        body = {
-            "dish_id": dish.id,
-            "quantity": 1,
-            "cart_id": cart["cart_id"],
-            "expected_cart_version": version,
-        }
-        return await client.post("/api/cart/items", json=body, headers=csrf)
+        body = {"dish_id": dish.id, "quantity": 1, "cart_id": cart["cart_id"]}
+        headers = csrf | {"if-match": f'"{version}"', "idempotency-key": str(uuid.uuid4())}
+        return await client.post("/api/cart/items", json=body, headers=headers)
 
     added = (await add(cart["cart_version"])).json()
     again = (await add(added["cart_version"])).json()
@@ -141,7 +138,9 @@ async def test_journey_from_signup_to_delivery_and_a_second_identity(
     cart = (await client.get("/api/cart")).json()
     await add(cart["cart_version"])
     second_preview, second = await checkout()
-    cancelled = await client.post(f"/api/orders/{second.order_id}/cancel", json={}, headers=csrf)
+    cancelled = await client.post(
+        f"/api/orders/{second.order_id}/cancel", json={"idempotency_key": "c"}, headers=csrf
+    )
     assert cancelled.json()["order"]["status"] == "CANCELLED"
 
     client.cookies.clear()

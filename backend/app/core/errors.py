@@ -48,10 +48,7 @@ class DomainError(Exception):
         super().__init__(code.value)
         self.code = code
         self.details = details
-
-    @property
-    def status(self) -> int:
-        return HTTP_STATUS.get(self.code, 409)
+        self.status = HTTP_STATUS.get(code, 409)
 
     def envelope(self) -> dict[str, Any]:
         error: dict[str, Any] = {"code": self.code.value, "message": MESSAGES[self.code]}

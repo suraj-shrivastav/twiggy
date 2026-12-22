@@ -24,22 +24,23 @@ async def test_signed_in_search_menu_add_edit_and_reload(app_client, owner_engin
 
     dish = (await open_dishes(owner_engine))[0]
     cart = (await client.get("/api/cart")).json()
-    body = {
-        "dish_id": dish.id,
-        "quantity": 2,
-        "cart_id": cart["cart_id"],
-        "expected_cart_version": cart["cart_version"],
-    }
-    assert (await client.post("/api/cart/items", json=body)).status_code == 403
-    added = await client.post("/api/cart/items", json=body, headers=csrf)
+    body = {"dish_id": dish.id, "quantity": 2, "cart_id": cart["cart_id"]}
+    precondition = {"if-match": f'"{cart["cart_version"]}"', "idempotency-key": "add-1"}
+    assert (
+        await client.post("/api/cart/items", json=body, headers=precondition)
+    ).status_code == 403
+    added = await client.post("/api/cart/items", json=body, headers=csrf | precondition)
     assert added.status_code == 200, added.text
-    stale = await client.post("/api/cart/items", json=body, headers=csrf)
-    assert stale.json()["error"]["code"] == "CART_CONFLICT" and stale.status_code == 409
+    stale = await client.post(
+        "/api/cart/items", json=body, headers=csrf | precondition | {"idempotency-key": "add-2"}
+    )
+    assert stale.json()["error"]["code"] == "CART_CONFLICT" and stale.status_code == 412
 
     edit = {
         "cart_id": cart["cart_id"],
         "expected_cart_version": added.json()["cart_version"],
         "items": [{"dish_id": dish.id, "quantity": 1}],
+        "idempotency_key": "edit-1",
     }
     assert (await client.put("/api/cart", json=edit, headers=csrf)).status_code == 200
     reloaded = (await client.get("/api/cart")).json()
@@ -86,8 +87,12 @@ async def test_orders_are_read_and_cancelled_over_http(app_client, owner_engine)
     history = (await client.get("/api/orders")).json()["orders"]
     assert [o["order_id"] for o in history] == [order_id]
     assert (await client.get(f"/api/orders/{order_id}")).json()["events"][0]["status"] == "PLACED"
-    assert (await client.post(f"/api/orders/{order_id}/cancel", json={})).status_code == 403
-    cancelled = await client.post(f"/api/orders/{order_id}/cancel", json={}, headers=csrf)
+    assert (
+        await client.post(f"/api/orders/{order_id}/cancel", json={"idempotency_key": "c"})
+    ).status_code == 403
+    cancelled = await client.post(
+        f"/api/orders/{order_id}/cancel", json={"idempotency_key": "c"}, headers=csrf
+    )
     assert cancelled.json()["order"]["status"] == "CANCELLED"
 
 

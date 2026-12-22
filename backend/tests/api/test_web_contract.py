@@ -4,6 +4,7 @@ import pytest
 
 from tests.api.test_identity import PROFILE, app_client  # noqa: F401
 from tests.support.app import anonymous, register
+from tests.support.commerce import Clock, open_dishes
 
 BODY = {"email": "contract@example.test", "password": "correct horse battery"}
 ANONYMOUS_WRITES = [
@@ -111,3 +112,62 @@ async def test_token_list_and_delete_report_revocation(app_client):  # noqa: F81
     assert deleted.json()["id"] == issued["id"] and deleted.json()["revoked_at"]
     assert (await client.delete(url, headers=csrf)).json() == deleted.json()
     assert (await client.get("/api/mcp-tokens")).json()["tokens"] == [deleted.json()]
+
+
+async def _draft(app, client, owner_engine):
+    """A signed-in customer with an empty cart and one dish that is open now."""
+    app.state.commerce.clock = Clock()
+    csrf = await register(app, client)
+    profile = PROFILE | {"diet": "nonveg", "allergens": [], "default_budget_paise": 500_000}
+    await client.put("/api/profile", json=profile, headers=csrf)
+    cart = (await client.get("/api/cart")).json()
+    dish = (await open_dishes(owner_engine))[0]
+    body = {"cart_id": cart["cart_id"], "dish_id": dish.id, "quantity": 1}
+    return csrf, cart, body
+
+
+def _precondition(csrf, version, key="add-1"):
+    return csrf | {"if-match": f'"{version}"', "idempotency-key": key}
+
+
+async def test_adding_needs_a_quoted_version_and_a_key(app_client, owner_engine):  # noqa: F811
+    app, client = app_client
+    csrf, cart, body = await _draft(app, client, owner_engine)
+    for headers in (
+        csrf | {"idempotency-key": "add-1"},
+        csrf | {"if-match": '"1"'},
+        csrf | {"if-match": "1", "idempotency-key": "add-1"},
+    ):
+        refused = await client.post("/api/cart/items", json=body, headers=headers)
+        assert refused.status_code == 422, refused.text
+    assert (await client.get("/api/cart")).json()["items"] == []
+
+
+async def test_a_stale_if_match_is_412_and_a_retry_replays(app_client, owner_engine):  # noqa: F811
+    app, client = app_client
+    csrf, cart, body = await _draft(app, client, owner_engine)
+    version = cart["cart_version"]
+    headers = _precondition(csrf, version)
+    first = await client.post("/api/cart/items", json=body, headers=headers)
+    assert first.status_code == 200, first.text
+    retry = await client.post("/api/cart/items", json=body, headers=headers)
+    assert retry.json() == first.json()
+
+    stale = await client.post(
+        "/api/cart/items", json=body, headers=_precondition(csrf, version, "add-2")
+    )
+    assert stale.status_code == 412 and stale.json()["error"]["code"] == "CART_CONFLICT"
+    changed = await client.post("/api/cart/items", json=body | {"quantity": 2}, headers=headers)
+    assert changed.status_code == 409
+    assert changed.json()["error"]["code"] == "IDEMPOTENCY_CONFLICT"
+
+
+async def test_editing_and_cancelling_need_a_logical_key(app_client, owner_engine):  # noqa: F811
+    app, client = app_client
+    csrf, cart, _ = await _draft(app, client, owner_engine)
+    edit = {"cart_id": cart["cart_id"], "expected_cart_version": cart["cart_version"], "items": []}
+    assert (await client.put("/api/cart", json=edit, headers=csrf)).status_code == 422
+    cancel = await client.post(
+        "/api/orders/00000000-0000-0000-0000-000000000000/cancel", json={}, headers=csrf
+    )
+    assert cancel.status_code == 422

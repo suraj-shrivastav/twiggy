@@ -21,7 +21,7 @@ router = APIRouter(prefix="/api/orders", tags=["orders"])
 
 
 class CancelBody(Strict):
-    idempotency_key: Key | None = None
+    idempotency_key: Key
 
 
 @router.get("")

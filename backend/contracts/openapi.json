@@ -236,19 +236,15 @@
         "additionalProperties": false,
         "properties": {
           "idempotency_key": {
-            "anyOf": [
-              {
-                "maxLength": 128,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Idempotency Key"
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
           }
         },
+        "required": [
+          "idempotency_key"
+        ],
         "title": "CancelBody",
         "type": "object"
       },
@@ -2651,6 +2647,7 @@
       },
       "WebAddInput": {
         "additionalProperties": false,
+        "description": "The draft version and the logical key travel in headers.",
         "properties": {
           "cart_id": {
             "maxLength": 128,
@@ -2674,24 +2671,6 @@
             "title": "Dish Id",
             "type": "string"
           },
-          "expected_cart_version": {
-            "minimum": 1.0,
-            "title": "Expected Cart Version",
-            "type": "integer"
-          },
-          "idempotency_key": {
-            "anyOf": [
-              {
-                "maxLength": 128,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Idempotency Key"
-          },
           "quantity": {
             "maximum": 1000.0,
             "minimum": 1.0,
@@ -2705,10 +2684,9 @@
           }
         },
         "required": [
-          "dish_id",
-          "quantity",
           "cart_id",
-          "expected_cart_version"
+          "dish_id",
+          "quantity"
         ],
         "title": "WebAddInput",
         "type": "object"
@@ -2738,17 +2716,10 @@
             "type": "integer"
           },
           "idempotency_key": {
-            "anyOf": [
-              {
-                "maxLength": 128,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Idempotency Key"
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Idempotency Key",
+            "type": "string"
           },
           "items": {
             "items": {
@@ -2767,7 +2738,8 @@
         "required": [
           "items",
           "expected_cart_version",
-          "cart_id"
+          "cart_id",
+          "idempotency_key"
         ],
         "title": "WebUpdateInput",
         "type": "object"
@@ -3198,6 +3170,29 @@
     "/api/cart/items": {
       "post": {
         "operationId": "add_api_cart_items_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": true,
+            "schema": {
+              "pattern": "^\"[1-9][0-9]{0,17}\"$",
+              "title": "If-Match",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
