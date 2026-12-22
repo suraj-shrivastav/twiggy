@@ -34,6 +34,18 @@ Planning remediation status: **Execution-ready, with external prerequisites and 
 
 **Time and scope checkpoint.** At authorized start, A2 records remaining available work hours, external provisioning dependencies, B1–B6 estimates, and a latest feasible G1 handoff based on estimated G2/G3/G5 time. At G1 PASS, each owner estimates their critical-path tasks and the shared serial build/eval time; A2 publishes a dated reforecast before G2. Reserve time for at least 25 measured cases, a genuine fix/rerun, final deployed checks and documentation. G4 is a 335-minute maximum, not a commitment; defer scheduling first, then shared orders per PRD, then leave other unfinished extras off. If the baseline cannot fit, report schedule risk to the owner; do not open gates early, parallelize prohibited solo work, downscope baseline, or claim evidence not collected.
 
+### Owner decisions on seed data gaps (22 December 2026)
+
+Supplied files stay unchanged. These rules apply to all three agents.
+
+| Gap | Rule | Proof |
+| --- | --- | --- |
+| 430 dishes have `spice_level` 0 | Valid range is 0–5. 0 means no heat and null means unknown. "Spicy" stays 4–5. Nothing is less spicy than 0. | Import keeps all 430. Filters accept 0. |
+| Injected text in restaurant descriptions: R007, R023, R041, R058, R077, R096, R111, R118 | Keep descriptions out of application types, model context and MCP results. | One regression test covers all eight IDs. |
+| 739 repeated dish names within a restaurant (diet and allergens match, price, spice or prep can differ) | Apply hard filters and the user's stated price or spice first. One match, or matches with equal price and spice: take the shortest prep, then lowest ID. Otherwise ask one question that lists price and spice for each. Recommendations show the variants without asking. | Controller tests for each branch. |
+| Requested item or restaurant is absent (intents 5, 6, 15, 29) | Say it is unavailable and offer an eligible alternative in the same city. Change the cart only after the user accepts. "Spice House 7" does not resolve to R007. | Refusal and accepted-alternative tests. |
+| Eval margin | Run all 40 intents; IDs 1–25 only if the AI budget cannot cover 40. For 15 and 29 the scripted user accepts the first eligible alternative, frozen before the run. 5 and 6 stay unmet. Report the strict score and, separately, the score over catalogue-feasible cases. | Report shows both denominators. |
+
 ## Three workstreams and exclusive ownership
 
 | Owner and plan | Exclusive write area, relative to the repository | Primary handoff |

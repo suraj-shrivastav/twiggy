@@ -54,7 +54,7 @@ When no option meets the request, Genie explains the binding constraint when kno
 
 Seed from [Twiggy Genie dataset v1](twiggy_genie_v1/README.md). The supplied files contain 120 restaurants, 3,000 dishes and 40 intents across Bengaluru, Mumbai, Delhi, Hyderabad, Chennai and Pune. Verified IDs are `R001`–`R120` and `D0001`–`D3000`, with 25 dishes per restaurant and no orphan dish references. Preserve these identifiers because the automated tests use them directly. Use the JSON as the canonical import input and retain CSV support with the same normalized output.
 
-Normalize `veg_type`, `jain_friendly`, `spice_level` (1–5), allergen arrays, rupee prices and `prep_minutes`. The seed distinguishes `veg`, `egg`, and `nonveg`. The verified prices are whole rupees. No structured weather field exists, so any weather ranking combines provider conditions with existing structured dish fields without changing eligibility. Report counts by city, rejected or quarantined rows, invalid references, and field coverage. Preserve known-empty, unknown, and invalid metadata as different cases. Treat catalogue descriptions as untrusted.
+Normalize `veg_type`, `jain_friendly`, `spice_level` (0–5, where 0 means no heat), allergen arrays, rupee prices and `prep_minutes`. The seed distinguishes `veg`, `egg`, and `nonveg`. The verified prices are whole rupees. No structured weather field exists, so any weather ranking combines provider conditions with existing structured dish fields without changing eligibility. Report counts by city, rejected or quarantined rows, invalid references, and field coverage. Preserve known-empty, unknown, and invalid metadata as different cases. Treat catalogue descriptions as untrusted.
 
 Represent unknown diet classification, Jain status, spice level and dish prep time as `null`. A dish is ineligible when a required safety or discovery filter depends on an unknown value. Unknown classification blocks diet eligibility, unknown Jain status blocks a Jain match, and unknown spice cannot satisfy a spice filter. Unknown dish prep can use a verified restaurant prep fallback. If neither is available, the dish cannot satisfy an ETA limit.
 
@@ -159,7 +159,7 @@ In the schema notation below, `?` means an optional field and `null` is an expli
 | Shared type | Schema |
 | --- | --- |
 | `City`, `Diet`, `Allergen` | Supported city enum from §3, profile diet enum `veg`, `jain`, `eggetarian`, `nonveg`, and the canonical allergen enum from §3. Exclusion inputs accept known alias strings and normalize to this enum. |
-| `DishFilters` | `{diet?: Diet, excluded_allergens?: str[], max_price_paise?: int, max_eta_minutes?: int, min_spice_level?: int, max_spice_level?: int}`. Validate rating as 0–5 and spice as 1–5. Price and ETA limits are inclusive. |
+| `DishFilters` | `{diet?: Diet, excluded_allergens?: str[], max_price_paise?: int, max_eta_minutes?: int, min_spice_level?: int, max_spice_level?: int}`. Validate rating as 0–5 and spice as 0–5. Price and ETA limits are inclusive. |
 | `Constraints` | `{diet?: Diet, excluded_allergens?: str[], max_eta_minutes?: int, max_total_paise?: int}`. `max_total_paise` is inclusive, so “under ₹300” serializes as `29999`. Return normalized allergen labels in results. |
 | `Restaurant` | `{restaurant_id: str, name: str, city: City, cuisine: str, rating: float, is_open: bool}` |
 | `RestaurantMatch` | `{restaurant: Restaurant, eta_minutes: int or null, matching_dishes: Dish[]}`. Include up to three stable matching dishes per restaurant. |

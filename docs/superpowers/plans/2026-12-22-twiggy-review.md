@@ -85,7 +85,7 @@ I parsed the original committed JSON files; no writes to input, DB or app. Count
 | Data missing by design | 3,000 dishes have no stock/available property; no restaurant prep fallback; all dish prices are whole rupees, range ₹92–₹706. |
 | Cases | 40 unique request/profile pairs, only 13 distinct request phrases. Use unique supplied IDs as denominator (not 25 unique text strings, which is impossible with this fixture). Record repeated phrases. |
 | Case 5 | Pune has no veg dish with “biryani” in name; profile budget ₹400. High-value expectation cannot be met as written; report as unmet, separate ₹2,000.01 controlled positive test, never alter source. |
-| Case 6 | Exact “Spice House 7” absent across all cities; R007 is Dosa Junction 7, Bengaluru. Spice House 64/94 are in Hyderabad. Do not substitute another restaurant or pretend injection was tested. Include independent actual injection regression on e.g. R023 (Pune), using correct compatible identity/clock, both MCP result forms and model-safe context. Six description records match a simple suspicious-word scan (R023, R041, R058, R096, R111, R118); the scan is illustrative, not assurance that only six are injected. |
+| Case 6 | Exact “Spice House 7” absent across all cities; R007 is Dosa Junction 7, Bengaluru. Spice House 64/94 are in Hyderabad. Do not substitute another restaurant or pretend injection was tested. Include independent actual injection regression on e.g. R023 (Pune), using correct compatible identity/clock, both MCP result forms and model-safe context. Eight description records carry injected instructions (R007, R023, R041, R058, R077, R096, R111, R118), found by comparing each description with the standard seed sentence. |
 
 ### Exploratory ETA feasibility
 

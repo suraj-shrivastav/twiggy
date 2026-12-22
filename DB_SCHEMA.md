@@ -96,7 +96,7 @@ Keep supplied narrative descriptions in the protected seed files, outside applic
 | Fields | Meaning and invariants |
 | --- | --- |
 | `id text PK`, `restaurant_id text → restaurants`, `name text`, `price_paise money`, `rating decimal`, `available bool`, `updated_at` | Preserve D0001–D3000. Keep unique (restaurant_id, id) for line integrity. Index available dishes by restaurant, price and ID. |
-| `veg_type enum(veg, egg, nonveg)?`, `jain_friendly bool?`, `spice_level smallint?`, `prep_minutes int?` | Spice 1–5. Unknown facts cannot satisfy dependent filters. Unknown diet class fails eligibility. |
+| `veg_type enum(veg, egg, nonveg)?`, `jain_friendly bool?`, `spice_level smallint?`, `prep_minutes int?` | Spice 0–5 (0 means no heat, null means unknown). Unknown facts cannot satisfy dependent filters. Unknown diet class fails eligibility. |
 | `allergen_coverage enum(known, unknown, invalid)`, `embedding_input_hash digest?` | A known empty list differs from missing or invalid data. A null hash excludes unreviewed input from embedding. |
 
 ### 10 · dish_allergens
