@@ -14,6 +14,24 @@ from app.main import create_app
 TARGET = Path(__file__).resolve().parents[1] / "contracts" / "openapi.json"
 
 
+def _shape(schema: Any) -> Any:
+    """A schema without the parts that differ between how two builds print one model."""
+    if isinstance(schema, dict):
+        return {k: _shape(v) for k, v in schema.items() if not (k == "default" and v is None)}
+    if isinstance(schema, list):
+        return [_shape(item) for item in schema]
+    return schema
+
+
+def merge(components: dict[str, Any], extra: dict[str, Any]) -> None:
+    """Add contract-only schemas. A served component is never replaced."""
+    for name, schema in extra.items():
+        if name not in components:
+            components[name] = schema
+        elif _shape(components[name]) != _shape(schema):
+            raise ValueError(f"two different models are both named {name}")
+
+
 def build() -> dict[str, Any]:
     schema = create_app(Settings(_env_file=None)).openapi()
     models: list[type[BaseModel]] = [m for pair in contracts.TOOL_SCHEMAS.values() for m in pair]
@@ -24,7 +42,7 @@ def build() -> dict[str, Any]:
         [(m, "validation") for m in unique], ref_template="#/components/schemas/{model}"
     )
     components = schema.setdefault("components", {}).setdefault("schemas", {})
-    components.update(defs.get("$defs", {}))
+    merge(components, defs.get("$defs", {}))
     schema["x-contract-only"] = ["TurnRequest", "StreamEvent", "TurnStatus"]
     return schema
 

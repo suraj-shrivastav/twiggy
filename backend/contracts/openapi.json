@@ -120,28 +120,23 @@
       "AddressView": {
         "additionalProperties": false,
         "properties": {
-          "city": {
-            "title": "City",
+          "detail": {
+            "title": "Detail",
             "type": "string"
           },
           "label": {
             "title": "Label",
             "type": "string"
           },
-          "locality": {
-            "title": "Locality",
-            "type": "string"
-          },
-          "street": {
-            "title": "Street",
+          "location_source": {
+            "title": "Location Source",
             "type": "string"
           }
         },
         "required": [
           "label",
-          "street",
-          "locality",
-          "city"
+          "detail",
+          "location_source"
         ],
         "title": "AddressView",
         "type": "object"
@@ -380,7 +375,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Diner Membership Id"
           },
           "dish_id": {
@@ -450,8 +444,7 @@
               {
                 "type": "null"
               }
-            ],
-            "default": null
+            ]
           },
           "excluded_allergens": {
             "anyOf": [
@@ -467,34 +460,31 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Excluded Allergens"
           },
           "max_eta_minutes": {
             "anyOf": [
               {
-                "minimum": 0,
+                "minimum": 0.0,
                 "type": "integer"
               },
               {
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Max Eta Minutes"
           },
           "max_total_paise": {
             "anyOf": [
               {
-                "maximum": 1000000000000,
-                "minimum": 0,
+                "maximum": 1000000000000.0,
+                "minimum": 0.0,
                 "type": "integer"
               },
               {
                 "type": "null"
               }
             ],
-            "default": null,
             "title": "Max Total Paise"
           }
         },
@@ -986,8 +976,8 @@
             "type": "string"
           },
           "quantity": {
-            "maximum": 1000,
-            "minimum": 1,
+            "maximum": 1000.0,
+            "minimum": 1.0,
             "title": "Quantity",
             "type": "integer"
           }
@@ -1850,11 +1840,40 @@
         "title": "ReviewAction",
         "type": "object"
       },
+      "ReviewAddress": {
+        "additionalProperties": false,
+        "properties": {
+          "city": {
+            "title": "City",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "locality": {
+            "title": "Locality",
+            "type": "string"
+          },
+          "street": {
+            "title": "Street",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "street",
+          "locality",
+          "city"
+        ],
+        "title": "ReviewAddress",
+        "type": "object"
+      },
       "ReviewRequired": {
         "additionalProperties": false,
         "properties": {
           "address": {
-            "$ref": "#/components/schemas/AddressView"
+            "$ref": "#/components/schemas/ReviewAddress"
           },
           "cart": {
             "$ref": "#/components/schemas/Cart"

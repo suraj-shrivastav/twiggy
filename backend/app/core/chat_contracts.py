@@ -48,7 +48,7 @@ class TurnRequest(Strict):
         return self
 
 
-class AddressView(Strict):
+class ReviewAddress(Strict):
     label: str
     street: str
     locality: str
@@ -90,7 +90,7 @@ class ReviewRequired(Strict):
     display_ref: str
     step: Step
     cart: Cart
-    address: AddressView
+    address: ReviewAddress
     destination_label: str
     expires_at: datetime
     delivery_window: Window | None
