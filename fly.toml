@@ -7,6 +7,7 @@ primary_region = "bom"
 [env]
   APP_ENV = "production"
   LOG_LEVEL = "INFO"
+  CLIENT_IP_HEADER = "fly-client-ip"
 
 [http_service]
   internal_port = 8000

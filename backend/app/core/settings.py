@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     supabase_auth_redirect_url: str = "http://localhost:3000/api/auth/callback"
 
     session_secret: SecretStr | None = None
+    web_session_ttl_seconds: int = Field(default=604800, gt=0, le=2592000)
+    # Set only behind a proxy that overwrites this header, for example fly-client-ip.
+    client_ip_header: str | None = None
     csrf_secret: SecretStr | None = None
     token_digest_secret: SecretStr | None = None
     data_encryption_key: SecretStr | None = None

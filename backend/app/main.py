@@ -1,28 +1,95 @@
 """Composition root for the single Twiggy application."""
 
-from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
-from app.api import health
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
+
+from app.api import auth, health, profile
+from app.api import eval as eval_api
+from app.core.contracts import ErrorCode
+from app.core.crypto import Secrets
 from app.core.errors import DomainError
+from app.core.limits import BodyLimitMiddleware
 from app.core.settings import Settings, get_settings
-from app.core.telemetry import TraceMiddleware, configure_logging
+from app.core.supabase import SupabaseAuth
+from app.core.telemetry import TraceMiddleware, configure_logging, event
+from app.db import SCHEMA_REVISION
+from app.db.session import Database, Role
 
 
 async def domain_error(_: Request, error: Exception) -> JSONResponse:
     assert isinstance(error, DomainError)
-    return JSONResponse(error.envelope(), status_code=error.status)
+    retry = error.details.get("retry_after_seconds")
+    headers = {"Retry-After": str(retry)} if retry else None
+    return JSONResponse(error.envelope(), status_code=error.status, headers=headers)
+
+
+async def invalid_request(request: Request, error: Exception) -> JSONResponse:
+    assert isinstance(error, RequestValidationError)
+    fields = sorted({".".join(str(p) for p in e["loc"][1:]) for e in error.errors()})
+    return await domain_error(request, DomainError(ErrorCode.INVALID_ARGUMENT, fields=fields[:10]))
+
+
+async def database_error(request: Request, error: Exception) -> JSONResponse:
+    """Lock timeouts and lost connections are retryable; details stay private."""
+    event("database_error", error_code=type(getattr(error, "orig", error)).__name__)
+    return await domain_error(request, DomainError(ErrorCode.TEMPORARILY_UNAVAILABLE))
+
+
+def _readiness(db: Database):  # type: ignore[no-untyped-def]
+    async def check() -> dict[str, str]:
+        try:
+            async with db.transaction(Role.WORKER) as tx:
+                applied = (
+                    await tx.execute(text("SELECT version_num FROM twiggy.alembic_version"))
+                ).scalar_one_or_none()
+        except Exception:
+            return {"database": "unavailable"}
+        return {"database": "ok", "schema": "ok" if applied == SCHEMA_REVISION else "outdated"}
+
+    return check
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    yield
+    if app.state.db:
+        await app.state.db.dispose()
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.log_level)
-    app = FastAPI(title="Twiggy Genie", docs_url="/api/docs", openapi_url="/api/openapi.json")
+    app = FastAPI(
+        title="Twiggy Genie",
+        docs_url="/api/docs",
+        openapi_url="/api/openapi.json",
+        lifespan=lifespan,
+    )
     app.state.settings = settings
-    app.state.readiness = None
+    app.state.db = app.state.secrets = app.state.auth_provider = app.state.readiness = None
+    if settings.database_url:
+        app.state.db = Database(settings.database_url.get_secret_value())
+        app.state.secrets = Secrets.from_settings(settings)
+        app.state.readiness = _readiness(app.state.db)
+    if settings.supabase_url and settings.supabase_publishable_key:
+        app.state.auth_provider = SupabaseAuth(
+            settings.supabase_url, settings.supabase_publishable_key.get_secret_value()
+        )
+    app.add_middleware(BodyLimitMiddleware)
     app.add_middleware(TraceMiddleware)
     app.add_exception_handler(DomainError, domain_error)
+    app.add_exception_handler(RequestValidationError, invalid_request)
+    app.add_exception_handler(DBAPIError, database_error)
     app.include_router(health.router)
+    app.include_router(auth.router)
+    app.include_router(profile.router)
+    app.include_router(eval_api.router)
     if settings.enable_sse_smoke:
         app.include_router(health.smoke_router)
     return app
