@@ -145,7 +145,7 @@ async def test_identity_does_not_leak_through_a_reused_connection(db, fail):
             state = await tx.execute(
                 text("SELECT current_user, coalesce(current_setting('twiggy.actor_id', true), '')")
             )
-            assert tuple(state.one()) == ("twiggy_app", "")
+            assert tuple(state.one()) == (db.engine.url.username.split(".")[0], "")
 
 
 async def test_catalogue_is_read_only_for_actors(db):
@@ -153,3 +153,19 @@ async def test_catalogue_is_read_only_for_actors(db):
     with pytest.raises(DBAPIError, match="permission denied"):
         async with db.transaction(Role.ACTOR, actor) as tx:
             await tx.execute(text("UPDATE twiggy.dishes SET price_paise = 1"))
+
+
+async def test_the_suite_leaves_the_shared_application_login_alone(db, owner_engine):
+    """Roles are cluster-wide, so tests log in as their own role with the same grants."""
+    async with db.engine.connect() as connection:
+        login = (await connection.execute(text("SELECT session_user"))).scalar_one()
+    assert login != "twiggy_app"
+    memberships = text(
+        "SELECT r.rolname, m.inherit_option, m.set_option FROM pg_auth_members m "
+        "JOIN pg_roles r ON r.oid = m.roleid JOIN pg_roles u ON u.oid = m.member "
+        "WHERE u.rolname = :login ORDER BY r.rolname"
+    )
+    async with owner_engine.connect() as connection:
+        mine = (await connection.execute(memberships, {"login": login})).all()
+        real = (await connection.execute(memberships, {"login": "twiggy_app"})).all()
+    assert mine == real and len(real) == 5

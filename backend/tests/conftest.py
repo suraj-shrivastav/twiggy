@@ -9,8 +9,8 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.core.settings import ROOT_ENV
-from app.db.admin import migrate, set_app_password
-from app.db.session import Database
+from app.db.admin import migrate
+from app.db.session import Database, Role
 
 
 def _test_url() -> str:
@@ -31,29 +31,40 @@ def _test_url() -> str:
 
 @pytest.fixture(scope="session")
 async def database_urls():
-    """(owner_url, app_url) for one throwaway database."""
+    """(owner_url, app_url) for one throwaway database and one throwaway login.
+
+    Roles belong to the whole cluster, so the suite never touches twiggy_app's password.
+    """
     base = make_url(_test_url())
     name = f"twiggy_t_{uuid.uuid4().hex[:8]}"
+    login, password = f"{name}_app", secrets.token_hex(16)
     server = create_async_engine(base, isolation_level="AUTOCOMMIT")
     async with server.connect() as connection:
         await connection.execute(text(f'CREATE DATABASE "{name}"'))
-    owner = base.set(database=name)
-    owner_url = owner.render_as_string(hide_password=False)
-    setup = create_async_engine(owner)
-    async with setup.begin() as connection:
-        await connection.execute(text("CREATE SCHEMA auth"))
-        await connection.execute(text("CREATE TABLE auth.users (id uuid PRIMARY KEY)"))
-    await setup.dispose()
-    await migrate(owner_url)
-    password = secrets.token_hex(16)
-    await set_app_password(owner_url, password)
-    app_url = owner.set(username="twiggy_app", password=password).render_as_string(
-        hide_password=False
-    )
-    yield owner_url, app_url
-    async with server.connect() as connection:
-        await connection.execute(text(f'DROP DATABASE "{name}" WITH (FORCE)'))
-    await server.dispose()
+    try:
+        owner = base.set(database=name)
+        owner_url = owner.render_as_string(hide_password=False)
+        setup = create_async_engine(owner)
+        async with setup.begin() as connection:
+            await connection.execute(text("CREATE SCHEMA auth"))
+            await connection.execute(text("CREATE TABLE auth.users (id uuid PRIMARY KEY)"))
+        await setup.dispose()
+        await migrate(owner_url)  # Also creates the capability roles.
+        async with server.connect() as connection:
+            await connection.execute(
+                text(f"CREATE ROLE {login} LOGIN NOINHERIT PASSWORD '{password}'")
+            )
+            for role in Role:
+                await connection.execute(
+                    text(f"GRANT {role.value} TO {login} WITH INHERIT FALSE, SET TRUE")
+                )
+        app_url = owner.set(username=login, password=password)
+        yield owner_url, app_url.render_as_string(hide_password=False)
+    finally:
+        async with server.connect() as connection:
+            await connection.execute(text(f'DROP DATABASE "{name}" WITH (FORCE)'))
+            await connection.execute(text(f"DROP ROLE IF EXISTS {login}"))
+        await server.dispose()
 
 
 @pytest.fixture(scope="session")
