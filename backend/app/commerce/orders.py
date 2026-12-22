@@ -109,6 +109,23 @@ async def order_row(tx: AsyncConnection, owner: uuid.UUID, order_id: str) -> Any
     return row
 
 
+def is_due(row: Any, now: datetime) -> bool:
+    return row.next_action_at is not None and row.next_action_at <= now
+
+
+async def due_among(
+    tx: AsyncConnection, order_ids: list[uuid.UUID], now: datetime
+) -> list[uuid.UUID]:
+    """Which of these orders have a simulated step waiting. Terminal orders have none."""
+    if not order_ids:
+        return []
+    found = await tx.execute(
+        text("SELECT id FROM twiggy.orders WHERE id = ANY(:ids) AND next_action_at <= :now"),
+        {"ids": order_ids, "now": now},
+    )
+    return [row.id for row in found]
+
+
 async def view(tx: AsyncConnection, row: Any, timeline: Timeline, now: datetime) -> Order:
     revision = (
         await tx.execute(

@@ -20,23 +20,35 @@ CLEANUP_EVERY = 40  # about ten minutes
 async def advance_due_orders(
     db: Database, clock: Callable[[], datetime], timeline: orders.Timeline
 ) -> int:
-    """Safe to run concurrently and after a restart: the gate makes each step happen once."""
+    """Safe to run concurrently and after a restart: the gate makes each step happen once.
+
+    One transaction per order, so the batch never holds the gate for long.
+    """
+    due = "next_action_at <= :now AND status NOT IN ('DELIVERED','CANCELLED')"
+    now = clock()
     async with db.transaction(Role.WORKER) as tx:
-        await gate(tx)
-        now = clock()
-        due = (
-            await tx.execute(
-                text(
-                    "SELECT * FROM twiggy.orders WHERE next_action_at <= :now "
-                    "AND status NOT IN ('DELIVERED','CANCELLED') "
-                    "ORDER BY next_action_at, id LIMIT :n"
-                ),
-                {"now": now, "n": BATCH},
-            )
-        ).all()
-        for row in due:
-            await orders.reconcile(tx, row, timeline, now)
-    return len(due)
+        found = await tx.execute(
+            text(
+                f"SELECT id FROM twiggy.orders WHERE {due} "  # noqa: S608
+                "ORDER BY next_action_at, id LIMIT :n"
+            ),
+            {"now": now, "n": BATCH},
+        )
+        order_ids = [row.id for row in found]
+    advanced = 0
+    for order_id in order_ids:
+        async with db.transaction(Role.WORKER) as tx:
+            await gate(tx)
+            row = (
+                await tx.execute(
+                    text(f"SELECT * FROM twiggy.orders WHERE id = :o AND {due}"),  # noqa: S608
+                    {"o": order_id, "now": now},
+                )
+            ).first()
+            if row is not None:
+                await orders.reconcile(tx, row, timeline, now)
+                advanced += 1
+    return advanced
 
 
 async def run(db: Database, clock: Callable[[], datetime], timeline: orders.Timeline) -> None:

@@ -39,8 +39,7 @@ from app.core.contracts import (
 )
 from app.core.crypto import Secrets
 from app.core.errors import DomainError
-from app.core.tokens import Principal
-from app.db.gate import gate
+from app.core.tokens import Principal, gated
 from app.db.session import Database, Role
 
 
@@ -66,8 +65,7 @@ class Commerce:
     @asynccontextmanager
     async def _write(self, principal: Principal) -> AsyncIterator[AsyncConnection]:
         """One gated transaction. Invalidating reviews needs the checkout role."""
-        async with self.db.transaction(Role.CHECKOUT, principal.actor_id) as tx:
-            await gate(tx)
+        async with gated(self.db, principal, Role.CHECKOUT) as tx:
             yield tx
 
     async def get_profile(self, principal: Principal) -> ProfileSummary:
@@ -103,8 +101,12 @@ class Commerce:
             return await catalogue.menu(tx, self.secrets, customer, query, self.clock())
 
     async def view_cart(self, principal: Principal, query: ViewCartInput) -> Cart:
-        async with self._write(principal) as tx:
+        async with self.db.transaction(Role.ACTOR, principal.actor_id) as tx:
             customer = await data.load_customer(tx, principal.actor_id)
+            draft = await carts.find_draft(tx, principal.actor_id, query.cart_id)
+            if draft is not None:
+                return (await carts.quote(tx, customer, draft, self.clock())).cart
+        async with self._write(principal) as tx:  # No draft yet: creating one is a write.
             draft = await carts.load_draft(tx, principal.actor_id, query.cart_id)
             return (await carts.quote(tx, customer, draft, self.clock())).cart
 
@@ -327,8 +329,7 @@ class Commerce:
                 tx, self.secrets, customer, request, self.timeline, self.clock()
             )
             if result.order is None:
-                # The challenge is derived from the confirmation, so a retry repeats it.
-                return result
+                return await retry.save(tx, result)
             order_id = uuid.UUID(result.order.order_id)
             await events.record(
                 tx,
@@ -342,12 +343,13 @@ class Commerce:
             return await retry.save(tx, result, expires=False)
 
     async def track_order(self, principal: Principal, request: TrackOrderInput) -> TrackOrderResult:
+        async with self.db.transaction(Role.ACTOR, principal.actor_id) as tx:
+            row = await orders.order_row(tx, principal.actor_id, request.order_id)
+            if not orders.is_due(row, self.clock()):
+                return await self._tracked(tx, row)
         async with self._write(principal) as tx:
             row = await self._current_order(tx, principal, request.order_id)
-            return TrackOrderResult(
-                order=await orders.view(tx, row, self.timeline, self.clock()),
-                events=await orders.events_of(tx, row.id),
-            )
+            return await self._tracked(tx, row)
 
     async def cancel_order(
         self, principal: Principal, request: CancelOrderInput, surface: str = "mcp"
@@ -375,18 +377,25 @@ class Commerce:
         after = None
         if position:
             after = (datetime.fromisoformat(str(position[0])), uuid.UUID(str(position[1])))
-        async with self._write(principal) as tx:
+        async with self.db.transaction(Role.ACTOR, principal.actor_id) as tx:
             found = await orders.summaries(tx, principal.actor_id, after, request.limit)
-            stale = [s for s, _, _ in found if s.status not in ("DELIVERED", "CANCELLED")]
-            for summary in stale:
-                await self._current_order(tx, principal, summary.order_id)
-            if stale:
+            due = await orders.due_among(tx, [ident for _, _, ident in found], self.clock())
+        if due:
+            async with self._write(principal) as tx:
+                for order_id in due:
+                    await self._current_order(tx, principal, str(order_id))
                 found = await orders.summaries(tx, principal.actor_id, after, request.limit)
         page = found[: request.limit]
         next_cursor = None
         if len(found) > request.limit:
             next_cursor = cursor.write(page[-1][1].isoformat(), str(page[-1][2]))
         return ListOrdersResult(orders=[s for s, _, _ in page], next_cursor=next_cursor)
+
+    async def _tracked(self, tx: AsyncConnection, row: Any) -> TrackOrderResult:
+        return TrackOrderResult(
+            order=await orders.view(tx, row, self.timeline, self.clock()),
+            events=await orders.events_of(tx, row.id),
+        )
 
     async def _current_order(self, tx: AsyncConnection, principal: Principal, order_id: str) -> Any:
         """The order after every due simulated step has been applied."""

@@ -151,6 +151,20 @@ async def load_session(app: FastAPI, cookie: str | None) -> WebSession | None:
     )
 
 
+async def revoke_all(db: Database, actor_id: uuid.UUID) -> None:
+    """After a password reset no earlier session or bearer keeps working."""
+    async with db.transaction(Role.IDENTITY) as tx:
+        await gate(tx)
+        for table in ("web_sessions", "mcp_tokens"):
+            await tx.execute(
+                text(
+                    f"UPDATE twiggy.{table} SET revoked_at = now() "  # noqa: S608
+                    "WHERE actor_id = :a AND revoked_at IS NULL"
+                ),
+                {"a": actor_id},
+            )
+
+
 async def revoke_session(db: Database, session_id: uuid.UUID) -> None:
     async with db.transaction(Role.IDENTITY) as tx:
         await gate(tx)

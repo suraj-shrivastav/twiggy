@@ -19,8 +19,7 @@ from app.commerce.profile import (
 )
 from app.core.contracts import Aliases, Allergen, City, Diet, ErrorCode, Paise, Strict
 from app.core.errors import DomainError
-from app.core.tokens import issue_external, list_external, revoke_external
-from app.db.gate import gate
+from app.core.tokens import gated, issue_external, list_external, revoke_external
 from app.db.session import Role
 
 router = APIRouter(prefix="/api", tags=["profile"])
@@ -130,8 +129,7 @@ async def get_profile(request: Request, session: Session) -> ProfileView:
 async def put_profile(body: ProfileInput, request: Request, session: WritingSession) -> ProfileView:
     actor = session.principal.actor_id
     allergens = normalize_allergens(body.allergens)
-    async with request.app.state.db.transaction(Role.ACTOR, actor) as tx:
-        await gate(tx)
+    async with gated(request.app.state.db, session.principal, Role.ACTOR) as tx:
         await write_profile(tx, actor, body.city, body.diet, allergens, body.default_budget_paise)
         await archive_other_city_address(tx, actor, body.city)
         if body.address:

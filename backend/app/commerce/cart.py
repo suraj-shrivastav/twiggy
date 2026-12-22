@@ -47,13 +47,20 @@ class Draft:
         return customer.budget_paise if self.max_total_paise is None else self.max_total_paise
 
 
-async def load_draft(tx: AsyncConnection, actor: uuid.UUID, cart_id: str | None = None) -> Draft:
-    """The active personal draft. A stale own ID conflicts; a foreign ID looks unknown."""
+async def find_draft(
+    tx: AsyncConnection, actor: uuid.UUID, cart_id: str | None = None
+) -> Draft | None:
+    """The active personal draft. A stale own ID conflicts; a foreign ID looks unknown.
+
+    One statement, so a read without the gate still sees one consistent draft.
+    """
     row = (
         await tx.execute(
             text(
                 "SELECT c.id, m.id AS membership_id, c.version, c.restaurant_id, "
-                "c.max_total_paise, m.draft_diet, m.excluded_allergens, m.max_eta_minutes "
+                "c.max_total_paise, m.draft_diet, m.excluded_allergens, m.max_eta_minutes, "
+                "(SELECT json_object_agg(i.dish_id, i.quantity ORDER BY i.dish_id) "
+                " FROM twiggy.cart_items i WHERE i.membership_id = m.id) AS lines "
                 "FROM twiggy.carts c JOIN twiggy.cart_memberships m ON m.cart_id = c.id "
                 "AND m.actor_id = c.owner_id AND m.ended_at IS NULL "
                 "WHERE c.owner_id = :a AND c.kind = 'personal' AND c.state = 'active'"
@@ -62,17 +69,9 @@ async def load_draft(tx: AsyncConnection, actor: uuid.UUID, cart_id: str | None 
         )
     ).first()
     if row is None:
-        await ensure_personal_cart(tx, actor)
-        return await load_draft(tx, actor, cart_id)
+        return None
     if cart_id is not None and cart_id != str(row.id):
         await _refuse_other_cart(tx, actor, cart_id)
-    items = await tx.execute(
-        text(
-            "SELECT dish_id, quantity FROM twiggy.cart_items WHERE membership_id = :m "
-            "ORDER BY dish_id"
-        ),
-        {"m": row.membership_id},
-    )
     return Draft(
         cart_id=row.id,
         membership_id=row.membership_id,
@@ -82,8 +81,17 @@ async def load_draft(tx: AsyncConnection, actor: uuid.UUID, cart_id: str | None 
         diet=Diet(row.draft_diet) if row.draft_diet else None,
         excluded=frozenset(Allergen(a) for a in row.excluded_allergens),
         max_eta_minutes=row.max_eta_minutes,
-        lines={item.dish_id: item.quantity for item in items},
+        lines=row.lines or {},
     )
+
+
+async def load_draft(tx: AsyncConnection, actor: uuid.UUID, cart_id: str | None = None) -> Draft:
+    """The draft, created empty if there is none. Requires the gate."""
+    draft = await find_draft(tx, actor, cart_id)
+    if draft is None:
+        await ensure_personal_cart(tx, actor)
+        return await load_draft(tx, actor, cart_id)
+    return draft
 
 
 async def _refuse_other_cart(tx: AsyncConnection, actor: uuid.UUID, cart_id: str) -> None:
@@ -170,18 +178,19 @@ def tighten(customer: data.Customer, draft: Draft, asked: Constraints | None) ->
     if asked is None:
         return changes
     bound = draft.rules(customer)
-    if asked.diet is not None and asked.diet != bound.diet:
-        if is_wider_diet(asked.diet, bound.diet):
+    if asked.diet is not None:
+        if asked.diet != bound.diet and is_wider_diet(asked.diet, bound.diet):
             raise DomainError(ErrorCode.CONSTRAINT_WEAKENING, field="diet")
-        changes["diet"] = asked.diet
+        if asked.diet != draft.diet:
+            changes["diet"] = asked.diet
     extra = frozenset(normalize_allergens(asked.excluded_allergens or [], "excluded_allergens"))
-    if extra - bound.excluded:
+    if extra - draft.excluded:
         changes["excluded"] = draft.excluded | extra
     if asked.max_eta_minutes is not None and asked.max_eta_minutes != draft.max_eta_minutes:
         if draft.max_eta_minutes is not None and asked.max_eta_minutes > draft.max_eta_minutes:
             raise DomainError(ErrorCode.CONSTRAINT_WEAKENING, field="max_eta_minutes")
         changes["max_eta_minutes"] = asked.max_eta_minutes
-    if asked.max_total_paise is not None and asked.max_total_paise != draft.cap(customer):
+    if asked.max_total_paise is not None and asked.max_total_paise != draft.max_total_paise:
         if asked.max_total_paise > draft.cap(customer):
             raise DomainError(ErrorCode.CONSTRAINT_WEAKENING, field="max_total_paise")
         changes["max_total_paise"] = asked.max_total_paise

@@ -1,6 +1,5 @@
 """Real service on the seeded catalogue, with a controllable clock."""
 
-import uuid
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import text
@@ -8,7 +7,7 @@ from sqlalchemy import text
 from app.commerce.service import Commerce
 from app.core.contracts import City, Diet
 from app.core.crypto import Secrets
-from app.core.tokens import Principal
+from app.core.tokens import Principal, resolve_bearer
 from app.db.session import Database
 from tests.support.app import settings_for
 
@@ -45,7 +44,7 @@ async def customer(
     actor = await create_evaluator(
         db, Secrets.from_settings(settings), city, diet, list(allergens), budget, 3600
     )
-    return Principal(actor.actor_id, "eval", token_id=uuid.uuid4())
+    return await resolve_bearer(db, Secrets.from_settings(settings), actor.token)
 
 
 async def rows(owner_engine, sql, **params):

@@ -42,7 +42,7 @@ class Database:
             url,
             pool_size=pool_size,
             max_overflow=pool_size,
-            pool_recycle=300,
+            pool_pre_ping=True,
             hide_parameters=True,
         )
 

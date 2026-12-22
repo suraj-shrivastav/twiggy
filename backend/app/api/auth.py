@@ -12,7 +12,7 @@ from fastapi.responses import RedirectResponse
 from pydantic import Field
 
 from app.api.deps import WritingSession, require_origin
-from app.core.auth import SESSION_COOKIE, create_session, load_session, revoke_session
+from app.core.auth import SESSION_COOKIE, create_session, load_session, revoke_all, revoke_session
 from app.core.contracts import ErrorCode, Strict
 from app.core.errors import DomainError
 from app.core.supabase import AuthError, ProviderSession
@@ -137,8 +137,7 @@ async def reset(body: ResetInput, request: Request, session: WritingSession) -> 
         await request.app.state.auth_provider.update_password(session.access_token, body.password)
     except AuthError as error:
         raise DomainError(ErrorCode.INVALID_ARGUMENT) from error
-    assert session.principal.session_id
-    await revoke_session(request.app.state.db, session.principal.session_id)
+    await revoke_all(request.app.state.db, session.principal.actor_id)
     response = Response(status_code=204)
     response.delete_cookie(SESSION_COOKIE, path="/")
     return response

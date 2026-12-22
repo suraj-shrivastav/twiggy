@@ -5,6 +5,8 @@ Only keyed digests are stored. A raw token is returned once and never logged.
 
 import secrets as random
 import uuid
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -15,7 +17,7 @@ from app.core.contracts import ErrorCode
 from app.core.crypto import Secrets, digest
 from app.core.errors import DomainError
 from app.db.gate import gate
-from app.db.session import Database, Role
+from app.db.session import Database, Role, assume
 
 PREFIX = "tg_"
 
@@ -87,6 +89,42 @@ async def resolve_bearer(db: Database, secrets: Secrets, raw: str) -> Principal:
     return Principal(row.actor_id, row.kind, row.session_id, row.id)
 
 
+async def require_live(tx: AsyncConnection, principal: Principal) -> None:
+    """Re-verify the credential under the commerce gate, so a revocation or logout that
+    committed first wins. Requires the identity role."""
+    if principal.token_id is not None:
+        query = (
+            "SELECT 1 FROM twiggy.mcp_tokens t JOIN twiggy.actors a ON a.id = t.actor_id "
+            "LEFT JOIN twiggy.web_sessions s ON s.id = t.session_id "
+            "WHERE t.id = :credential AND t.actor_id = :actor AND t.revoked_at IS NULL "
+            "AND t.expires_at > now() AND a.disabled_at IS NULL "
+            "AND (a.expires_at IS NULL OR a.expires_at > now()) "
+            "AND (t.session_id IS NULL OR (s.revoked_at IS NULL AND s.expires_at > now()))"
+        )
+    else:
+        query = (
+            "SELECT 1 FROM twiggy.web_sessions s JOIN twiggy.actors a ON a.id = s.actor_id "
+            "WHERE s.id = :credential AND s.actor_id = :actor AND s.revoked_at IS NULL "
+            "AND s.expires_at > now() AND a.disabled_at IS NULL"
+        )
+    values = {
+        "credential": principal.token_id or principal.session_id,
+        "actor": principal.actor_id,
+    }
+    if not (await tx.execute(text(query), values)).first():
+        raise DomainError(ErrorCode.UNAUTHENTICATED)
+
+
+@asynccontextmanager
+async def gated(db: Database, principal: Principal, role: Role) -> AsyncIterator[AsyncConnection]:
+    """One gated transaction in `role`, entered only if the credential is still live."""
+    async with db.transaction(Role.IDENTITY) as tx:
+        await gate(tx)
+        await require_live(tx, principal)
+        await assume(tx, role, principal.actor_id)
+        yield tx
+
+
 async def issue_delegated(
     db: Database, secrets: Secrets, principal: Principal, ttl_seconds: int
 ) -> str:
@@ -117,7 +155,7 @@ async def issue_delegated(
 async def issue_external(
     db: Database, secrets: Secrets, principal: Principal, ttl_seconds: int
 ) -> tuple[uuid.UUID, str, datetime]:
-    async with db.transaction(Role.IDENTITY) as tx:
+    async with gated(db, principal, Role.IDENTITY) as tx:
         return await insert_token(tx, secrets, principal.actor_id, "external", ttl_seconds)
 
 
