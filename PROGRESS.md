@@ -2,7 +2,7 @@
 
 Record of finished work, open items and obstacles. Add an entry after each finished piece of work. Gate status and detailed evidence stay in the [master plan](docs/superpowers/plans/2026-12-22-twiggy-master.md).
 
-Last updated: 22 December 2026.
+Last updated: 23 December 2026.
 
 ## Status
 
@@ -84,6 +84,10 @@ The Fly app was deleted on 22 December at the owner's request. Render readiness 
 New finding: parallel token requests from one address can get 503 (2 s lock timeout), and token calls take 5 to 8 s on the free instance.
 
 Confirm email is turned off in Supabase for now (owner decision). Signup, login, profile, search, cart and logout passed on Render. Turn it on again before submission. The checks left synthetic `twiggy-check-…@example.com` accounts in the project.
+
+## External audit, 23 December
+
+`review.md` (17 findings, revision `2f539b7`) was validated, with no fixes made. All 17 describe real behaviour: 13 reproduced, 4 confirmed by reading the code (S4, S5, S7, P3); P2 rests on an existing test. Fix before Agent 1 and Agent 3 start: P1, P3, P2, P7, P5, S1, S3, S2. The G0 row in the audit is out of date. The full suite passes (196) on the local disposable database.
 
 ## Next steps for the repository owner
 
