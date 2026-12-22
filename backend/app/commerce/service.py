@@ -190,15 +190,16 @@ class Commerce:
             cart = await carts.apply(
                 tx, customer, draft, lines, changes, write.replace_cart, self.clock()
             )
-            added = sorted(set(lines) - set(draft.lines))
-            if added:
+            grown = sorted(d for d, q in lines.items() if q > draft.lines.get(d, 0))
+            kind = "swap" if set(draft.lines) - set(lines) else "add"
+            for dish_id in grown:
                 await events.record(
                     tx,
                     principal,
                     self.environment,
                     surface,
-                    "swap" if set(draft.lines) - set(lines) else "add",
-                    dish_id=added[0],
+                    kind,
+                    dish_id=dish_id,
                     cart_id=draft.cart_id,
                 )
             return await retry.save(tx, cart)
