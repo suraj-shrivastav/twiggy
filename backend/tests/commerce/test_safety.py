@@ -26,7 +26,7 @@ from app.core.tokens import issue_external, resolve_bearer
 from app.db.gate import gate
 from app.db.import_catalogue import SEED_DIR, import_catalogue
 from app.db.session import Database, Role
-from tests.support.app import register, running_app
+from tests.support.app import anonymous, register, running_app
 from tests.support.commerce import commerce, customer, has_allergen, open_dishes, rows
 
 
@@ -190,7 +190,11 @@ async def test_password_reset_ends_every_other_credential(database_urls, owner_e
         issued = await client.post("/api/mcp-tokens", json={}, headers=headers)
         token = issued.json()["token"]
         client.cookies.clear()
-        await client.post("/api/auth/recover", json={"email": "reset@example.test"})
+        await client.post(
+            "/api/auth/recover",
+            json={"email": "reset@example.test"},
+            headers=await anonymous(client),
+        )
         await client.get("/api/auth/callback", params={"code": "recover-reset@example.test"})
         csrf = (await client.get("/api/session")).json()["csrf_token"]
         done = await client.post(
@@ -201,7 +205,7 @@ async def test_password_reset_ends_every_other_credential(database_urls, owner_e
         assert done.status_code == 204
         client.cookies.clear()
         client.cookies.update(other_browser)
-        assert (await client.get("/api/session")).json()["signed_in"] is False
+        assert (await client.get("/api/session")).json()["authenticated"] is False
         with pytest.raises(DomainError):
             await resolve_bearer(app.state.db, app.state.secrets, token)
 

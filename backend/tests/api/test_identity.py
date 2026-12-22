@@ -6,7 +6,7 @@ from sqlalchemy import text
 
 from app.core.errors import DomainError
 from app.core.tokens import issue_delegated, resolve_bearer
-from tests.support.app import register, running_app
+from tests.support.app import anonymous, register, running_app
 
 EVAL_BODY = {"diet": "veg", "allergens": ["peanuts"], "city": "Pune", "budget": 500}
 PROFILE = {
@@ -138,10 +138,10 @@ async def test_oversized_body_is_refused(app_client):
 
 async def test_signup_login_profile_and_session(app_client, owner_engine):
     app, client = app_client
-    assert (await client.get("/api/session")).json()["signed_in"] is False
+    assert (await client.get("/api/session")).json()["authenticated"] is False
     csrf = await register(app, client)
     state = (await client.get("/api/session")).json()
-    assert state["signed_in"] is True and state["profile_complete"] is False
+    assert state["authenticated"] is True and state["profile_complete"] is False
     assert (await client.get("/api/profile")).status_code == 404
 
     saved = await client.put("/api/profile", json=PROFILE, headers=csrf)
@@ -164,8 +164,9 @@ async def test_session_cookie_is_http_only_and_stored_only_as_a_digest(app_clien
     app, client = app_client
     await register(app, client)
     body = {"email": "cookie@example.test", "password": "correct horse battery"}
-    await client.post("/api/auth/signup", json=body)
-    response = await client.post("/api/auth/login", json=body)
+    headers = await anonymous(client)
+    await client.post("/api/auth/signup", json=body, headers=headers)
+    response = await client.post("/api/auth/login", json=body, headers=headers)
     header = response.headers["set-cookie"].lower()
     assert "httponly" in header and "samesite=lax" in header
     stored = await scalar(
@@ -195,11 +196,16 @@ async def test_cookie_writes_need_csrf_and_an_allowed_origin(app_client):
 async def test_wrong_password_and_unknown_account_look_identical(app_client):
     app, client = app_client
     await register(app, client, "known@example.test")
+    headers = await anonymous(client)
     known = await client.post(
-        "/api/auth/login", json={"email": "known@example.test", "password": "wrong password"}
+        "/api/auth/login",
+        json={"email": "known@example.test", "password": "wrong password"},
+        headers=headers,
     )
     unknown = await client.post(
-        "/api/auth/login", json={"email": "nobody@example.test", "password": "wrong password"}
+        "/api/auth/login",
+        json={"email": "nobody@example.test", "password": "wrong password"},
+        headers=headers,
     )
     assert known.status_code == unknown.status_code == 401
     assert known.json() == unknown.json()
@@ -214,9 +220,9 @@ async def test_logout_revokes_the_session_and_its_delegated_bearer(app_client):
     session = await load_session(app, cookie)
     bearer = await issue_delegated(app.state.db, app.state.secrets, session.principal, 600)
     assert (await resolve_bearer(app.state.db, app.state.secrets, bearer)).actor_id
-    assert (await client.post("/api/auth/logout", headers=csrf, json={})).status_code == 204
+    assert (await client.post("/api/auth/logout", headers=csrf, json={})).status_code == 200
     client.cookies.set("twiggy_session", cookie)
-    assert (await client.get("/api/session")).json()["signed_in"] is False
+    assert (await client.get("/api/session")).json()["authenticated"] is False
     with pytest.raises(DomainError):
         await resolve_bearer(app.state.db, app.state.secrets, bearer)
 
@@ -226,28 +232,31 @@ async def test_expired_provider_session_is_refreshed_and_a_revoked_one_ends(app_
     provider = app.state.auth_provider
     provider.expires_in = 1
     await register(app, client, "refresh@example.test")
-    assert (await client.get("/api/session")).json()["signed_in"] is True
+    assert (await client.get("/api/session")).json()["authenticated"] is True
     assert provider.refreshes >= 1
     provider.signed_out.append("refresh@example.test")
-    assert (await client.get("/api/session")).json()["signed_in"] is False
+    assert (await client.get("/api/session")).json()["authenticated"] is False
 
 
 async def test_email_link_callback_signs_in_and_recovery_can_reset(app_client):
     app, client = app_client
     email = "verify@example.test"
     body = {"email": email, "password": "correct horse battery"}
-    await client.post("/api/auth/signup", json=body)
+    await client.post("/api/auth/signup", json=body, headers=await anonymous(client))
     done = await client.get(f"/api/auth/callback?code=code-{email}")
     assert done.status_code == 303
     assert "code" not in done.headers["location"]
-    assert (await client.get("/api/session")).json()["signed_in"] is True
+    assert (await client.get("/api/session")).json()["authenticated"] is True
     csrf = {"x-csrf-token": (await client.get("/api/session")).json()["csrf_token"]}
     refused = await client.post(
         "/api/auth/reset", json={"password": "another long password"}, headers=csrf
     )
     assert refused.status_code == 401, "a normal session cannot reset the password"
 
-    assert (await client.post("/api/auth/recover", json={"email": email})).status_code == 202
+    recovered = await client.post(
+        "/api/auth/recover", json={"email": email}, headers=await anonymous(client)
+    )
+    assert recovered.status_code == 202
     await client.get(f"/api/auth/callback?code=recover-{email}")
     csrf = {"x-csrf-token": (await client.get("/api/session")).json()["csrf_token"]}
     reset = await client.post(
@@ -279,7 +288,7 @@ async def test_owner_issues_lists_and_revokes_external_tokens_others_cannot(app_
 
     client.cookies.clear()
     body = {"email": "owner@example.test", "password": "correct horse battery"}
-    await client.post("/api/auth/login", json=body)
+    await client.post("/api/auth/login", json=body, headers=await anonymous(client))
     csrf = {"x-csrf-token": (await client.get("/api/session")).json()["csrf_token"]}
     assert (await client.delete(f"/api/mcp-tokens/{issued['id']}", headers=csrf)).status_code == 204
     with pytest.raises(DomainError):

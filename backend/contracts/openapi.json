@@ -1,6 +1,21 @@
 {
   "components": {
     "schemas": {
+      "Accepted": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "const": "accepted",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "Accepted",
+        "type": "object"
+      },
       "AddToCartInput": {
         "additionalProperties": false,
         "properties": {
@@ -2030,16 +2045,25 @@
       "SessionState": {
         "additionalProperties": false,
         "properties": {
-          "csrf_token": {
+          "actor_id": {
             "anyOf": [
               {
+                "format": "uuid",
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Csrf Token"
+            "title": "Actor Id"
+          },
+          "authenticated": {
+            "title": "Authenticated",
+            "type": "boolean"
+          },
+          "csrf_token": {
+            "title": "Csrf Token",
+            "type": "string"
           },
           "features": {
             "additionalProperties": {
@@ -2051,19 +2075,30 @@
           "profile_complete": {
             "title": "Profile Complete",
             "type": "boolean"
-          },
-          "signed_in": {
-            "title": "Signed In",
-            "type": "boolean"
           }
         },
         "required": [
-          "signed_in",
+          "authenticated",
+          "actor_id",
           "profile_complete",
           "csrf_token",
           "features"
         ],
         "title": "SessionState",
+        "type": "object"
+      },
+      "SignupResult": {
+        "additionalProperties": false,
+        "properties": {
+          "verification_required": {
+            "title": "Verification Required",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "verification_required"
+        ],
+        "title": "SignupResult",
         "type": "object"
       },
       "StreamError": {
@@ -2808,11 +2843,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "title": "Response Login Api Auth Login Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/SessionState"
                 }
               }
             },
@@ -2839,7 +2870,14 @@
       "post": {
         "operationId": "logout_api_auth_logout_post",
         "responses": {
-          "204": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionState"
+                }
+              }
+            },
             "description": "Successful Response"
           }
         },
@@ -2867,11 +2905,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "title": "Response Recover Api Auth Recover Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/Accepted"
                 }
               }
             },
@@ -2948,11 +2982,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "title": "Response Signup Api Auth Signup Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/SignupResult"
                 }
               }
             },

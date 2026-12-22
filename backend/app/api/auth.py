@@ -4,15 +4,29 @@ import base64
 import hashlib
 import json
 import secrets as random
-from typing import Annotated
+import uuid
+from typing import Annotated, Literal
 
 from cryptography.exceptions import InvalidTag
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import Field
 
-from app.api.deps import WritingSession, require_origin
-from app.core.auth import SESSION_COOKIE, create_session, load_session, revoke_all, revoke_session
+from app.api.deps import (
+    CSRF_COOKIE,
+    WritingSession,
+    anonymous_csrf,
+    pre_login_write,
+)
+from app.api.profile import read_profile
+from app.core.auth import (
+    SESSION_COOKIE,
+    WebSession,
+    create_session,
+    load_session,
+    revoke_all,
+    revoke_session,
+)
 from app.core.contracts import ErrorCode, Strict
 from app.core.errors import DomainError
 from app.core.supabase import AuthError, ProviderSession
@@ -38,10 +52,19 @@ class ResetInput(Strict):
 
 
 class SessionState(Strict):
-    signed_in: bool
+    authenticated: bool
+    actor_id: uuid.UUID | None
     profile_complete: bool
-    csrf_token: str | None
+    csrf_token: str
     features: dict[str, bool]
+
+
+class SignupResult(Strict):
+    verification_required: bool
+
+
+class Accepted(Strict):
+    status: Literal["accepted"]
 
 
 def _cookie(request: Request, response: Response, name: str, value: str, age: int) -> None:
@@ -65,20 +88,47 @@ def _start_pkce(request: Request, response: Response, flow: str) -> str:
     return base64.urlsafe_b64encode(hashed).decode().rstrip("=")
 
 
+def _anonymous_state(request: Request, response: Response) -> SessionState:
+    """Signed out, with the nonce a browser needs before it may sign in."""
+    nonce = request.cookies.get(CSRF_COOKIE, "")
+    if not 20 <= len(nonce) <= 128:
+        nonce = random.token_urlsafe(32)
+    _cookie(request, response, CSRF_COOKIE, nonce, 86_400)
+    return SessionState(
+        authenticated=False,
+        actor_id=None,
+        profile_complete=False,
+        csrf_token=anonymous_csrf(request, nonce),
+        features={},
+    )
+
+
+async def _state(request: Request, session: WebSession) -> SessionState:
+    profile = await read_profile(request.app, session.principal.actor_id)
+    return SessionState(
+        authenticated=True,
+        actor_id=session.principal.actor_id,
+        profile_complete=profile is not None,
+        csrf_token=session.csrf_token,
+        features={},
+    )
+
+
 async def _sign_in(
     request: Request,
     response: Response,
     provider_session: ProviderSession,
     recovery: bool = False,
-) -> None:
+) -> str:
     state = request.app.state
     ttl = state.settings.web_session_ttl_seconds
     cookie = await create_session(state.db, state.secrets, provider_session, ttl, recovery)
     _cookie(request, response, SESSION_COOKIE, cookie, ttl)
+    return cookie
 
 
-@router.post("/auth/signup", status_code=202, dependencies=[Depends(require_origin)])
-async def signup(body: Credentials, request: Request, response: Response) -> dict[str, str]:
+@router.post("/auth/signup", status_code=202, dependencies=[Depends(pre_login_write)])
+async def signup(body: Credentials, request: Request, response: Response) -> SignupResult:
     """The answer is the same whether or not the account already exists."""
     challenge = _start_pkce(request, response, "signup")
     redirect = request.app.state.settings.supabase_auth_redirect_url
@@ -86,28 +136,30 @@ async def signup(body: Credentials, request: Request, response: Response) -> dic
         await request.app.state.auth_provider.signup(body.email, body.password, redirect, challenge)
     except AuthError as error:
         raise DomainError(ErrorCode.INVALID_ARGUMENT) from error
-    return {"status": "verification_sent"}
+    return SignupResult(verification_required=True)
 
 
-@router.post("/auth/login", dependencies=[Depends(require_origin)])
-async def login(body: Credentials, request: Request, response: Response) -> dict[str, str]:
+@router.post("/auth/login", dependencies=[Depends(pre_login_write)])
+async def login(body: Credentials, request: Request, response: Response) -> SessionState:
     try:
         provider_session = await request.app.state.auth_provider.login(body.email, body.password)
     except AuthError as error:
         raise DomainError(ErrorCode.UNAUTHENTICATED) from error
-    await _sign_in(request, response, provider_session)
-    return {"status": "signed_in"}
+    cookie = await _sign_in(request, response, provider_session)
+    session = await load_session(request.app, cookie)
+    assert session
+    return await _state(request, session)
 
 
-@router.post("/auth/recover", status_code=202, dependencies=[Depends(require_origin)])
-async def recover(body: RecoverInput, request: Request, response: Response) -> dict[str, str]:
+@router.post("/auth/recover", status_code=202, dependencies=[Depends(pre_login_write)])
+async def recover(body: RecoverInput, request: Request, response: Response) -> Accepted:
     challenge = _start_pkce(request, response, "recovery")
     redirect = request.app.state.settings.supabase_auth_redirect_url
     try:
         await request.app.state.auth_provider.recover(body.email, redirect, challenge)
     except AuthError:
         pass  # Never reveal whether the account exists.
-    return {"status": "recovery_sent"}
+    return Accepted(status="accepted")
 
 
 @router.get("/auth/callback")
@@ -143,30 +195,21 @@ async def reset(body: ResetInput, request: Request, session: WritingSession) -> 
     return response
 
 
-@router.post("/auth/logout", status_code=204)
-async def logout(request: Request, session: WritingSession) -> Response:
+@router.post("/auth/logout")
+async def logout(request: Request, response: Response, session: WritingSession) -> SessionState:
     assert session.principal.session_id
     await revoke_session(request.app.state.db, session.principal.session_id)
     try:
         await request.app.state.auth_provider.logout(session.access_token)
     except (AuthError, DomainError):
         pass  # The local session is already revoked.
-    response = Response(status_code=204)
     response.delete_cookie(SESSION_COOKIE, path="/")
-    return response
+    return _anonymous_state(request, response)
 
 
 @router.get("/session")
-async def session_state(request: Request) -> SessionState:
+async def session_state(request: Request, response: Response) -> SessionState:
     session = await load_session(request.app, request.cookies.get(SESSION_COOKIE))
     if session is None:
-        return SessionState(signed_in=False, profile_complete=False, csrf_token=None, features={})
-    from app.api.profile import read_profile
-
-    profile = await read_profile(request.app, session.principal.actor_id)
-    return SessionState(
-        signed_in=True,
-        profile_complete=profile is not None,
-        csrf_token=session.csrf_token,
-        features={},
-    )
+        return _anonymous_state(request, response)
+    return await _state(request, session)

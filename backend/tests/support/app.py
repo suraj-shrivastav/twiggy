@@ -103,11 +103,17 @@ async def running_app(database_url, owner_engine, client_ip="203.0.113.7", **ove
         await app.state.db.dispose()
 
 
+async def anonymous(client):
+    """The CSRF header a browser sends before it is signed in."""
+    return {"x-csrf-token": (await client.get("/api/session")).json()["csrf_token"]}
+
+
 async def register(app, client, email=None):
     """Sign up, verify the emailed code and log in. Returns the CSRF header."""
     email = email or f"{uuid.uuid4().hex[:8]}@example.test"
     body = {"email": email, "password": "correct horse battery"}
-    assert (await client.post("/api/auth/signup", json=body)).status_code == 202
-    assert (await client.post("/api/auth/login", json=body)).status_code == 200
+    headers = await anonymous(client)
+    assert (await client.post("/api/auth/signup", json=body, headers=headers)).status_code == 202
+    assert (await client.post("/api/auth/login", json=body, headers=headers)).status_code == 200
     state = (await client.get("/api/session")).json()
     return {"x-csrf-token": state["csrf_token"]}
