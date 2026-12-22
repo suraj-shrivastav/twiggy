@@ -1,0 +1,8 @@
+# Local credentials and per-environment overrides
+.env
+.env.*
+!.env.example
+
+# macOS metadata and the duplicate source archive
+.DS_Store
+/1797832421911-twiggy_genie_v1.zip
