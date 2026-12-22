@@ -1,0 +1,67 @@
+# Twiggy Genie
+
+AI food ordering through web chat and authenticated MCP, with simulated delivery.
+
+The commerce backend is built. The web app (`frontend/`), the chat assistant and the MCP server are not.
+
+- Behaviour and public contract: [prd.md](prd.md)
+- Plans, gates and handoff status: [master plan](docs/superpowers/plans/2026-12-22-twiggy-master.md)
+
+## Run the backend
+
+Needs [uv](https://docs.astral.sh/uv/), Docker and a Supabase project.
+
+```bash
+cp .env.example .env        # fill in the Supabase and secret values
+cd backend
+uv sync
+uv run python -m app.db.admin migrate     # uses MIGRATION_DATABASE_URL
+uv run python -m app.db.admin provision   # writes DATABASE_URL for the restricted role
+uv run python -m app.db.admin import      # loads twiggy_genie_v1
+uv run uvicorn app.main:create_app --factory --port 8000
+```
+
+API documentation is served at `/api/docs`. The exported schema is [openapi.json](backend/contracts/openapi.json).
+
+Every secret must be at least 32 characters. `provision` sets a new password for the runtime role each time it runs, so running instances need the new `DATABASE_URL`.
+
+## Test
+
+Tests create and drop a throwaway database and only run against a local server.
+
+```bash
+docker run -d --name twiggy-testdb -e POSTGRES_PASSWORD=test -p 127.0.0.1:54329:5432 pgvector/pgvector:pg17
+export TEST_DATABASE_URL=postgresql+asyncpg://postgres:test@127.0.0.1:54329/postgres
+cd backend
+uv run pytest
+uv run ruff check .
+uv run mypy app scripts
+```
+
+## Get a test bearer
+
+```bash
+curl -X POST http://localhost:8000/api/eval/token \
+  -H 'content-type: application/json' \
+  -d '{"diet":"veg","allergens":["peanuts"],"city":"Pune","budget":500}'
+```
+
+`budget` is in rupees. Every other amount in the API is integer paise. Each call creates a new synthetic customer that lasts 24 hours.
+
+## Supabase settings
+
+- Add `SUPABASE_AUTH_REDIRECT_URL` to the Auth redirect allow list, or verification and recovery links will not return to the app.
+- The direct database host is IPv6 only. Use the session pooler URL from an IPv4-only network, including Docker Desktop.
+- A Supabase Auth user who has signed in cannot be deleted while the matching Twiggy actor exists.
+
+## Deploy
+
+```bash
+fly launch --no-deploy --copy-config
+fly secrets set DATABASE_URL=... SUPABASE_URL=... SUPABASE_PUBLISHABLE_KEY=... \
+  SESSION_SECRET=... CSRF_SECRET=... TOKEN_DIGEST_SECRET=... DATA_ENCRYPTION_KEY=... \
+  RATE_LIMIT_IP_SECRET=... APP_BASE_URL=... API_BASE_URL=... SUPABASE_AUTH_REDIRECT_URL=...
+fly deploy
+```
+
+Keep the app in a region close to the database, because each request makes many round trips. Do not give the running app the migration URL or any Supabase secret key. Migrations and imports run from a checkout, not inside the image.
