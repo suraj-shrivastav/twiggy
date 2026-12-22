@@ -432,6 +432,43 @@
         "title": "CartUpdated",
         "type": "object"
       },
+      "CartUpdatedEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "conversation_id": {
+            "format": "uuid",
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/CartUpdated"
+          },
+          "seq": {
+            "minimum": 1,
+            "title": "Seq",
+            "type": "integer"
+          },
+          "turn_id": {
+            "format": "uuid",
+            "title": "Turn Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "cart_updated",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn_id",
+          "conversation_id",
+          "seq",
+          "type",
+          "payload"
+        ],
+        "title": "CartUpdatedEvent",
+        "type": "object"
+      },
       "City": {
         "enum": [
           "Bengaluru",
@@ -773,6 +810,43 @@
           "state"
         ],
         "title": "Done",
+        "type": "object"
+      },
+      "DoneEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "conversation_id": {
+            "format": "uuid",
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/Done"
+          },
+          "seq": {
+            "minimum": 1,
+            "title": "Seq",
+            "type": "integer"
+          },
+          "turn_id": {
+            "format": "uuid",
+            "title": "Turn Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "done",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn_id",
+          "conversation_id",
+          "seq",
+          "type",
+          "payload"
+        ],
+        "title": "DoneEvent",
         "type": "object"
       },
       "ErrorBody": {
@@ -1252,6 +1326,43 @@
         "title": "OrderUpdated",
         "type": "object"
       },
+      "OrderUpdatedEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "conversation_id": {
+            "format": "uuid",
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/OrderUpdated"
+          },
+          "seq": {
+            "minimum": 1,
+            "title": "Seq",
+            "type": "integer"
+          },
+          "turn_id": {
+            "format": "uuid",
+            "title": "Turn Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "order_updated",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn_id",
+          "conversation_id",
+          "seq",
+          "type",
+          "payload"
+        ],
+        "title": "OrderUpdatedEvent",
+        "type": "object"
+      },
       "OrderedDish": {
         "additionalProperties": false,
         "properties": {
@@ -1649,6 +1760,43 @@
         "title": "Recommendations",
         "type": "object"
       },
+      "RecommendationsEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "conversation_id": {
+            "format": "uuid",
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/Recommendations"
+          },
+          "seq": {
+            "minimum": 1,
+            "title": "Seq",
+            "type": "integer"
+          },
+          "turn_id": {
+            "format": "uuid",
+            "title": "Turn Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "recommendations",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn_id",
+          "conversation_id",
+          "seq",
+          "type",
+          "payload"
+        ],
+        "title": "RecommendationsEvent",
+        "type": "object"
+      },
       "RecoverInput": {
         "additionalProperties": false,
         "properties": {
@@ -1741,6 +1889,43 @@
           "expires_at"
         ],
         "title": "ReplacementRequired",
+        "type": "object"
+      },
+      "ReplacementRequiredEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "conversation_id": {
+            "format": "uuid",
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ReplacementRequired"
+          },
+          "seq": {
+            "minimum": 1,
+            "title": "Seq",
+            "type": "integer"
+          },
+          "turn_id": {
+            "format": "uuid",
+            "title": "Turn Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "replacement_required",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn_id",
+          "conversation_id",
+          "seq",
+          "type",
+          "payload"
+        ],
+        "title": "ReplacementRequiredEvent",
         "type": "object"
       },
       "ResetInput": {
@@ -1938,6 +2123,43 @@
         "title": "ReviewRequired",
         "type": "object"
       },
+      "ReviewRequiredEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "conversation_id": {
+            "format": "uuid",
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ReviewRequired"
+          },
+          "seq": {
+            "minimum": 1,
+            "title": "Seq",
+            "type": "integer"
+          },
+          "turn_id": {
+            "format": "uuid",
+            "title": "Turn Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "review_required",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn_id",
+          "conversation_id",
+          "seq",
+          "type",
+          "payload"
+        ],
+        "title": "ReviewRequiredEvent",
+        "type": "object"
+      },
       "SearchRestaurantsInput": {
         "additionalProperties": false,
         "properties": {
@@ -2120,7 +2342,7 @@
         "title": "StreamError",
         "type": "object"
       },
-      "StreamEvent": {
+      "StreamErrorEvent": {
         "additionalProperties": false,
         "properties": {
           "conversation_id": {
@@ -2129,9 +2351,7 @@
             "type": "string"
           },
           "payload": {
-            "additionalProperties": true,
-            "title": "Payload",
-            "type": "object"
+            "$ref": "#/components/schemas/StreamError"
           },
           "seq": {
             "minimum": 1,
@@ -2144,6 +2364,7 @@
             "type": "string"
           },
           "type": {
+            "const": "error",
             "title": "Type",
             "type": "string"
           }
@@ -2155,8 +2376,59 @@
           "type",
           "payload"
         ],
-        "title": "StreamEvent",
+        "title": "StreamErrorEvent",
         "type": "object"
+      },
+      "StreamEvent": {
+        "description": "One server-sent event. The type decides the payload.",
+        "discriminator": {
+          "mapping": {
+            "cart_updated": "#/components/schemas/CartUpdatedEvent",
+            "done": "#/components/schemas/DoneEvent",
+            "error": "#/components/schemas/StreamErrorEvent",
+            "order_updated": "#/components/schemas/OrderUpdatedEvent",
+            "recommendations": "#/components/schemas/RecommendationsEvent",
+            "replacement_required": "#/components/schemas/ReplacementRequiredEvent",
+            "review_required": "#/components/schemas/ReviewRequiredEvent",
+            "text_delta": "#/components/schemas/TextDeltaEvent",
+            "tool_finished": "#/components/schemas/ToolFinishedEvent",
+            "tool_started": "#/components/schemas/ToolStartedEvent"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/TextDeltaEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ToolStartedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ToolFinishedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/RecommendationsEvent"
+          },
+          {
+            "$ref": "#/components/schemas/CartUpdatedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ReviewRequiredEvent"
+          },
+          {
+            "$ref": "#/components/schemas/OrderUpdatedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ReplacementRequiredEvent"
+          },
+          {
+            "$ref": "#/components/schemas/StreamErrorEvent"
+          },
+          {
+            "$ref": "#/components/schemas/DoneEvent"
+          }
+        ],
+        "title": "StreamEvent"
       },
       "TextDelta": {
         "additionalProperties": false,
@@ -2170,6 +2442,43 @@
           "text"
         ],
         "title": "TextDelta",
+        "type": "object"
+      },
+      "TextDeltaEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "conversation_id": {
+            "format": "uuid",
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/TextDelta"
+          },
+          "seq": {
+            "minimum": 1,
+            "title": "Seq",
+            "type": "integer"
+          },
+          "turn_id": {
+            "format": "uuid",
+            "title": "Turn Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "text_delta",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn_id",
+          "conversation_id",
+          "seq",
+          "type",
+          "payload"
+        ],
+        "title": "TextDeltaEvent",
         "type": "object"
       },
       "TokenList": {
@@ -2257,6 +2566,43 @@
         "title": "ToolFinished",
         "type": "object"
       },
+      "ToolFinishedEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "conversation_id": {
+            "format": "uuid",
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ToolFinished"
+          },
+          "seq": {
+            "minimum": 1,
+            "title": "Seq",
+            "type": "integer"
+          },
+          "turn_id": {
+            "format": "uuid",
+            "title": "Turn Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "tool_finished",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn_id",
+          "conversation_id",
+          "seq",
+          "type",
+          "payload"
+        ],
+        "title": "ToolFinishedEvent",
+        "type": "object"
+      },
       "ToolStarted": {
         "additionalProperties": false,
         "properties": {
@@ -2274,6 +2620,43 @@
           "label"
         ],
         "title": "ToolStarted",
+        "type": "object"
+      },
+      "ToolStartedEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "conversation_id": {
+            "format": "uuid",
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ToolStarted"
+          },
+          "seq": {
+            "minimum": 1,
+            "title": "Seq",
+            "type": "integer"
+          },
+          "turn_id": {
+            "format": "uuid",
+            "title": "Turn Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "tool_started",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn_id",
+          "conversation_id",
+          "seq",
+          "type",
+          "payload"
+        ],
+        "title": "ToolStartedEvent",
         "type": "object"
       },
       "TrackOrderInput": {
