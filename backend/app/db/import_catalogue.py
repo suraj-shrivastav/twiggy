@@ -172,8 +172,8 @@ def load_source(directory: Path) -> Source:
             "prep_minutes": _whole(row.get("prep_minutes"), 0, 1440),
             "allergen_coverage": coverage,
         }
-        for field in ("rating", "veg_type", "jain_friendly", "spice_level", "prep_minutes"):
-            lack(field, identifier, dish[field])
+        for column in ("rating", "veg_type", "jain_friendly", "spice_level", "prep_minutes"):
+            lack(column, identifier, dish[column])
         lack("allergens", identifier, raw if coverage != "invalid" else None)
         # Embedding input holds only reviewed labels and structured facts.
         reviewed = name_ok and coverage == "known"
