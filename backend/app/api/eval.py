@@ -6,17 +6,12 @@ from typing import Any
 
 from fastapi import APIRouter, Request
 from pydantic import ValidationError
-from sqlalchemy import text
 
-from app.commerce.policy import normalize_allergens
-from app.commerce.profile import ensure_personal_cart, write_address, write_profile
+from app.commerce.accounts import create_evaluator
 from app.core.contracts import MAX_PAISE, Aliases, City, Diet, ErrorCode, Strict
 from app.core.crypto import digest
 from app.core.errors import DomainError
 from app.core.limiter import admit
-from app.core.tokens import insert_token
-from app.db.gate import gate
-from app.db.session import Role, assume
 
 router = APIRouter(prefix="/api/eval", tags=["eval"])
 
@@ -90,32 +85,13 @@ async def token(request: Request) -> EvalTokenResult:
         settings.eval_token_limit_per_hour,
     )
     body, paise = await _parse(request)
-    allergens = normalize_allergens(body.allergens)
-    ttl = settings.eval_token_ttl_seconds
-    async with state.db.transaction(Role.IDENTITY) as tx:
-        await gate(tx)
-        actor = (
-            await tx.execute(
-                text(
-                    "INSERT INTO twiggy.actors (kind, expires_at) "
-                    "VALUES ('evaluator', now() + make_interval(secs => :ttl)) RETURNING id"
-                ),
-                {"ttl": ttl},
-            )
-        ).scalar_one()
-        await assume(tx, Role.ACTOR, actor)
-        await write_profile(tx, actor, body.city, body.diet, allergens, paise)
-        await write_address(
-            tx,
-            state.secrets,
-            actor,
-            body.city,
-            "Evaluation address",
-            f"Synthetic delivery point, central {body.city.value}",
-            None,
-            source="synthetic",
-        )
-        await ensure_personal_cart(tx, actor)
-        await assume(tx, Role.IDENTITY, None)
-        _, raw, _ = await insert_token(tx, state.secrets, actor, "eval", ttl)
-    return EvalTokenResult(token=raw)
+    created = await create_evaluator(
+        state.db,
+        state.secrets,
+        body.city,
+        body.diet,
+        body.allergens,
+        paise,
+        settings.eval_token_ttl_seconds,
+    )
+    return EvalTokenResult(token=created.token)

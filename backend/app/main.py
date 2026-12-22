@@ -9,8 +9,9 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
-from app.api import auth, health, profile
+from app.api import auth, cart, catalogue, health, profile
 from app.api import eval as eval_api
+from app.commerce.service import Commerce
 from app.core.contracts import ErrorCode
 from app.core.crypto import Secrets
 from app.core.errors import DomainError
@@ -73,10 +74,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.db = app.state.secrets = app.state.auth_provider = app.state.readiness = None
+    app.state.commerce = None
     if settings.database_url:
         app.state.db = Database(settings.database_url.get_secret_value())
         app.state.secrets = Secrets.from_settings(settings)
         app.state.readiness = _readiness(app.state.db)
+        app.state.commerce = Commerce(app.state.db, app.state.secrets, environment=settings.app_env)
     if settings.supabase_url and settings.supabase_publishable_key:
         app.state.auth_provider = SupabaseAuth(
             settings.supabase_url, settings.supabase_publishable_key.get_secret_value()
@@ -90,6 +93,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth.router)
     app.include_router(profile.router)
     app.include_router(eval_api.router)
+    app.include_router(catalogue.router)
+    app.include_router(cart.router)
     if settings.enable_sse_smoke:
         app.include_router(health.smoke_router)
     return app
