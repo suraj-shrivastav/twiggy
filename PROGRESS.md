@@ -115,6 +115,8 @@ All 17 findings are fixed, each with a test that failed first. The suite has 258
 
 Migrations `0003` and `0004` are applied to the Supabase development database, and the catalogue is imported again.
 
+Deployed on Render. Readiness reports database and schema `ok`. A live web journey with a synthetic account passed: signup, login, profile, search, keyed add and replay, stale `412`, token issue and revoke, logout, evaluator token. Calls took 2 to 8 seconds.
+
 **Changes Agent 1 must follow** (the generated `backend/contracts/openapi.json` is current):
 
 - `GET /api/session` returns `authenticated`, `actor_id`, `profile_complete`, `csrf_token`, `features`. Signup, login and recovery send `X-CSRF-Token` too.
