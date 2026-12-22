@@ -87,7 +87,7 @@ Confirm email is turned off in Supabase for now (owner decision). Signup, login,
 
 ## External audit, 23 December
 
-`review.md` (17 findings, revision `2f539b7`) was validated, with no fixes made. All 17 describe real behaviour: 13 reproduced, 4 confirmed by reading the code (S4, S5, S7, P3); P2 rests on an existing test. Fix before Agent 1 and Agent 3 start: P1, P3, P2, P7, P5, S1, S3, S2. The G0 row in the audit is out of date. The full suite passes (196) on the local disposable database.
+`review.md` (17 findings, revision `2f539b7`) was validated, with no fixes made. All 17 describe real behaviour: 12 reproduced, 4 confirmed by reading the code (S4, S5, S7, P3), and P2 rests on an existing test. Fix before Agent 1 and Agent 3 start: P1, P3, P2, P7, P5, S1, S3, S2. The G0 row in the audit is out of date. The full suite passes (196) on the local disposable database.
 
 ## Next steps for the repository owner
 
