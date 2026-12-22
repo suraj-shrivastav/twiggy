@@ -23,14 +23,14 @@ from app.core.crypto import Secrets, digest
 from app.core.errors import DomainError
 
 
-def _rules(customer: data.Customer, filters: DishFilters) -> Rules:
-    """Filters can only narrow what the profile allows."""
-    diet = stricter_diet(customer.diet, filters.diet) if filters.diet else customer.diet
+def narrowed(base: Rules, filters: DishFilters) -> Rules:
+    """Filters can only narrow what already applies."""
+    diet = stricter_diet(base.diet, filters.diet) if filters.diet else base.diet
     extra = normalize_allergens(filters.excluded_allergens or [], "excluded_allergens")
-    return Rules(diet, customer.allergens | frozenset(extra))
+    return Rules(diet, base.excluded | frozenset(extra))
 
 
-def _passes(row: object, eta: int | None, rules: Rules, filters: DishFilters) -> bool:
+def passes(row: object, eta: int | None, rules: Rules, filters: DishFilters) -> bool:
     facts = data.facts(row)
     if violations(facts, rules):
         return False
@@ -78,7 +78,7 @@ async def search(
     now: datetime,
 ) -> SearchRestaurantsResult:
     filters = query.filters or DishFilters()
-    rules = _rules(customer, filters)
+    rules = narrowed(customer.rules, filters)
     city = query.city or customer.city
     cursor = Cursor(
         secrets,
@@ -111,7 +111,7 @@ async def search(
         eligible = []
         for row in by_restaurant[restaurant.id]:
             eta = data.dish_eta(row, restaurant, point)
-            if _passes(row, eta, rules, filters):
+            if passes(row, eta, rules, filters):
                 eligible.append((row, eta))
         if not eligible:
             continue
@@ -143,7 +143,7 @@ async def menu(
 ) -> GetMenuResult:
     """Every dish is listed; the ones this customer cannot order are marked."""
     filters = query.filters or DishFilters()
-    rules = _rules(customer, filters)
+    rules = narrowed(customer.rules, filters)
     restaurant = await data.restaurant_row(tx, query.restaurant_id)
     public = data.to_restaurant(restaurant, now)
     cursor = Cursor(
@@ -162,6 +162,6 @@ async def menu(
     dishes = []
     for row in rows[: query.limit]:
         eta = data.dish_eta(row, restaurant, point)
-        dishes.append(data.to_dish(row, eta, rules, _passes(row, eta, rules, filters)))
+        dishes.append(data.to_dish(row, eta, rules, passes(row, eta, rules, filters)))
     next_cursor = cursor.write(dishes[-1].dish_id) if len(rows) > query.limit else None
     return GetMenuResult(restaurant=public, dishes=dishes, next_cursor=next_cursor)

@@ -20,6 +20,7 @@ from app.core.contracts import (
     CancelOrderResult,
     Cart,
     Constraints,
+    DishFilters,
     ErrorCode,
     GetMenuInput,
     GetMenuResult,
@@ -289,11 +290,24 @@ class Commerce:
         shortlist: list[str],
         query_vector: list[float],
         model_revision: str,
+        filters: DishFilters | None = None,
+        quantity: int = 1,
+        cart_id: str | None = None,
     ) -> ranking.Ranking:
-        async with self.db.transaction(Role.CHECKOUT, principal.actor_id) as tx:
+        """Private: reorders a shortlist by what could be added to the draft right now."""
+        async with self.db.transaction(Role.CHECKOUT, principal.actor_id, snapshot=True) as tx:
             customer = await data.load_customer(tx, principal.actor_id)
+            draft = await carts.find_draft(tx, principal.actor_id, cart_id)
             return await ranking.rank(
-                tx, customer, shortlist, query_vector, model_revision, self.clock()
+                tx,
+                customer,
+                draft,
+                shortlist,
+                query_vector,
+                model_revision,
+                self.clock(),
+                filters or DishFilters(),
+                quantity,
             )
 
     async def preview_order(

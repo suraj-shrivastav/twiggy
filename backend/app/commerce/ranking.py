@@ -7,8 +7,9 @@ from datetime import datetime
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from app.commerce import data
-from app.commerce.eligibility import violations
+from app.commerce import cart as carts
+from app.commerce import catalogue, data
+from app.core.contracts import DishFilters
 
 
 @dataclass(frozen=True)
@@ -18,23 +19,57 @@ class Ranking:
     fallback_reason: str | None = None
 
 
+async def _eligible(
+    tx: AsyncConnection,
+    customer: data.Customer,
+    draft: carts.Draft | None,
+    shortlist: list[str],
+    filters: DishFilters,
+    quantity: int,
+    now: datetime,
+) -> list[str]:
+    """The dishes that could be added to this draft right now, in shortlist order."""
+    rows = await data.dishes_by_id(tx, shortlist)
+    rules = catalogue.narrowed(draft.rules(customer) if draft else customer.rules, filters)
+    cap = draft.cap(customer) if draft else customer.budget_paise
+    subtotal = 0
+    if draft and draft.lines:
+        subtotal = (await carts.quote(tx, customer, draft, now)).cart.total_paise
+    point = await data.delivery_point(tx, customer, customer.city)
+    eligible = []
+    for dish_id in dict.fromkeys(shortlist):
+        row = rows.get(dish_id)
+        if row is None:
+            continue
+        restaurant = await data.restaurant_row(tx, row.restaurant_id)
+        if restaurant.city != customer.city.value or not data.open_now(restaurant, now):
+            continue
+        eta = data.dish_eta(row, restaurant, point)
+        if not catalogue.passes(row, eta, rules, filters):
+            continue
+        if draft and draft.max_eta_minutes is not None:
+            if eta is None or eta > draft.max_eta_minutes:
+                continue
+        # Another restaurant would replace the draft, so only the same one adds to it.
+        kept = subtotal if draft and draft.restaurant_id == row.restaurant_id else 0
+        if kept + row.price_paise * quantity <= cap:
+            eligible.append(dish_id)
+    return eligible
+
+
 async def rank(
     tx: AsyncConnection,
     customer: data.Customer,
+    draft: carts.Draft | None,
     shortlist: list[str],
     query_vector: list[float],
     model_revision: str,
     now: datetime,
+    filters: DishFilters,
+    quantity: int,
 ) -> Ranking:
     """Eligibility is recomputed here; incomplete vectors keep the baseline order."""
-    rows = await data.dishes_by_id(tx, shortlist)
-    eligible = []
-    for dish_id in dict.fromkeys(shortlist):
-        row = rows.get(dish_id)
-        if row is None or violations(data.facts(row), customer.rules):
-            continue
-        if data.open_now(await data.restaurant_row(tx, row.restaurant_id), now):
-            eligible.append(dish_id)
+    eligible = await _eligible(tx, customer, draft, shortlist, filters, quantity, now)
     if not eligible:
         return Ranking([], "baseline", "no_candidates")
     scored = await tx.execute(
