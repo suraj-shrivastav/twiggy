@@ -27,7 +27,7 @@ EXPECTED_GRANTS = {
         "carts": "SIU",
         "cart_memberships": "SIU",
         "cart_items": "SIUD",
-        "idempotency_results": "SIUD",
+        "idempotency_results": "SI",
         "analytics_events": "I",
         "orders": "S",
         "order_revisions": "S",
@@ -36,13 +36,13 @@ EXPECTED_GRANTS = {
     },
     "twiggy_checkout": {
         "dish_embeddings": "S",
-        "order_confirmations": "SIU",
-        "orders": "IU",
+        "order_confirmations": "SI",  # U is per column: see test_grants.
+        "orders": "I",
         "order_revisions": "I",
         "order_items": "I",
         "order_events": "I",
     },
-    "twiggy_identity": {"actors": "SI", "web_sessions": "SIUD", "mcp_tokens": "SID"},
+    "twiggy_identity": {"actors": "SI", "web_sessions": "SID", "mcp_tokens": "SID"},
     "twiggy_limiter": {"eval_rate_hits": "SID"},
     "twiggy_worker": {
         "cities": "S",
