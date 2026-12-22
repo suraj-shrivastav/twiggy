@@ -22,8 +22,10 @@ from app.api.profile import read_profile
 from app.core.auth import (
     SESSION_COOKIE,
     WebSession,
+    claim_password_reset,
     create_session,
     load_session,
+    release_password_reset,
     revoke_all,
     revoke_session,
 )
@@ -182,14 +184,27 @@ async def callback(request: Request, code: str = "") -> RedirectResponse:
 
 @router.post("/auth/reset", status_code=204)
 async def reset(body: ResetInput, request: Request, session: WritingSession) -> Response:
-    """Only a session opened from a recovery link may set a new password, once."""
+    """Only a session opened from a recovery link may set a new password, once.
+
+    If the provider's answer is lost, the session stays revoked and the password is
+    never sent again: the user signs in, or asks for a new link.
+    """
     if not session.recovery:
         raise DomainError(ErrorCode.UNAUTHENTICATED)
+    state = request.app.state
+    session_id = session.principal.session_id
+    assert session_id
+    await claim_password_reset(state.db, session.principal)
     try:
-        await request.app.state.auth_provider.update_password(session.access_token, body.password)
+        await state.auth_provider.update_password(session.access_token, body.password)
     except AuthError as error:
+        await release_password_reset(state.db, session_id)
         raise DomainError(ErrorCode.INVALID_ARGUMENT) from error
-    await revoke_all(request.app.state.db, session.principal.actor_id)
+    except DomainError as error:
+        if error.code is ErrorCode.RATE_LIMITED:  # Turned away before it was processed.
+            await release_password_reset(state.db, session_id)
+        raise
+    await revoke_all(state.db, session.principal.actor_id)
     response = Response(status_code=204)
     response.delete_cookie(SESSION_COOKIE, path="/")
     return response

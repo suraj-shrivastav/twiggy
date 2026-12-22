@@ -14,12 +14,13 @@ from weakref import WeakValueDictionary
 
 from fastapi import FastAPI
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.core.contracts import ErrorCode
 from app.core.crypto import Secrets, digest
 from app.core.errors import DomainError
 from app.core.supabase import AuthError, AuthProvider, ProviderSession
-from app.core.tokens import Principal
+from app.core.tokens import Principal, gated
 from app.db.gate import gate
 from app.db.session import Database, Role
 
@@ -177,18 +178,41 @@ async def load_session(app: FastAPI, cookie: str | None) -> WebSession | None:
     )
 
 
-async def revoke_all(db: Database, actor_id: uuid.UUID) -> None:
-    """After a password reset no earlier session or bearer keeps working."""
+async def _revoke_everything(tx: AsyncConnection, actor_id: uuid.UUID) -> None:
+    for table in ("web_sessions", "mcp_tokens"):
+        await tx.execute(
+            text(
+                f"UPDATE twiggy.{table} SET revoked_at = now() "  # noqa: S608
+                "WHERE actor_id = :a AND revoked_at IS NULL"
+            ),
+            {"a": actor_id},
+        )
+
+
+async def claim_password_reset(db: Database, principal: Principal) -> None:
+    """Use up the recovery session, and every other credential, before the provider is asked.
+
+    Only one request can win: a second finds its session already revoked.
+    """
+    async with gated(db, principal, Role.IDENTITY) as tx:
+        await _revoke_everything(tx, principal.actor_id)
+
+
+async def release_password_reset(db: Database, session_id: uuid.UUID) -> None:
+    """The provider certainly changed nothing, so this one recovery session may try again."""
     async with db.transaction(Role.IDENTITY) as tx:
         await gate(tx)
-        for table in ("web_sessions", "mcp_tokens"):
-            await tx.execute(
-                text(
-                    f"UPDATE twiggy.{table} SET revoked_at = now() "  # noqa: S608
-                    "WHERE actor_id = :a AND revoked_at IS NULL"
-                ),
-                {"a": actor_id},
-            )
+        await tx.execute(
+            text("UPDATE twiggy.web_sessions SET revoked_at = NULL WHERE id = :s"),
+            {"s": session_id},
+        )
+
+
+async def revoke_all(db: Database, actor_id: uuid.UUID) -> None:
+    """Also ends anything opened with the old password while it was being changed."""
+    async with db.transaction(Role.IDENTITY) as tx:
+        await gate(tx)
+        await _revoke_everything(tx, actor_id)
 
 
 async def revoke_session(db: Database, session_id: uuid.UUID) -> None:

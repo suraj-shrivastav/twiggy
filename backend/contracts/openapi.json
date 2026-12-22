@@ -2920,7 +2920,7 @@
     },
     "/api/auth/reset": {
       "post": {
-        "description": "Only a session opened from a recovery link may set a new password, once.",
+        "description": "Only a session opened from a recovery link may set a new password, once.\n\nIf the provider's answer is lost, the session stays revoked and the password is\nnever sent again: the user signs in, or asks for a new link.",
         "operationId": "reset_api_auth_reset_post",
         "requestBody": {
           "content": {
