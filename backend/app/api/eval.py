@@ -37,10 +37,14 @@ def _source(request: Request) -> str:
 def _paise(budget: Any) -> int:
     if isinstance(budget, bool) or not isinstance(budget, int | Decimal):
         raise DomainError(ErrorCode.INVALID_ARGUMENT, field="budget")
-    paise = Decimal(budget) * 100
-    if not 0 <= paise <= MAX_PAISE or paise != paise.to_integral_value():
+    rupees = Decimal(budget)
+    # Comparisons are exact; arithmetic would round a long fraction away first.
+    if not 0 <= rupees <= Decimal(MAX_PAISE).scaleb(-2):
         raise DomainError(ErrorCode.INVALID_ARGUMENT, field="budget")
-    return int(paise)
+    whole = rupees.quantize(Decimal("0.01"))
+    if whole != rupees:
+        raise DomainError(ErrorCode.INVALID_ARGUMENT, field="budget")
+    return int(whole.scaleb(2))
 
 
 async def _parse(request: Request) -> tuple[EvalTokenInput, int]:

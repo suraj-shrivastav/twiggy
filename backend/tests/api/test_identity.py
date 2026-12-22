@@ -350,3 +350,26 @@ async def test_blank_address_text_is_rejected_and_keeps_the_saved_address(app_cl
     assert (await client.put("/api/profile", json=blank, headers=csrf)).status_code == 422
     saved = (await client.get("/api/profile")).json()["address"]
     assert saved["label"] == "Home" and saved["detail"] == "12 Test Lane, Baner"
+
+
+@pytest.mark.parametrize(
+    "budget", ["1.000000000000000000000000000001", "0.0049999999999999999999999999999"]
+)
+async def test_a_fraction_of_a_paisa_is_never_rounded_away(app_client, owner_engine, budget):
+    _, client = app_client
+    before = await scalar(owner_engine, "SELECT count(*) FROM twiggy.actors")
+    body = f'{{"diet":"veg","allergens":[],"city":"Pune","budget":{budget}}}'
+    response = await client.post(
+        "/api/eval/token", content=body, headers={"content-type": "application/json"}
+    )
+    assert response.status_code == 422
+    assert await scalar(owner_engine, "SELECT count(*) FROM twiggy.actors") == before
+
+
+async def test_trailing_zeros_are_still_whole_paise(app_client):
+    _, client = app_client
+    body = '{"diet":"veg","allergens":[],"city":"Pune","budget":299.990000}'
+    response = await client.post(
+        "/api/eval/token", content=body, headers={"content-type": "application/json"}
+    )
+    assert response.status_code == 200
