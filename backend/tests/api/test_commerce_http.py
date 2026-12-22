@@ -1,3 +1,5 @@
+import pytest
+
 from tests.api.test_identity import PROFILE, app_client  # noqa: F401
 from tests.support.app import register
 from tests.support.commerce import open_dishes
@@ -87,3 +89,12 @@ async def test_orders_are_read_and_cancelled_over_http(app_client, owner_engine)
     assert (await client.post(f"/api/orders/{order_id}/cancel", json={})).status_code == 403
     cancelled = await client.post(f"/api/orders/{order_id}/cancel", json={}, headers=csrf)
     assert cancelled.json()["order"]["status"] == "CANCELLED"
+
+
+@pytest.mark.parametrize("cart_id", ["", "x" * 129])
+async def test_a_malformed_cart_id_is_a_typed_422(app_client, cart_id):  # noqa: F811
+    app, client = app_client
+    await register(app, client)
+    response = await client.get("/api/cart", params={"cart_id": cart_id})
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "INVALID_ARGUMENT"

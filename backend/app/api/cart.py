@@ -41,7 +41,7 @@ class DiscardInput(Strict):
 
 
 @router.get("")
-async def view(request: Request, session: Session, cart_id: str | None = None) -> Cart:
+async def view(request: Request, session: Session, cart_id: Id | None = None) -> Cart:
     query = ViewCartInput(cart_id=cart_id)
     return await commerce_of(request).view_cart(session.principal, query)
 

@@ -2986,6 +2986,8 @@
             "schema": {
               "anyOf": [
                 {
+                  "maxLength": 128,
+                  "minLength": 1,
                   "type": "string"
                 },
                 {
