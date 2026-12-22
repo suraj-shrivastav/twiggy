@@ -172,7 +172,7 @@ The owner moved hosting from Fly.io to a Render free web service, kept awake by 
 Render checks, 22 December, service https://twiggy-8ja9.onrender.com:
 
 - Health and readiness pass with database and schema `ok`, using the Supabase session pooler (the direct database host is IPv6 only).
-- Stream check passed: 36 of 36 events on one connection, 350 s, trace `9dec6b5a1a1743179c8f28d6776aebef`. Still needed for G0: the matching line in the Render server log.
+- Stream check passed: 36 of 36 events on one connection, 350 s, trace `9dec6b5a1a1743179c8f28d6776aebef`. The Render server log shows `smoke_event` lines with the same trace (owner supplied sequence 1 to 3). **G0 passed on Render**, which replaces the Fly result below.
 - The evaluator token route returns 200 and rejects an unknown allergen. Faked client address headers do not bypass the rate limit.
 - Finding: parallel token requests from one address can get 503, because they queue on one lock with a 2 s timeout. Token calls took 5 to 8 s.
 - G1 also still needs the emailed-link flows.
@@ -235,7 +235,7 @@ All boxes start open. A2 records date, status, build revision, evidence location
 | G4 · Optional slices | Each selected feature requires G3 and its three role checks below. Work side by side within a single feature's time box. | A1 records live proof, A2 verifies server control and fallback, A3 verifies tool/provider behavior. Record each disabled feature and reason. Do not start another time box if it would consume the protected G5 reserve. |
 | G5 · Final candidate | F8, B9 and I8 after baseline stabilization and any enabled extras. | A2 verifies final public URLs and setup. A1 repeats the browser journey on the candidate. A3 reruns both MCP modes, supplied evals and safety cases. The human owner checks publication and submission status. |
 
-- [ ] G0 · A2 verified the Docker deployment, SSE duration and trace
+- [x] G0 · A2 verified the Docker deployment, SSE duration and trace
 - [ ] G1 · A2 recorded PASS with the complete commerce handoff and released A1 and A3
 - [ ] G2 · Both MCP modes and checkout safety verified
 - [ ] G3 · Real chat, recovery, first scored run and safety gate verified

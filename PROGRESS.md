@@ -9,7 +9,8 @@ Last updated: 22 December 2026.
 | Area | State |
 | --- | --- |
 | Agent 2, backend B1–B6 | Implemented, committed, pushed and deployed |
-| Gate G1 | **BLOCKED**: deployed stream check and emailed-link flows |
+| Gate G0 | Passed on Render |
+| Gate G1 | **BLOCKED**: emailed-link flows |
 | Agent 2, B7–B9 | Not started (after G1) |
 | Agent 1, frontend | Not started (waits for G1 PASS) |
 | Agent 3, AI and MCP | Not started (waits for G1 PASS) |
@@ -84,7 +85,7 @@ New finding: parallel token requests from one address can get 503 (2 s lock time
 
 ## Next steps for the repository owner
 
-1. Find trace `9dec6b5a1a1743179c8f28d6776aebef` in the Render logs, then remove `ENABLE_SSE_SMOKE`.
+1. Remove `ENABLE_SSE_SMOKE` from Render.
 2. Add the external monitor for `/api/health/ready`, every 10 minutes, if not done.
 3. Set custom SMTP in Supabase, or wait for the mail limit to reset and use a project team address. Then run the email flows.
 4. After G1 PASS, start Agent 1 and Agent 3. To start them earlier, say so: this overrides the current rule.
