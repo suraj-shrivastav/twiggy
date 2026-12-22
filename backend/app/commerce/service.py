@@ -353,7 +353,7 @@ class Commerce:
             return await retry.save(tx, result, expires=False)
 
     async def track_order(self, principal: Principal, request: TrackOrderInput) -> TrackOrderResult:
-        async with self.db.transaction(Role.ACTOR, principal.actor_id) as tx:
+        async with self.db.transaction(Role.ACTOR, principal.actor_id, snapshot=True) as tx:
             row = await orders.order_row(tx, principal.actor_id, request.order_id)
             if not orders.is_due(row, self.clock()):
                 return await self._tracked(tx, row)

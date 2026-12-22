@@ -48,11 +48,15 @@ class Database:
 
     @asynccontextmanager
     async def transaction(
-        self, role: Role, actor_id: uuid.UUID | None = None
+        self, role: Role, actor_id: uuid.UUID | None = None, snapshot: bool = False
     ) -> AsyncIterator[AsyncConnection]:
-        async with self.engine.begin() as connection:
-            await assume(connection, role, actor_id)
-            yield connection
+        """`snapshot` makes every statement see one moment, for reads that span several."""
+        async with self.engine.connect() as connection:
+            if snapshot:
+                await connection.execution_options(isolation_level="REPEATABLE READ")
+            async with connection.begin():
+                await assume(connection, role, actor_id)
+                yield connection
 
     async def dispose(self) -> None:
         await self.engine.dispose()
