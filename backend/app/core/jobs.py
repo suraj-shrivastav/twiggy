@@ -13,6 +13,7 @@ from app.db.gate import gate
 from app.db.session import Database, Role
 
 BATCH = 50
+REPLAY_BATCH = 500
 INTERVAL_SECONDS = 15
 CLEANUP_EVERY = 40  # about ten minutes
 
@@ -51,6 +52,19 @@ async def advance_due_orders(
     return advanced
 
 
+async def clear_expired_replays(db: Database) -> None:
+    """Erase sealed results past their window, keeping key and fingerprint as a tombstone."""
+    async with db.transaction(Role.WORKER) as tx:
+        await tx.execute(
+            text(
+                "UPDATE twiggy.idempotency_results SET result = NULL WHERE ctid IN ("
+                " SELECT ctid FROM twiggy.idempotency_results "
+                " WHERE expires_at <= now() AND result IS NOT NULL LIMIT :n)"
+            ),
+            {"n": REPLAY_BATCH},
+        )
+
+
 async def run(db: Database, clock: Callable[[], datetime], timeline: orders.Timeline) -> None:
     tick = 0
     while True:
@@ -58,6 +72,7 @@ async def run(db: Database, clock: Callable[[], datetime], timeline: orders.Time
             await advance_due_orders(db, clock, timeline)
             if tick % CLEANUP_EVERY == 0:
                 await cleanup_expired(db)
+                await clear_expired_replays(db)
         except Exception as error:  # A database blip must not end the loop.
             event("job_failed", error_code=type(error).__name__)
         tick += 1

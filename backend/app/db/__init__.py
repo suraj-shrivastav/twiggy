@@ -1,2 +1,2 @@
 # The migration head this build expects. tests/api covers that it matches.
-SCHEMA_REVISION = "0003"
+SCHEMA_REVISION = "0004"

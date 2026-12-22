@@ -52,6 +52,7 @@ EXPECTED_GRANTS = {
         "orders": "S",
         "order_revisions": "S",
         "order_events": "SI",
+        "idempotency_results": "S",  # U(result) only.
         "alembic_version": "S",
     },
     "twiggy_resolver": {"actors": "S"},
