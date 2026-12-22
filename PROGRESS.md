@@ -14,7 +14,7 @@ Last updated: 22 December 2026.
 | Agent 1, frontend | Not started (waits for G1 PASS) |
 | Agent 3, AI and MCP | Not started (waits for G1 PASS) |
 
-Live app: https://twiggy-genie.fly.dev
+Live app: https://twiggy-8ja9.onrender.com (database connection still to be fixed)
 
 ## Work done
 
@@ -77,6 +77,8 @@ The six review findings, all fixed with regression tests:
 ## Hosting change
 
 22 December: the owner chose a Render free web service instead of Fly, kept awake by an external monitor. Render deployment and stream check are pending.
+
+The Fly app was deleted on 22 December at the owner's request. The Render service is live, but readiness fails until its `DATABASE_URL` uses the Supabase session pooler, because the direct database host is IPv6 only.
 
 ## Next steps for the repository owner
 
