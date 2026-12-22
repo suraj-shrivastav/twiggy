@@ -6,3 +6,6 @@
 # macOS metadata and the duplicate source archive
 .DS_Store
 /1797832421911-twiggy_genie_v1.zip
+
+# Local agent settings
+.claude/settings.local.json
