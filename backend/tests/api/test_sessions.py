@@ -14,6 +14,7 @@ async def _about_to_expire(app, client):
     await register(app, client)
     app.state.auth_provider.expires_in = 3600
     app.state.auth_provider.refreshes = 0
+    app.state.auth_provider.refresh_started.clear()
     return client.cookies[SESSION_COOKIE]
 
 
