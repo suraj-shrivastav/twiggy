@@ -281,7 +281,7 @@ function OrderDetail({
             <b>{inr(order.total_paise)}</b>
           </div>
           {!!snapshot.events.length && (
-            <ol aria-label="Order timeline" className="line">
+            <ol aria-label="Order timeline" className="line timeline">
               {snapshot.events.map((event) => (
                 <li key={event.status + event.at}>
                   {labels[event.status]} · {time(event.at)}

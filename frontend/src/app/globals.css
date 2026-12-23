@@ -516,7 +516,8 @@
     background: var(--card);
     padding: var(--edge);
     border: var(--rule);
-    border-radius: var(--radius);
+    border-radius: var(--panel);
+    box-shadow: var(--raised);
     gap: var(--lg);
   }
   .account .row {
@@ -835,6 +836,117 @@
     .composer:focus-within .cluster,
     main:has(.composer:focus-within) .mobile {
       display: none;
+    }
+  }
+}
+@layer components {
+  /* Order timeline: real events only, the latest one marked. */
+  .timeline {
+    gap: 0;
+  }
+  .timeline li {
+    position: relative;
+    padding: 0 0 var(--md) var(--lg);
+    border-left: 2px solid var(--divider);
+    margin-left: var(--xs);
+    color: var(--muted-foreground);
+  }
+  .timeline li::before {
+    content: "";
+    position: absolute;
+    left: calc(-1 * var(--xs) + 1px);
+    top: var(--unit);
+    width: var(--sm);
+    height: var(--sm);
+    border-radius: var(--round);
+    background: var(--surface);
+    border: var(--stroke);
+  }
+  .timeline li:last-child {
+    border-left-color: transparent;
+    padding-bottom: 0;
+    color: var(--foreground);
+    font-weight: 700;
+  }
+  .timeline li:last-child::before {
+    background: var(--primary);
+    border-color: var(--foreground);
+  }
+  /* Phone: one light surface. No frame inside a frame, no shadow on small controls. */
+  @media (max-width: 36rem) {
+    :root {
+      --headline: 1.625rem;
+      --section: 1.1875rem;
+      --meta: 0.8125rem;
+      --dish: 1rem;
+    }
+    .shell {
+      margin: 0;
+      width: 100%;
+      height: 100dvh;
+      padding: var(--xs);
+      padding-bottom: max(var(--xs), env(safe-area-inset-bottom));
+      gap: var(--xs);
+      border-radius: 0;
+      box-shadow: none;
+    }
+    header,
+    .pill,
+    .pick,
+    .quote,
+    .composer form {
+      box-shadow: none;
+    }
+    header {
+      border-color: transparent;
+      padding: 0 0 0 var(--xs);
+    }
+    .workspace main {
+      padding: var(--sm);
+      gap: var(--sm);
+      box-shadow: none;
+    }
+    .hero {
+      gap: var(--xs);
+    }
+    .hero p {
+      font-size: 0.9375rem;
+    }
+    .starters {
+      gap: var(--unit) var(--xs);
+    }
+    .starters .button {
+      font-size: 0.9375rem;
+      font-weight: 400;
+      padding-inline: var(--sm);
+    }
+    /* The cart entry is a small pill, not a bar. */
+    .workspace main > .mobile {
+      align-self: flex-start;
+      border-radius: var(--pill);
+      padding-inline: var(--sm);
+      font-size: 0.9375rem;
+    }
+    .composer form {
+      padding: var(--unit) var(--unit) var(--unit) var(--sm);
+    }
+    .composer form button {
+      width: var(--tap);
+      height: var(--tap);
+    }
+    .pick,
+    .quote {
+      padding: var(--sm);
+    }
+    .total {
+      font-size: 1.375rem;
+    }
+    dialog {
+      padding: var(--md);
+    }
+    .account {
+      padding: var(--md);
+      box-shadow: none;
     }
   }
 }

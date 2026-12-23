@@ -504,3 +504,15 @@ Verification: lint, typecheck, 53 unit tests, static build and 8 browser tests p
 
 Open:
 - Live order journey still not run (Docker).
+
+### Stage e · sign-in, settings, orders, and a lighter phone layout
+
+Done:
+- Sign-in panel is a raised rounded card. Settings and Orders sheets take the new tokens. The order timeline is a vertical line of the real events with the latest one marked; no future step or time is invented.
+- Phone (below 576 px), after the owner asked for a lighter view: the outer frame and the shadows on small controls are gone, the heading is 26 px, metadata 13 px, suggestions are lighter, and the cart entry is a small pill above the composer. Inputs stay 16 px and touch targets stay 44 px.
+
+Verification: lint, typecheck, 53 unit tests, static build and 8 browser tests passed, with no test changed. Fixture screenshots of sign-in, welcome, chat, review, cart, menus, orders and settings at 1440, 768 and 360 px showed no horizontal overflow.
+
+Open:
+- Live order journey still not run (Docker).
+- Not checked: 200% zoom, a screen reader, measured contrast in the browser.
