@@ -270,3 +270,19 @@ The owner approved a draft PR. The baseline in `b669793` matches all 44 original
 ### PR #1 merged · 23 December 2026
 
 Both review patches and an npm audit fix were committed on the PR branch, and PR #1 was merged into main (935cf31). Lint, typecheck, 29 tests, build, 4 browser tests and a clean full npm audit passed before the merge. The earlier local frontend folder was moved to ../twiggy-frontend-backup-20261223. Open: serve the static export from the API image, and live checks.
+
+### F6 · 23 December 2026 · Reset recovery
+
+A rejected password reset now reports the unchanged password and suggests requesting a new link. The regression test failed on the previous session-expiry message and passed after the fix.
+
+### F6 · Order management · 23 December 2026 · Live verification partial
+
+Pulled main at ecbe131 (includes 935cf31) in a separate checkout and created frontend/f6-orders. Ran npm ci. No prior patches applied. The generated frontend/AGENTS.md is ignored.
+
+Added Orders in the signed-in workspace, paginated history, reloadable order detail by query ID, simulated status timeline, manual refresh, reconnect handling and explicit cancellation gated by can_cancel. Recheck the server after rejected or ambiguous cancellation and reuse the key for a retry on the same open order. No chat or Agent 3 dependency.
+
+Lint, typecheck, static export and 33 tests passed. The new order tests cover pagination, selection, cancellation races, uncertain replies, stale state and access denial. Playwright discovered both order viewport cases, but macOS denied Chromium launch before either ran.
+
+With owner approval, started the local API and used the webpack dev server after Turbopack could not start its file watcher. GET /api/session returned 200 and unauthenticated GET /api/orders returned 401. The in-app browser showed the retry screen on localhost and the sign-in screen on 127.0.0.1. Both fit 1366 px and 360 px without horizontal overflow. Readiness returned 503, the configured database hostname failed DNS resolution and E2E_USER_* values were absent. Signed-in live orders, cross-account isolation and cancellation remain unverified. No live order changed.
+
+Agent 2 then fixed one report finding: the history no longer says "No orders yet" while a refresh is running (test failed first). Orders and cancellation are still unverified against a real order.

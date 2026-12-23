@@ -322,6 +322,8 @@ it("removes the reset parameter after a rejected reset without looping", async (
   expect(await screen.findByText("Find dishes")).toBeTruthy();
   expect(location.search).toBe("?keep=1");
   expect(screen.queryByLabelText("New password")).toBeNull();
+  expect(screen.queryByText(/your session expired/i)).toBeNull();
+  expect(screen.getByText(/password was not changed/i)).toBeTruthy();
 });
 
 it("retains the failed write message after the follow-up cart refresh", async () => {
