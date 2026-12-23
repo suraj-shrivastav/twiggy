@@ -73,18 +73,3 @@ if (process.argv.includes("--check")) {
   if (readFileSync(eventsFile, "utf8") !== events)
     throw Error("Regenerate event schemas");
 } else writeFileSync(eventsFile, events);
-const { paths } = JSON.parse(
-  readFileSync("../backend/contracts/openapi.json", "utf8"),
-);
-const available = Boolean(
-  paths["/api/chat/turns"]?.post && paths["/api/chat/turns/{turn_id}"]?.get,
-);
-const featureFile = "src/lib/generated/routes.ts";
-const feature =
-  "// Generated from the implemented routes only.\nexport const chatAvailable = " +
-  available +
-  ";\n";
-if (process.argv.includes("--check")) {
-  if (readFileSync(featureFile, "utf8") !== feature)
-    throw Error("Regenerate routes");
-} else writeFileSync(featureFile, feature);

@@ -51,9 +51,11 @@ test("signed-in fixture, cart conflict, keyboard drawer and account switch", asy
     return r.abort();
   });
   await page.goto("/");
+  await page.getByRole("button", { name: "Menus" }).click();
   await page.getByText("Find dishes").click();
   await expect(page.getByText("Sample Kitchen").first()).toBeVisible();
   await page.screenshot({ path: info.outputPath("catalogue.png") });
+  await page.keyboard.press("Escape");
   if (info.project.name === "mobile") {
     const trigger = page.getByRole("button", { name: /View cart/ });
     await trigger.focus();
@@ -62,10 +64,13 @@ test("signed-in fixture, cart conflict, keyboard drawer and account switch", asy
     await page.keyboard.press("Escape");
     await expect(trigger).toBeFocused();
   }
+  await page.getByRole("button", { name: "Menus" }).click();
+  await page.getByText("Find dishes").click();
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.locator("[role=alert]:visible").first()).toContainText(
     "cart changed",
   );
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: /Profile,/ }).click();
   await page.getByText("Sign out").click();
   await expect(page.getByLabel("Email")).toBeVisible();
