@@ -442,6 +442,174 @@ For Agent 3:
 - Every recommendation card has the reason "Matches your request."
 
 
+## Agent 1 · Tangerine Club redesign · 23 December 2026
+
+On branch `feat/tangerine-ui`, not pushed. Owner approved the layout study: one rounded app frame, pill header, stage with the conversation, cart rail of three tiles, Miso standing on the composer above the send button, no hero circle. Frontend only.
+
+Baseline before any change (commit `7200639`): lint, typecheck and static build passed, 53 unit tests and 8 browser tests passed.
+
+### Stage a · tokens and shared controls
+
+Done:
+- `globals.css` holds the Tangerine Club palette (five brand colours and thirteen supporting values), the plan's semantic mapping, and the raised and inset shadow tokens.
+- Primary buttons are tangerine with ink text and an ink border. Outlined buttons, inputs and icon-only buttons have a visible border. Text actions are underlined in the darker action colour. Focus ring is ink.
+- The review expiry line uses the warning colour: tangerine text on cream fails contrast.
+
+Tests changed, both because of the palette:
+- `tests/theme.test.ts` expects 18 raw colours instead of 10. The raw-colour scan is unchanged.
+- `e2e/account.spec.ts` swaps `--primary` for `--accent` instead of `--brand-accent`, because primary and brand accent are now the same colour. It still proves the button follows the token at run time.
+
+Verification: lint, typecheck, 53 unit tests, static build and 8 browser tests passed. Fixture screenshots at 1440, 768 and 360 px showed no horizontal overflow.
+
+Open:
+- The order journey was checked with fixtures only (browser tests: add, cart conflict, review, decline, orders, cancel). A journey against a local API with the real model is not done: Docker did not answer.
+- Layout is still the old one until stage b.
+
+### Stage b · shell and layout
+
+Done:
+- One raised, rounded frame holds a pill header, the stage (about 65%) and the cart rail (about 35%). The stage is the inset panel; the cart sits in a raised tile.
+- Header: wordmark, city, Menus, Orders and a round profile button. City and profile both open preferences. Below 576 px the city button is hidden and the labels of Menus and Orders are visually hidden; accessible names are unchanged.
+- Below 896 px the rail is replaced by the cart entry above the composer, which opens the cart sheet as before.
+
+Verification: lint, typecheck, 53 unit tests, static build and 8 browser tests passed, with no test changed. Fixture screenshots at 1440, 768 and 360 px showed no horizontal overflow.
+
+Open:
+- Live order journey still not run: Docker does not answer `docker version`.
+- The cart rail is one tile until stage d splits it into cart, requirements and total.
+
+### Stage c · chat and results
+
+Done:
+- Welcome: heading, one line that says orders are simulated, and the three existing suggestions as pills. A suggestion still only fills the input.
+- Composer: white pill docked at the bottom of the stage with a round send button. The focus ring surrounds the whole pill. At phone width the cart entry sits between the suggestions and the input.
+- Waiting: a calm three-dot pulse beside the existing sentence. No percentage, no timer. The pulse stops under reduced motion.
+- Tool activity shows as small pills. Recommendations show as cards in a grid. No photo, rating or time is invented; cards show only fields the server sent.
+- Alerts have a tinted background as well as the red text.
+
+Verification: lint, typecheck, 53 unit tests, static build and 8 browser tests passed, with no test changed. Fixture screenshots at 1440, 768 and 360 px showed no horizontal overflow.
+
+Open:
+- Live order journey still not run (Docker).
+- The waiting state was not captured in a screenshot: fixture replies arrive at once.
+
+### Stage d · cart and review
+
+Done:
+- The rail is three tiles: cart lines, requirements with draft controls, and total with the review button. In the phone sheet the same content reads as one list.
+- The total is larger and the review button taller. Amounts, limits and disabled rules are unchanged; they still come from the server's cart.
+- The review card is a white raised card with a ruled total row and a tall confirm button that carries the amount. Edit and Decline stay separate text actions.
+
+Verification: lint, typecheck, 53 unit tests, static build and 8 browser tests passed, with no test changed. Fixture screenshots at 1440, 768 and 360 px (cart, review, chat) showed no horizontal overflow.
+
+Open:
+- Live order journey still not run (Docker).
+
+### Stage e · sign-in, settings, orders, and a lighter phone layout
+
+Done:
+- Sign-in panel is a raised rounded card. Settings and Orders sheets take the new tokens. The order timeline is a vertical line of the real events with the latest one marked; no future step or time is invented.
+- Phone (below 576 px), after the owner asked for a lighter view: the outer frame and the shadows on small controls are gone, the heading is 26 px, metadata 13 px, suggestions are lighter, and the cart entry is a small pill above the composer. Inputs stay 16 px and touch targets stay 44 px.
+
+Verification: lint, typecheck, 53 unit tests, static build and 8 browser tests passed, with no test changed. Fixture screenshots of sign-in, welcome, chat, review, cart, menus, orders and settings at 1440, 768 and 360 px showed no horizontal overflow.
+
+Open:
+- Live order journey still not run (Docker).
+- Not checked: 200% zoom, a screen reader, measured contrast in the browser.
+
+### Dish box and dropdowns · owner request
+
+Done:
+- Dish box: name, then price, then one row of small icon facts (diet, spice, time). An info button at the top right opens the details the server sent: allergens, estimated time, preparation time, Jain friendly.
+- "No listed allergens" moved into the details. "Contains …" and "Allergens unknown" stay on the face of the box as a warning chip with icon and text, so an allergen risk is never behind a button.
+- Dropdowns match the inputs and draw their own chevron. In browsers that support `appearance: base-select` (Chrome) the open list is styled too; elsewhere the list is the native one.
+
+Not done: ingredients. The dish data has no ingredients field, so none are shown.
+
+Verification: lint, typecheck, 53 unit tests, static build and 8 browser tests passed, with no test changed. Screenshots of the card with details open, the open dropdown and the menu list at 1440, 768 and 360 px.
+
+### Stage f · mascot domain, tests and feature flag
+
+Miso lives in `frontend/src/features/mascot/`. Nothing in the app mounts it yet; that is stage g.
+
+Done, tests written first:
+- `domain/` (pure TypeScript): moods, situations, events, the dish-name word lists for props, courses and cold dishes, and one ordered rule table for the food emotions. A new emotion or prop is a new line in that table or word list.
+- `application/`: `signals.ts` turns the cart, the conversation and an order the app already holds into mascot events. `mind.ts` holds the current state, shows a reaction for 4.5 s, mutes, naps after 2 minutes. No request is made.
+- `index.ts`: the only entry. It reads `NEXT_PUBLIC_FEATURE_MASCOT` (on for `1` or `true`, otherwise off), loads the UI lazily and wraps it in an error boundary.
+- Priority: credentials, approval, trouble and offline keep Miso still and silent. A food emotion shows over thinking and searching. This differs from the plan's order, which puts busy above a new success, because the owner's brief says only approval, errors and credential screens override food emotions.
+
+Verification: 90 unit tests passed (53 existing, 37 new: domain rules, signals, flag off and on, a thrown mascot error, and import boundaries). Lint, typecheck, static build and 8 browser tests passed.
+
+Facts about the data, for the owner:
+- The seed catalogue has no burger, pizza, ice cream or drink. Vada pav and dabeli get the burger prop. Brain freeze cannot fire on seed data.
+- Spice is known only for a dish that appeared as a chat card in the same session; cart lines carry no spice level. Otherwise the dish is munched without fire.
+- Main, side and dessert are guessed from dish names. A name that matches nothing counts as none of them.
+- Waiting and feast need an order status the app already fetched. No polling is added.
+
+Needed from Agent 2 to switch Miso on in the deployed image (not edited here), before `RUN npm run build` in `Dockerfile`:
+
+```
+ARG NEXT_PUBLIC_FEATURE_MASCOT=
+ENV NEXT_PUBLIC_FEATURE_MASCOT=$NEXT_PUBLIC_FEATURE_MASCOT
+```
+
+### Stage g · Miso character and plan states
+
+Done:
+- Original inline SVG of Miso in `ui/`: cream dumpling head, three-lobed toque that is always drawn, tangerine neckerchief, legs, feet and paws. One base body; a mood changes only eyes, mouth, arms and one small mark. No pose images exist in `public/mascot/`, so the SVG stands in until artwork replaces it.
+- States: idle, thinking, searching, attentive (approval), concerned (error), offline, sleep, success and a quiet nod.
+- Placement the owner approved: Miso stands on the composer above the send button. On wide screens it has its own band, so it never covers the transcript. Where the cart entry shares the stage, Miso stands beside it and the transcript keeps a bottom margin.
+- Mute: Miso is the control (a button named "Mute Miso"). The choice is kept in the browser.
+- Still and silent during approval, errors, offline and while any sheet is open (settings, tokens, orders, confirmations). A reaction that happens under a sheet is held until the sheet closes. Reduced motion stops all mascot animation.
+- Mount points outside the module: one element in `Conversation.tsx`, two calls in `Orders.tsx`.
+
+Tests changed: `tests/theme.test.ts` expects 23 raw colours (five plush colours added for Miso).
+
+Verification: lint, typecheck, 91 unit tests, static build and 8 browser tests passed with the flag off. With the flag off the mascot code is in no script the page loads. A build with `NEXT_PUBLIC_FEATURE_MASCOT=1` was checked in fixture screenshots at 1440, 768 and 360 px (welcome, chat, review).
+
+Open:
+- The browser tests run with the flag off only. Flag on is covered by unit tests and manual screenshots.
+- Live order journey still not run (Docker).
+
+### Stage h · food emotions
+
+Done:
+- A face for each food emotion: hungry, drooling, munching, fire mouth, brain freeze, food coma, proud chef, curious sniff, waiting and feast. Each is one line in `ui/faces.ts` on the same body, with a small mark (flame, ice crystals, drool, heart, question mark, steam).
+- The triggers and lines were built and tested in stage f. Motion is short: a few chews, one hop for feast, a brief shiver.
+
+Verification: lint, typecheck, 93 unit tests (two new: every mood has its own face and keeps the toque and neckerchief), static build and 8 browser tests passed. All 19 faces were checked together in a rendered gallery.
+
+Skipped, because the app has no data for them:
+- Brain freeze on seed data (no ice cream or cold drink in the catalogue). The rule exists and is tested.
+- Listening (no voice feature).
+
+### Stage i · prop by dish
+
+Done:
+- When a dish is added Miso holds a matching prop between its paws: burger, pizza, rice bowl, dosa, noodles, curry with bread, dessert, drink, or a plain spoon for an unknown dish. Each prop is its own SVG layer over the same body (`ui/props.tsx`) and uses interface colours only.
+- The prop bobs a few times and stops. It is still during approval, errors, open sheets and reduced motion.
+
+Verification: lint, typecheck, 94 unit tests (one new: each prop has its own layer and the toque stays), static build and 8 browser tests passed with the flag off. With the flag on, a fixture run that raised a cart quantity showed the reaction, bubble and prop at 1440, 768 and 360 px. All nine props were checked together in a rendered gallery.
+
+Size: `out/_next/static` is 1,668 KB against 1,624 KB before the redesign, mascot chunk included. With the flag off the mascot chunk is not loaded.
+
+### Live check and state of the branch
+
+- Live, in Chromium at 1440 px against a local API, a throwaway database and the real model: the app opened signed in, a chat turn ran (four tool steps and a text reply) and rendered in the new layout with no console error. The model returned no dish cards for "chicken biryani under 400" (the named-dish limit Agent 3 recorded).
+- Not completed live: add, change quantity, review, approve, track and cancel. The database container stopped before the second run and Docker stopped answering. These steps pass with fixtures in the browser tests.
+- Final state: nine stages plus one owner request, eleven commits on `feat/tangerine-ui`, not pushed. Lint, typecheck, 94 unit tests, static build and 8 browser tests pass. No existing test was deleted, skipped or weakened; three were updated for the palette, as noted in stages a and g.
+
+Open for the owner:
+- Run the full live journey once Docker is stable, at 1440 and 360 px, with the flag off and on.
+- Decide whether Agent 2 adds the `NEXT_PUBLIC_FEATURE_MASCOT` build argument to the `Dockerfile` (stage f).
+- Not checked: 200% zoom, a screen reader, measured contrast in the browser, the waiting state in a screenshot.
+
+### Owner request: Miso takes no layout room
+
+Done: Miso is now an overlay on the composer's right corner at every width. Before, it held a full-width row above the composer on desktop, which cut the result cards off above it. The conversation now runs behind Miso and its last message can scroll clear. Lint, typecheck, 94 unit tests and the static build pass. The 8 browser tests pass against a dev server with the flag on, run with `WEB_ORIGIN=http://localhost:3000`.
+
+Obstacle: a dev server started without `--hostname 127.0.0.1` does not hydrate when opened at `127.0.0.1` (Next.js blocks its dev resources for that host), so the browser tests fail against it unless `WEB_ORIGIN` names `localhost`.
+
 ## Performance work · 23 December 2026
 
 On branch `perf/optimization` (two commits), not pushed, not merged, not deployed. Plan: `optimization-final.md` in the owner's workspace.
@@ -470,3 +638,9 @@ Open:
 - Not checked on the live app or against the hosted database. Times in seconds are not measured, only round trips.
 - A trial merge with `feat/tangerine-ui` has one conflict, in `frontend/src/features/orders/Orders.tsx`.
 - Edits outside Agent 3's paths: `backend/app/{api,core,commerce,db}`, `backend/app/main.py`, their tests, `frontend/`, and the master plan.
+
+## Agent 1 · Redesign brought up to date with main · 23 December 2026
+
+Done: merged `main` (performance work, `8e8152d`) into `feat/tangerine-ui`. Two conflicts, both kept from both sides: the imports in `frontend/src/features/orders/Orders.tsx` (order cache and Miso's order report) and this file. On the merged code lint, typecheck, 105 unit tests and the static build pass; the 8 browser tests pass with the mascot flag off and with it on.
+
+Open: the deployed image builds with the flag off, so Miso does not show until the `Dockerfile` passes `NEXT_PUBLIC_FEATURE_MASCOT`. The full order journey against a live API is still not verified in the new layout.

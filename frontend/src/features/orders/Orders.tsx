@@ -10,6 +10,7 @@ import type {
 } from "@/lib/generated/contracts";
 import { inr } from "@/lib/money";
 import { keep, recall } from "@/lib/keep";
+import { reportOrder } from "../mascot";
 
 const labels: Record<OrderStatus, string> = {
   PLACED: "Placed",
@@ -180,6 +181,7 @@ function OrderDetail({
         if (next.order.order_id !== id) throw new Error("Order mismatch");
         keep(api, path, next);
         setSnapshot(next);
+        reportOrder(next.order);
         setStale(false);
         setWarning(next.order.status === "CANCELLED" ? "" : problem);
       } catch (e) {
@@ -241,6 +243,7 @@ function OrderDetail({
           { status: "CANCELLED", at: result.order.updated_at },
         ],
       });
+      reportOrder(result.order);
       setStale(false);
       setBusy(false);
       return;
@@ -292,7 +295,7 @@ function OrderDetail({
             <b>{inr(order.total_paise)}</b>
           </div>
           {!!snapshot.events.length && (
-            <ol aria-label="Order timeline" className="line">
+            <ol aria-label="Order timeline" className="line timeline">
               {snapshot.events.map((event) => (
                 <li key={event.status + event.at}>
                   {labels[event.status]} · {time(event.at)}

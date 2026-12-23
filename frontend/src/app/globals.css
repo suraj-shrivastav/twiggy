@@ -1,44 +1,80 @@
 @import "tailwindcss" source(none);
 @source "../";
 :root {
-  --forest: #123d30;
-  --botanical: #1d5945;
-  --ivory: #faf8f3;
+  /* Tangerine Club: the five brand colours. */
+  --ink: #22201f;
+  --cream: #faf4e8;
+  --tangerine: #ff7849;
+  --peach: #ffc9a5;
+  --sand: #f0ddb5;
+  /* Supporting values. */
   --paper: #ffffff;
-  --sage: #e6efe8;
-  --saffron: #b94b1f;
-  --ink: #202621;
-  --olive: #606a62;
-  --stone: #e5e5dc;
+  --ember: #ec6538;
+  --rust: #a53b1b;
+  --taupe: #665a53;
+  --clay: #8f786b;
+  --green: #1f684d;
+  --mint: #e7f3ea;
+  --amber: #834700;
+  --butter: #fff1d5;
   --red: #b42318;
-  --background: var(--ivory);
+  --blush: #fff0ed;
+  --blue: #2e5c85;
+  --sky: #eaf2fa;
+  /* Miso's plush. Used by the mascot only. */
+  --plush-light: #fffdf6;
+  --plush: #f7ebd3;
+  --plush-shade: #e6d2ac;
+  --plush-seam: #d9c39a;
+  --plush-face: #fff9ec;
+  --background: var(--cream);
   --foreground: var(--ink);
+  --surface: color-mix(in srgb, var(--cream) 86%, var(--sand));
   --card: var(--paper);
   --card-foreground: var(--foreground);
   --popover: var(--card);
   --popover-foreground: var(--foreground);
-  --primary: var(--forest);
-  --primary-foreground: var(--paper);
-  --primary-hover: var(--botanical);
-  --ring: var(--botanical);
-  --accent: var(--sage);
-  --accent-foreground: var(--primary);
-  --secondary: var(--accent);
-  --secondary-foreground: var(--primary);
-  --brand-accent: var(--saffron);
-  --message-user: var(--sage);
-  --muted: var(--ivory);
-  --muted-foreground: var(--olive);
-  --input: var(--olive);
-  --divider: var(--stone);
+  --primary: var(--tangerine);
+  --primary-foreground: var(--ink);
+  --primary-hover: var(--ember);
+  --ring: var(--ink);
+  --accent: var(--peach);
+  --accent-foreground: var(--ink);
+  --secondary: var(--sand);
+  --secondary-foreground: var(--ink);
+  --brand-accent: var(--tangerine);
+  --action-text: var(--rust);
+  --message-user: var(--peach);
+  --muted: var(--cream);
+  --muted-foreground: var(--taupe);
+  --input: var(--clay);
+  --divider: var(--sand);
   --border: var(--divider);
+  --success: var(--green);
+  --success-surface: var(--mint);
+  --warning: var(--amber);
+  --warning-surface: var(--butter);
   --destructive: var(--red);
+  --destructive-surface: var(--blush);
   --destructive-foreground: var(--paper);
+  --info: var(--blue);
+  --info-surface: var(--sky);
+  --dark-surface: var(--ink);
+  --dark-foreground: var(--cream);
   --overlay: color-mix(in srgb, var(--foreground) 38%, transparent);
-  --shadow: 0 8px 32px color-mix(in srgb, var(--primary) 10%, transparent);
-  --radius: 1rem;
-  --control: 0.8125rem;
-  --small: 0.625rem;
+  /* Soft surfaces. Decoration only: a control never relies on a shadow to be seen. */
+  --lift: color-mix(in srgb, var(--paper) 92%, transparent);
+  --shade: color-mix(in srgb, var(--input) 30%, transparent);
+  --raised: -6px -6px 16px var(--lift), 8px 10px 24px var(--shade);
+  --raised-sm: -3px -3px 8px var(--lift), 4px 5px 12px var(--shade);
+  --inset: inset 4px 5px 12px var(--shade), inset -4px -4px 10px var(--lift);
+  --shadow: 0 12px 40px color-mix(in srgb, var(--foreground) 16%, transparent);
+  --radius: 1.25rem;
+  --panel: 1.75rem;
+  --frame: 2.5rem;
+  --control: 0.875rem;
+  --small: 0.75rem;
+  --pill: 62rem;
   --round: 100%;
   --unit: 0.25rem;
   --xs: calc(2 * var(--unit));
@@ -48,15 +84,15 @@
   --xl: calc(8 * var(--unit));
   --edge: clamp(var(--md), 3vw, var(--xl));
   --tap: 2.75rem;
-  --motion: 180ms ease;
+  --motion: 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
   --display: "Fraunces", Georgia, serif;
   --body: "DM Sans", system-ui, sans-serif;
   --meta: 0.875rem;
   --reading: 1rem;
   --dish: 1.0625rem;
   --section: clamp(1.25rem, 2vw, 1.5rem);
-  --headline: clamp(2rem, 4vw, 3rem);
-  --rule: 1px solid var(--divider);
+  --headline: clamp(1.875rem, 4vw, 2.875rem);
+  --rule: 1px solid color-mix(in srgb, var(--divider) 80%, var(--input));
   --stroke: 1px solid var(--input);
 }
 @theme inline {
@@ -76,6 +112,15 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-message-user: var(--message-user);
   --color-brand-accent: var(--brand-accent);
+  --color-action: var(--action-text);
+  --color-surface: var(--surface);
+  --color-success: var(--success);
+  --color-success-surface: var(--success-surface);
+  --color-warning: var(--warning);
+  --color-warning-surface: var(--warning-surface);
+  --color-destructive-surface: var(--destructive-surface);
+  --color-info: var(--info);
+  --color-info-surface: var(--info-surface);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-input: var(--input);
@@ -94,7 +139,7 @@
 }
 @layer base {
   body {
-    background: var(--background);
+    background: var(--surface);
     color: var(--foreground);
     font: 400 var(--reading)/1.5 var(--body);
     font-variant-numeric: tabular-nums;
@@ -103,7 +148,7 @@
   h1,
   h2,
   .brand {
-    color: var(--primary);
+    color: var(--foreground);
     font: 600 var(--section)/1.16 var(--display);
     letter-spacing: -0.03em;
   }
@@ -146,6 +191,55 @@
     border-radius: var(--control);
     font-weight: 400;
   }
+  /* Dropdowns: the field matches inputs and draws its own chevron. */
+  select {
+    appearance: none;
+    padding-right: var(--xl);
+    cursor: pointer;
+    background-image:
+      linear-gradient(45deg, transparent 50%, var(--foreground) 50%),
+      linear-gradient(135deg, var(--foreground) 50%, transparent 50%);
+    background-position:
+      calc(100% - var(--md) - 5px) 50%,
+      calc(100% - var(--md)) 50%;
+    background-size: 5px 5px;
+    background-repeat: no-repeat;
+  }
+  /* Where the browser allows it, the open list is styled too. */
+  @supports (appearance: base-select) {
+    select,
+    ::picker(select) {
+      appearance: base-select;
+    }
+    select {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    select::picker-icon {
+      display: none;
+    }
+    ::picker(select) {
+      margin-top: var(--unit);
+      padding: var(--unit);
+      border: var(--stroke);
+      border-radius: var(--control);
+      background: var(--popover);
+      box-shadow: var(--shadow);
+    }
+    option {
+      min-height: var(--tap);
+      padding: var(--xs) var(--sm);
+      border-radius: var(--small);
+    }
+    option:is(:hover, :focus-visible) {
+      background: var(--accent);
+      color: var(--accent-foreground);
+    }
+    option:checked {
+      font-weight: 700;
+    }
+  }
   input::placeholder,
   textarea::placeholder {
     color: var(--muted-foreground);
@@ -159,7 +253,7 @@
     gap: var(--unit);
   }
   input[type="checkbox"] {
-    accent-color: var(--primary);
+    accent-color: var(--foreground);
     min-height: auto;
     width: 1em;
     height: 1em;
@@ -176,7 +270,8 @@
     margin: auto;
     background: var(--popover);
     color: var(--popover-foreground);
-    border-radius: var(--radius);
+    border: var(--rule);
+    border-radius: var(--panel);
     width: min(32rem, 96vw);
     max-height: 92dvh;
     padding: var(--edge);
@@ -210,6 +305,7 @@
     font-weight: 700;
     color: var(--primary-foreground);
     background: var(--primary);
+    border: 1px solid var(--foreground);
     transition:
       background var(--motion),
       color var(--motion);
@@ -218,23 +314,36 @@
     background: var(--primary-hover);
   }
   .button:is([data-variant="outline"], [data-variant="ghost"]) {
-    color: var(--primary);
+    color: var(--foreground);
     background: transparent;
+    font-weight: 500;
   }
   .button[data-variant="outline"] {
-    border: 1px solid var(--primary);
+    border: var(--stroke);
   }
+  /* A text action reads as a link. One that is only an icon keeps an outline. */
   .button[data-variant="ghost"] {
     padding-inline: var(--xs);
+    border-color: transparent;
+    color: var(--action-text);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .button[data-variant="ghost"]:has(> svg:only-child) {
+    border: var(--stroke);
+    border-radius: var(--round);
+    color: var(--foreground);
   }
   .button:is([data-variant="outline"], [data-variant="ghost"]):hover:not(
       :disabled
     ) {
     background: var(--accent);
+    color: var(--accent-foreground);
   }
   .button[data-variant="destructive"] {
     background: var(--destructive);
     color: var(--destructive-foreground);
+    border-color: var(--destructive);
   }
   .button[data-variant="destructive"]:hover:not(:disabled) {
     background: var(--destructive);
@@ -244,6 +353,8 @@
   .check:has(:checked) {
     background: var(--primary);
     color: var(--primary-foreground);
+    border-color: var(--foreground);
+    text-decoration: none;
   }
   .stack,
   form {
@@ -274,41 +385,93 @@
   .brand {
     white-space: nowrap;
   }
+  /* One raised frame holds the pill header, the stage and the cart rail. */
   .shell {
+    --gutter: clamp(var(--xs), 1.6vw, var(--lg));
     max-width: 90rem;
-    margin: auto;
-    height: 100dvh;
+    margin: var(--gutter) auto;
+    height: calc(100dvh - 2 * var(--gutter));
+    width: calc(100% - 2 * var(--gutter));
+    padding: clamp(var(--xs), 1.4vw, var(--lg));
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
+    gap: clamp(var(--xs), 1.4vw, var(--lg));
+    border-radius: var(--frame);
+    background: var(--surface);
+    box-shadow: var(--raised);
   }
   header {
     display: flex;
     align-items: center;
-    padding: var(--sm) var(--edge);
-    border-bottom: var(--rule);
+    padding: var(--xs) var(--xs) var(--xs) var(--lg);
+    border: var(--rule);
+    border-radius: var(--pill);
+    box-shadow: var(--raised-sm);
     gap: var(--xs);
-    flex-wrap: wrap;
+  }
+  .pill {
+    border-radius: var(--pill);
+    background: var(--background);
+    box-shadow: var(--raised-sm);
+  }
+  .pill.me {
+    padding: var(--xs);
+    background: var(--accent);
   }
   .workspace {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(21.25rem, 31vw, 25rem);
+    grid-template-columns: minmax(0, 65fr) minmax(21.25rem, 35fr);
+    gap: clamp(var(--xs), 1.4vw, var(--lg));
+    min-height: 0;
   }
   .workspace main,
   aside {
     min-width: 0;
     min-height: 0;
-    padding: var(--edge);
     display: flex;
     flex-direction: column;
     gap: var(--md);
-    overflow: auto;
   }
+  /* The stage is the one dominant panel, pressed into the frame. */
   .workspace main {
-    padding-block: var(--md);
+    --pad: clamp(var(--sm), 2.4vw, var(--xl));
+    --composer: calc(3rem + 2 * var(--xs) + 2px);
+    position: relative;
+    padding: var(--pad);
+    border: var(--rule);
+    border-radius: var(--panel);
+    background: var(--background);
+    box-shadow: var(--inset);
   }
   aside {
-    border-left: var(--rule);
-    background: var(--card);
+    overflow: auto;
+    /* Room for the tile shadows inside the scroll box. */
+    padding: var(--xs);
+    margin: calc(-1 * var(--xs));
+  }
+  .tile {
+    display: flex;
+    flex-direction: column;
+    gap: var(--md);
+    padding: var(--lg);
+    border: var(--rule);
+    border-radius: var(--panel);
+    background: var(--surface);
+    box-shadow: var(--raised-sm);
+  }
+  aside .cart > .tile:first-child {
+    flex: 1 0 auto;
+  }
+  /* In a sheet the cart reads as one list, not as tiles. */
+  dialog .tile {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  dialog .rail-title {
+    display: none;
   }
   .scroll {
     overflow: auto;
@@ -335,7 +498,7 @@
       display: flex;
       order: 2;
     }
-    .composer {
+    .composer form {
       order: 3;
     }
   }
@@ -351,7 +514,31 @@
       font-size: var(--dish);
     }
     .brand .bowl {
-      width: 2rem;
+      width: 1.75rem;
+    }
+    .shell {
+      border-radius: var(--panel);
+    }
+    header {
+      padding-left: var(--sm);
+    }
+    .workspace main {
+      border-radius: var(--radius);
+    }
+    /* The city stays in the profile button's name; four targets do not fit. */
+    .pill.city {
+      display: none;
+    }
+    .pill {
+      padding: var(--xs);
+    }
+    .pill span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -375,7 +562,7 @@
     margin-bottom: var(--lg);
   }
   .welcome em {
-    color: var(--brand-accent);
+    color: var(--action-text);
   }
   .welcome p {
     max-width: 36ch;
@@ -387,7 +574,8 @@
     background: var(--card);
     padding: var(--edge);
     border: var(--rule);
-    border-radius: var(--radius);
+    border-radius: var(--panel);
+    box-shadow: var(--raised);
     gap: var(--lg);
   }
   .account .row {
@@ -442,11 +630,28 @@
     display: flex;
     flex: 1;
     flex-direction: column;
+    gap: clamp(var(--sm), 1.4vw, var(--lg));
   }
-  .cart footer {
-    margin-top: auto;
-    padding-block: var(--md);
+  .total {
+    font-size: 1.625rem;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .cart footer .row {
+    align-items: baseline;
+  }
+  .cart footer > .button {
+    min-height: 3.25rem;
+    border-radius: var(--radius);
+  }
+  .tile > .requirements {
+    border-top: 0;
+    padding-top: 0;
+  }
+  dialog .tile > .requirements,
+  dialog .cart footer {
     border-top: var(--rule);
+    padding-top: var(--md);
   }
   .line,
   .requirements,
@@ -462,51 +667,104 @@
     gap: var(--xs);
   }
   .requirements svg {
-    color: var(--primary);
+    color: var(--success);
   }
   .stepper {
     border: var(--stroke);
-    border-radius: var(--small);
+    border-radius: var(--pill);
+  }
+  .stepper .button[data-variant="ghost"]:has(> svg:only-child) {
+    border-color: transparent;
   }
   summary {
     min-height: var(--tap);
     cursor: pointer;
-    color: var(--primary);
+    color: var(--action-text);
     font-weight: 500;
   }
+  /* Dish box: name and price lead; facts are small; details open on request. */
   .dish {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: var(--sm);
+    display: flex;
+    flex-direction: column;
+    gap: var(--xs);
     padding-block: var(--md);
     border-bottom: var(--rule);
   }
-  .dish .stack {
+  .dish-head {
+    align-items: flex-start;
+  }
+  .dish-head h3 {
+    padding-top: var(--xs);
+  }
+  .price {
+    font-size: var(--dish);
+  }
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--unit) var(--sm);
+    font-size: var(--meta);
+    color: var(--muted-foreground);
+  }
+  .facts li {
+    display: flex;
+    align-items: center;
     gap: var(--unit);
   }
-  .dish > small {
-    max-width: 11ch;
+  .facts svg {
+    width: 1em;
+    height: 1em;
+  }
+  .facts .caution {
+    padding: 0 var(--xs);
+    border-radius: var(--pill);
+    background: var(--warning-surface);
+    color: var(--warning);
+    font-weight: 500;
+  }
+  .details {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--unit) var(--md);
+    padding: var(--sm);
+    border: var(--rule);
+    border-radius: var(--small);
+    background: var(--background);
+    font-size: var(--meta);
+  }
+  .details dt {
+    color: var(--muted-foreground);
+  }
+  .dish > .button {
+    align-self: flex-start;
+    border-radius: var(--pill);
+    padding-inline: var(--lg);
   }
   .row > b {
     white-space: nowrap;
-  }
-  @media (max-width: 30rem) {
-    .dish {
-      grid-template-columns: 1fr;
-    }
-    .dish > small {
-      max-width: none;
-    }
   }
 }
 @layer components {
   .quote {
     background: var(--card);
     color: var(--card-foreground);
-    border-radius: var(--radius);
+    border-radius: var(--panel);
     border: var(--rule);
-    padding: var(--edge);
+    padding: clamp(var(--md), 2.4vw, var(--xl));
+    box-shadow: var(--raised-sm);
+    max-width: 36rem;
+  }
+  .quote > .button {
+    min-height: 3.25rem;
+    border-radius: var(--radius);
+  }
+  .quote .row:has(h3) {
+    padding-top: var(--sm);
+    border-top: var(--rule);
+    font-size: 1.375rem;
+  }
+  .quote .row:has(h3) h3 {
+    font-size: inherit;
   }
   .simulation,
   .bubble {
@@ -520,26 +778,623 @@
     max-width: min(85%, 55ch);
     border-radius: var(--radius) var(--radius) var(--unit) var(--radius);
   }
+  /* The composer's parts sit straight in the stage, so the cart entry can go between them. */
+  .composer {
+    display: contents;
+  }
   .composer form {
-    padding: var(--xs);
+    padding: var(--xs) var(--xs) var(--xs) var(--md);
     border: var(--stroke);
-    border-radius: var(--radius);
+    border-radius: var(--pill);
     background: var(--card);
-    box-shadow: var(--shadow);
+    box-shadow: var(--raised-sm);
+  }
+  .composer form:has(input:focus-visible) {
+    outline: 3px solid var(--ring);
+    outline-offset: 3px;
   }
   .composer input {
     border: 0;
     min-width: 0;
     padding-inline: var(--xs);
+    outline: 0;
   }
   .composer form button {
     border-radius: var(--round);
-    padding: var(--xs);
+    width: 3rem;
+    height: 3rem;
+    padding: 0;
+  }
+  /* Welcome: heading and suggestions meet at the middle of the stage. */
+  .scroll:has(.hero) {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+  .hero {
+    display: grid;
+    gap: var(--md);
+  }
+  .hero h1 {
+    max-width: 14ch;
+  }
+  .hero p {
+    color: var(--muted-foreground);
+    max-width: 38ch;
+  }
+  .starters {
+    flex: 1 1 0;
+    align-content: flex-start;
+    align-items: flex-start;
+  }
+  .reply:empty,
+  .activity:empty {
+    display: none;
+  }
+  .reply {
+    max-width: 70ch;
+  }
+  .activity {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--xs);
+  }
+  .activity p {
+    padding: var(--unit) var(--sm);
+    border: var(--rule);
+    border-radius: var(--pill);
+    background: var(--surface);
+  }
+  /* Waiting: a calm pulse that claims no progress. */
+  .working {
+    display: flex;
+    align-items: center;
+    gap: var(--sm);
+    align-self: start;
+    justify-self: start;
+    padding: var(--sm) var(--md);
+    border: var(--rule);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--muted-foreground);
+  }
+  .dots {
+    display: flex;
+    gap: var(--unit);
+  }
+  .dots i {
+    width: var(--xs);
+    height: var(--xs);
+    border-radius: var(--round);
+    background: var(--brand-accent);
+    border: 1px solid var(--foreground);
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+  .dots i:nth-child(2) {
+    animation-delay: 0.2s;
+  }
+  .dots i:nth-child(3) {
+    animation-delay: 0.4s;
+  }
+  @keyframes pulse {
+    0%,
+    80%,
+    100% {
+      opacity: 0.35;
+    }
+    40% {
+      opacity: 1;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .dots i {
+      animation: none;
+    }
+  }
+  .picks {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+    gap: var(--md);
+  }
+  .pick {
+    display: flex;
+    flex-direction: column;
+    gap: var(--xs);
+    padding: var(--md);
+    border: var(--rule);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--raised-sm);
+  }
+  .pick > strong {
+    font-size: var(--meta);
+    font-weight: 500;
+    color: var(--muted-foreground);
+  }
+  .pick .dish {
+    border-bottom: 0;
+    padding-block: 0;
+    flex: 1;
+  }
+  .pick .dish > :is(.button, small):last-child {
+    margin-top: auto;
+  }
+  .pick .dish > .button {
+    align-self: stretch;
+  }
+  [role="alert"]:not(:empty) {
+    padding: var(--xs) var(--sm);
+    border-radius: var(--small);
+    background: var(--destructive-surface);
   }
   @media (max-height: 32rem) {
     .composer:focus-within .cluster,
     main:has(.composer:focus-within) .mobile {
       display: none;
+    }
+  }
+}
+@layer components {
+  /* Order timeline: real events only, the latest one marked. */
+  .timeline {
+    gap: 0;
+  }
+  .timeline li {
+    position: relative;
+    padding: 0 0 var(--md) var(--lg);
+    border-left: 2px solid var(--divider);
+    margin-left: var(--xs);
+    color: var(--muted-foreground);
+  }
+  .timeline li::before {
+    content: "";
+    position: absolute;
+    left: calc(-1 * var(--xs) + 1px);
+    top: var(--unit);
+    width: var(--sm);
+    height: var(--sm);
+    border-radius: var(--round);
+    background: var(--surface);
+    border: var(--stroke);
+  }
+  .timeline li:last-child {
+    border-left-color: transparent;
+    padding-bottom: 0;
+    color: var(--foreground);
+    font-weight: 700;
+  }
+  .timeline li:last-child::before {
+    background: var(--primary);
+    border-color: var(--foreground);
+  }
+  /* Phone: one light surface. No frame inside a frame, no shadow on small controls. */
+  @media (max-width: 36rem) {
+    :root {
+      --headline: 1.625rem;
+      --section: 1.1875rem;
+      --meta: 0.8125rem;
+      --dish: 1rem;
+    }
+    .shell {
+      margin: 0;
+      width: 100%;
+      height: 100dvh;
+      padding: var(--xs);
+      padding-bottom: max(var(--xs), env(safe-area-inset-bottom));
+      gap: var(--xs);
+      border-radius: 0;
+      box-shadow: none;
+    }
+    header,
+    .pill,
+    .pick,
+    .quote,
+    .composer form {
+      box-shadow: none;
+    }
+    header {
+      border-color: transparent;
+      padding: 0 0 0 var(--xs);
+    }
+    .workspace main {
+      --pad: var(--sm);
+      --composer: calc(var(--tap) + 2 * var(--unit) + 2px);
+      gap: var(--sm);
+      box-shadow: none;
+    }
+    .hero {
+      gap: var(--xs);
+    }
+    .hero p {
+      font-size: 0.9375rem;
+    }
+    .starters {
+      gap: var(--unit) var(--xs);
+    }
+    .starters .button {
+      font-size: 0.9375rem;
+      font-weight: 400;
+      padding-inline: var(--sm);
+    }
+    /* The cart entry is a small pill, not a bar. */
+    .workspace main > .mobile {
+      align-self: flex-start;
+      border-radius: var(--pill);
+      padding-inline: var(--sm);
+      font-size: 0.9375rem;
+    }
+    .composer form {
+      padding: var(--unit) var(--unit) var(--unit) var(--sm);
+    }
+    .composer form button {
+      width: var(--tap);
+      height: var(--tap);
+    }
+    .pick,
+    .quote {
+      padding: var(--sm);
+    }
+    .total {
+      font-size: 1.375rem;
+    }
+    dialog {
+      padding: var(--md);
+    }
+    .account {
+      padding: var(--md);
+      box-shadow: none;
+    }
+  }
+}
+@layer components {
+  /* Miso. Decoration only: the page is complete and usable without it. */
+  .composer form {
+    order: 3;
+  }
+  /* Miso takes no room in the layout: the conversation runs behind it. */
+  .mascot {
+    position: absolute;
+    z-index: 1;
+    right: var(--pad);
+    /* Feet rest on the composer's top edge, above the send button. */
+    bottom: calc(var(--pad) + var(--composer) - 0.4rem);
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+    gap: var(--xs);
+    pointer-events: none;
+  }
+  /* The last message can scroll clear of Miso. */
+  .workspace main:has(.mascot) .scroll:not(:has(.hero)) {
+    padding-bottom: 5rem;
+  }
+  .mascot-figure {
+    position: relative;
+    display: block;
+    border-radius: var(--radius);
+    pointer-events: auto;
+  }
+  .miso {
+    display: block;
+    width: 5.5rem;
+    height: auto;
+    overflow: visible;
+  }
+  .mascot[data-welcome="true"] .miso {
+    width: 7.5rem;
+  }
+  .mascot-badge {
+    position: absolute;
+    right: 0;
+    top: 38%;
+    display: grid;
+    place-items: center;
+    width: 1.375rem;
+    height: 1.375rem;
+    border: var(--stroke);
+    border-radius: var(--round);
+    background: var(--card);
+    font-size: 0.6875rem;
+    opacity: 0;
+    transition: opacity var(--motion);
+  }
+  .mascot-figure:is(:hover, :focus-visible, [aria-pressed="true"])
+    .mascot-badge {
+    opacity: 1;
+  }
+  .mascot-bubble {
+    position: relative;
+    max-width: 15rem;
+    margin-bottom: 42%;
+    margin-bottom: clamp(2.5rem, 5vw, 4.5rem);
+    padding: var(--xs) var(--sm);
+    border: var(--stroke);
+    border-radius: var(--radius) var(--radius) var(--unit) var(--radius);
+    background: var(--card);
+    font-size: var(--meta);
+    font-weight: 500;
+    animation: pop var(--motion);
+  }
+  .miso-plush {
+    fill: url("#miso-plush");
+    stroke: var(--plush-seam);
+    stroke-width: 1.2;
+  }
+  .miso-hat {
+    fill: url("#miso-hat");
+    stroke: var(--plush-seam);
+    stroke-width: 1.2;
+  }
+  .miso-hat-fill {
+    fill: url("#miso-hat");
+  }
+  .miso-stop-white {
+    stop-color: var(--paper);
+  }
+  .miso-stop-light {
+    stop-color: var(--plush-light);
+  }
+  .miso-stop-mid {
+    stop-color: var(--plush);
+  }
+  .miso-stop-shade {
+    stop-color: var(--plush-shade);
+  }
+  .miso-face {
+    fill: var(--plush-face);
+  }
+  .miso-seam {
+    fill: none;
+    stroke: var(--plush-seam);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+  }
+  .miso-ink {
+    fill: var(--foreground);
+  }
+  .miso-glint {
+    fill: var(--paper);
+  }
+  .miso-blush {
+    fill: var(--peach);
+    opacity: 0.75;
+  }
+  .miso-scarf {
+    fill: var(--tangerine);
+  }
+  .miso-scarf-fold {
+    fill: var(--ember);
+  }
+  .miso-line {
+    fill: none;
+    stroke: var(--foreground);
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .miso-mouth {
+    fill: var(--rust);
+    stroke: var(--foreground);
+    stroke-width: 2;
+    stroke-linejoin: round;
+  }
+  .miso-ice {
+    fill: var(--info-surface);
+    stroke: var(--info);
+    stroke-width: 1.6;
+  }
+  .miso-ice-line {
+    fill: none;
+    stroke: var(--info);
+    stroke-width: 2.4;
+    stroke-linecap: round;
+  }
+  .miso-flame-core {
+    fill: var(--warning-surface);
+  }
+  /* Props share the interface palette; no food colour is defined on its own. */
+  .miso-prop * {
+    stroke: var(--foreground);
+    stroke-width: 1.6;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  .food-dish {
+    fill: var(--paper);
+  }
+  .food-bread {
+    fill: var(--sand);
+  }
+  .food-cream {
+    fill: var(--butter);
+  }
+  .food-warm {
+    fill: var(--tangerine);
+  }
+  .food-brown {
+    fill: var(--rust);
+  }
+  .food-red {
+    fill: var(--red);
+  }
+  .food-leaf {
+    fill: var(--green);
+  }
+  .food-line {
+    fill: none;
+    stroke-width: 2.2;
+  }
+  .food-noodle {
+    fill: none;
+    stroke: var(--clay);
+    stroke-width: 3;
+  }
+  .miso-shadow {
+    fill: var(--input);
+    opacity: 0.18;
+  }
+  /* Motion is small and slow. A waiting pose loops gently and claims no progress. */
+  .miso-body {
+    transform-origin: 50% 96%;
+    animation: breathe 4.5s ease-in-out infinite;
+  }
+  .miso-eyes {
+    transform-origin: 50% 49%;
+    animation: blink 6s infinite;
+  }
+  .miso-float {
+    animation: float 2.4s ease-in-out infinite;
+  }
+  .miso-sway {
+    transform-origin: 84% 80%;
+    animation: sway 2.4s ease-in-out infinite;
+  }
+  .mascot[data-mood="thinking"] .miso-head {
+    transform-origin: 50% 68%;
+    transform: rotate(-4deg);
+  }
+  .mascot[data-mood="success"] .miso-body {
+    animation: hop 0.8s ease-out 1;
+  }
+  .mascot[data-mood="nod"] .miso-head {
+    transform-origin: 50% 68%;
+    animation: nod 0.5s ease-in-out 1;
+  }
+  .mascot:is(
+      [data-mood="sleep"],
+      [data-mood="nod"],
+      [data-mood="foodComa"],
+      [data-mood="munching"],
+      [data-mood="fireMouth"],
+      [data-mood="brainFreeze"],
+      [data-mood="proudChef"],
+      [data-mood="feast"]
+    )
+    .miso-eyes {
+    animation: none;
+  }
+  .mascot[data-mood="munching"] .miso-head {
+    transform-origin: 50% 68%;
+    animation: chew 0.6s ease-in-out 4;
+  }
+  .miso-prop {
+    transform-origin: 50% 76%;
+    animation: bite 0.6s ease-in-out 4;
+  }
+  .mascot[data-mood="feast"] .miso-body {
+    animation: hop 0.8s ease-out 1;
+  }
+  .mascot[data-mood="curious"] .miso-head {
+    transform-origin: 50% 68%;
+    transform: rotate(5deg);
+  }
+  .mascot[data-mood="brainFreeze"] .miso-body {
+    animation: shiver 0.4s ease-in-out 3;
+  }
+  /* Approval, trouble, offline, and any open sheet: perfectly still and silent. */
+  .mascot[data-still="true"]
+    :is(.miso-body, .miso-eyes, .miso-float, .miso-sway),
+  body:has(dialog[open])
+    .mascot
+    :is(
+      .miso-body,
+      .miso-eyes,
+      .miso-float,
+      .miso-sway,
+      .miso-head,
+      .miso-prop
+    ) {
+    animation: none;
+  }
+  body:has(dialog[open]) .mascot-bubble {
+    display: none;
+  }
+  @keyframes breathe {
+    50% {
+      transform: scale(1.012, 0.988);
+    }
+  }
+  @keyframes blink {
+    0%,
+    46%,
+    50%,
+    100% {
+      transform: scaleY(1);
+    }
+    48% {
+      transform: scaleY(0.1);
+    }
+  }
+  @keyframes float {
+    50% {
+      transform: translateY(-4px);
+    }
+  }
+  @keyframes sway {
+    50% {
+      transform: rotate(8deg);
+    }
+  }
+  @keyframes hop {
+    30% {
+      transform: translateY(-14px);
+    }
+    60% {
+      transform: translateY(0) scale(1.03, 0.97);
+    }
+  }
+  @keyframes nod {
+    50% {
+      transform: rotate(5deg) translateY(3px);
+    }
+  }
+  @keyframes chew {
+    50% {
+      transform: translateY(2px) scale(1.02, 0.98);
+    }
+  }
+  @keyframes shiver {
+    25% {
+      transform: translateX(-1.5px);
+    }
+    75% {
+      transform: translateX(1.5px);
+    }
+  }
+  @keyframes bite {
+    50% {
+      transform: translateY(-5px);
+    }
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mascot *,
+    .mascot-bubble {
+      animation: none !important;
+    }
+  }
+  /* Where the cart entry shares the stage, Miso stands on the composer beside it. */
+  @media (max-width: 56rem) {
+    .mascot .miso,
+    .mascot[data-welcome="true"] .miso {
+      width: 4rem;
+    }
+    .workspace main:has(.mascot) > .mobile {
+      margin-right: 4.75rem;
+    }
+    .mascot-bubble {
+      position: absolute;
+      right: calc(100% - var(--xs));
+      bottom: 3.75rem;
+      margin: 0;
+      width: max-content;
+      max-width: 11rem;
     }
   }
 }

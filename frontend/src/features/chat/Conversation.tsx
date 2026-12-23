@@ -24,6 +24,7 @@ import {
   type Input,
 } from "../checkout/approval";
 import { streamTurn, recover } from "./stream";
+import { MascotDock } from "../mascot";
 type Props = {
   api: Api;
   cart: Cart;
@@ -301,7 +302,12 @@ export function Conversation({
             el.scrollHeight - el.scrollTop - el.clientHeight < 64;
         }}
       >
-        {!history.length && <h1>What are you craving today?</h1>}
+        {!history.length && (
+          <div className="hero">
+            <h1>What are you craving today?</h1>
+            <p>Tell Genie what you feel like. Orders here are simulated.</p>
+          </div>
+        )}
         <Transcript
           history={history}
           active={phase === "submitting" || phase === "streaming"}
@@ -309,7 +315,14 @@ export function Conversation({
         />
         {error && <p role="alert">{error}</p>}
         {(phase === "submitting" || phase === "streaming") && (
-          <p role="status">Genie is working. This can take up to a minute…</p>
+          <p role="status" className="working">
+            <span className="dots" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+            Genie is working. This can take up to a minute…
+          </p>
         )}
         {retry && (
           <Button
@@ -412,6 +425,15 @@ export function Conversation({
         )}
       </div>
       <Composer send={send} disabled={blocked} starters={!history.length} />
+      <MascotDock
+        cart={cart}
+        history={history}
+        busy={phase === "submitting" || phase === "streaming"}
+        approval={!!visible || (!!offer && validOffer(offer, cart, now))}
+        trouble={!!error || phase === "pending" || (!!review && !visible)}
+        offline={disabled || phase === "reconciling"}
+        order={receipt}
+      />
     </>
   );
 }
