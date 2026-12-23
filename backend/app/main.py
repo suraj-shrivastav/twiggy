@@ -12,6 +12,7 @@ from sqlalchemy.exc import DBAPIError
 
 from app.api import auth, cart, catalogue, health, orders, profile
 from app.api import eval as eval_api
+from app.api.web import WebApp
 from app.commerce.orders import Timeline
 from app.commerce.service import Commerce
 from app.core import jobs
@@ -121,4 +122,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(orders.router)
     if settings.enable_sse_smoke:
         app.include_router(health.smoke_router)
+    if settings.web_dir:
+        # Keep last: this mount matches every path that no route above has claimed.
+        app.mount("/", WebApp(settings.web_dir), name="web")
     return app
