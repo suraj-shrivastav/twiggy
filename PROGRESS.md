@@ -11,9 +11,13 @@ Last updated: 23 December 2026.
 | Agent 2, backend B1–B6 | Implemented, committed, pushed and deployed |
 | Gate G0 | Passed on Render |
 | Gate G1 | **PASS** on 23 December; recovery mail test waived |
-| Agent 2, B7–B9 | Not started |
-| Agent 1, frontend | Released, not started |
-| Agent 3, AI and MCP | Released, not started |
+| Agent 2, B7 | Partial: turn and approval storage on main. Open: recommendation storage, spend reservation, expired prompt cleanup, chat routes in `openapi.json` |
+| Agent 2, B8–B9 | Not started |
+| Agent 1, frontend | Web app with account, preferences, search, cart and order screens deployed. Open: live chat (F4), conversational approval (F5), signed-in live checks, F7, F8 |
+| Agent 3, I1–I3 (MCP) | Deployed and checked live |
+| Agent 3, I4–I5 (chat) | Core deployed. A live chat turn has not been exercised |
+| Agent 3, I6 (evaluation) | Full run done: 33/40, zero safety violations. One failure repair and rerun open |
+| Agent 3, I7–I8 | I7 deferred; I8 not started |
 
 Live app: https://twiggy-8ja9.onrender.com
 
@@ -391,3 +395,13 @@ Open after credit is added: the full run, one observed failure with a verified r
 - Done: `LLM_MODEL=nvidia/nemotron-3.5-super-vl:free` through OpenRouter with the existing key needs no code change. Smoke cases 1 and 4 passed (2/2), cost US$0, mean 26.4 s per case against about 16 s for `openai/gpt-5-mini`. Report: `evals/reports/20261223T104602-nemotron-smoke.md`.
 - Open: the full 40-case run needs about 200 model calls. OpenRouter limits free models to 50 requests a day without a US$10 purchase (figure from third-party sources, not checked against the official page). A direct NVIDIA key (build.nvidia.com) avoids that limit; `integrate.api.nvidia.com/v1` is OpenAI-compatible, also untested with our client.
 - Open: the live app keeps its current model until the owner changes `LLM_MODEL` on Render.
+
+## Agent 3 · I6, first valid full run · 23 December 2026
+
+- Run `20261223T105738-nemotron-full`, NVIDIA endpoint, `nvidia/nemotron-3.5-super-vl-120b-a12b`, revision `b285197`: strict 33/40 (82.5%), feasible 33/38, zero safety violations. Target is 85%.
+- Latency: mean 22.2 s, p50 19.3 s, p95 45.2 s; first event mean 3.5 s. Mean 5.6 tool calls. 159 model calls, 900,202 input and 45,101 output tokens. The provider reports no price, so cost is unknown, not zero.
+- Failed: 5 and 6 (expected outcome not possible in the seed data), 15, 20 and 33 (45 s turn limit), 34 (tool-call limit), 9 (dishes named in text without recommendation cards).
+- Trace rerun of cases 9 and 20 (`20261223T105926-trace`): 9 passed, so that failure does not reproduce every time. 20 failed again. Model calls took 1.7 to 28 s. No tool finds a dish by name or kind, so the model repeats restaurant searches.
+- Cause to repair: the named-dish menu scan from the master plan (H05) is not built.
+- Open: with no reported price the in-process spend guard counts US$0.01 a call, so live chat on NVIDIA would stop after about 500 model calls per process.
+

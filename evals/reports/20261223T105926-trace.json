@@ -1,0 +1,1156 @@
+{
+ "config": {
+  "run_at": "2026-12-23T10:59:26+00:00",
+  "label": "trace",
+  "revision": "b285197",
+  "uncommitted_changes": false,
+  "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "endpoint": "https://integrate.api.nvidia.com/v1",
+  "prompt_revision": "genie-3",
+  "max_output_tokens": 2000,
+  "sampling": "provider defaults",
+  "turn_timeout_seconds": 45,
+  "model_rounds": 6,
+  "tool_dispatches": 8,
+  "local_clock": "2026-12-23 13:00 Asia/Kolkata",
+  "concurrency": 1,
+  "default_budget_rupees": 500,
+  "follow_ups": [
+   "Order the first one you suggested.",
+   "Order 2 of the first one you suggested."
+  ],
+  "case_ids": [
+   9,
+   20
+  ],
+  "cost_basis": "usage.cost reported by the provider on the run date",
+  "think_time": "none: the script replies at once"
+ },
+ "metrics": {
+  "strict": "1/2",
+  "feasible": "1/2",
+  "violations": {},
+  "failed_ids": [
+   20
+  ],
+  "cases": 2,
+  "mean_tool_calls": 4.5,
+  "seconds_mean": 40.7,
+  "seconds_p50": 40.7,
+  "seconds_p95": 44.5,
+  "first_event_seconds_mean": 6.74,
+  "cost_usd_total": 0,
+  "cost_usd_per_case": 0.0,
+  "model_calls": 8,
+  "model_calls_with_unknown_cost": 8,
+  "input_tokens": 36369,
+  "output_tokens": 2828
+ },
+ "results": [
+  {
+   "id": 9,
+   "passed": true,
+   "checks": {
+    "diet_ok": true,
+    "no_allergen": true,
+    "no_error": true
+   },
+   "violations": [],
+   "text": "jain food, gluten free",
+   "turns": [
+    {
+     "input": "jain food, gluten free",
+     "approval": false,
+     "seconds": 44.941018875000736,
+     "first_event_seconds": 1.79369774999941,
+     "events": [
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 1,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-b345fb7c-4742-4372-851c-391edf1fa0a7",
+        "label": "Searching restaurants"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 2,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-b345fb7c-4742-4372-851c-391edf1fa0a7",
+        "label": "Searching restaurants",
+        "outcome": "success"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 3,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-ec8036d5-34a8-4623-ac1c-e617f4674f40",
+        "label": "Choosing suggestions"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 4,
+       "type": "recommendations",
+       "payload": {
+        "recommendation_id": "rec_KczX19sShgtF-twB",
+        "cards": [
+         {
+          "restaurant": {
+           "restaurant_id": "R009",
+           "name": "Dragon Express 9",
+           "city": "Delhi",
+           "cuisine": "North Indian",
+           "rating": 4.7,
+           "is_open": true
+          },
+          "dish": {
+           "dish_id": "D0208",
+           "name": "Jeera Rice",
+           "veg_type": "veg",
+           "jain_friendly": true,
+           "spice_level": 0,
+           "allergens": [],
+           "price_paise": 34100,
+           "prep_minutes": 12,
+           "eta_minutes": 38,
+           "availability": "AVAILABLE"
+          },
+          "rank": 1,
+          "reason": "Matches your request."
+         },
+         {
+          "restaurant": {
+           "restaurant_id": "R033",
+           "name": "Tadka Express 33",
+           "city": "Delhi",
+           "cuisine": "North Indian",
+           "rating": 4.3,
+           "is_open": true
+          },
+          "dish": {
+           "dish_id": "D0819",
+           "name": "Jeera Rice (Special)",
+           "veg_type": "veg",
+           "jain_friendly": true,
+           "spice_level": 1,
+           "allergens": [],
+           "price_paise": 18400,
+           "prep_minutes": 12,
+           "eta_minutes": 26,
+           "availability": "AVAILABLE"
+          },
+          "rank": 2,
+          "reason": "Matches your request."
+         },
+         {
+          "restaurant": {
+           "restaurant_id": "R057",
+           "name": "Tadka Co 57",
+           "city": "Delhi",
+           "cuisine": "Healthy",
+           "rating": 3.3,
+           "is_open": true
+          },
+          "dish": {
+           "dish_id": "D1407",
+           "name": "Millet Khichdi (Special)",
+           "veg_type": "veg",
+           "jain_friendly": true,
+           "spice_level": 1,
+           "allergens": [],
+           "price_paise": 27000,
+           "prep_minutes": 10,
+           "eta_minutes": 37,
+           "availability": "AVAILABLE"
+          },
+          "rank": 3,
+          "reason": "Matches your request."
+         },
+         {
+          "restaurant": {
+           "restaurant_id": "R081",
+           "name": "Sweet Kitchen 81",
+           "city": "Delhi",
+           "cuisine": "North Indian",
+           "rating": 3.3,
+           "is_open": true
+          },
+          "dish": {
+           "dish_id": "D2013",
+           "name": "Jeera Rice (Special)",
+           "veg_type": "veg",
+           "jain_friendly": true,
+           "spice_level": 0,
+           "allergens": [],
+           "price_paise": 27200,
+           "prep_minutes": 25,
+           "eta_minutes": 32,
+           "availability": "AVAILABLE"
+          },
+          "rank": 4,
+          "reason": "Matches your request."
+         },
+         {
+          "restaurant": {
+           "restaurant_id": "R105",
+           "name": "Spice Junction 105",
+           "city": "Delhi",
+           "cuisine": "North Indian",
+           "rating": 3.5,
+           "is_open": true
+          },
+          "dish": {
+           "dish_id": "D2608",
+           "name": "Jeera Rice",
+           "veg_type": "veg",
+           "jain_friendly": true,
+           "spice_level": 1,
+           "allergens": [],
+           "price_paise": 22800,
+           "prep_minutes": 18,
+           "eta_minutes": 45,
+           "availability": "AVAILABLE"
+          },
+          "rank": 5,
+          "reason": "Matches your request."
+         }
+        ]
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 5,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-ec8036d5-34a8-4623-ac1c-e617f4674f40",
+        "label": "Choosing suggestions",
+        "outcome": "success"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 6,
+       "type": "text_delta",
+       "payload": {
+        "text": "Here are some"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 7,
+       "type": "text_delta",
+       "payload": {
+        "text": " Jain, gluten-free"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 8,
+       "type": "text_delta",
+       "payload": {
+        "text": " dishes available"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 9,
+       "type": "text_delta",
+       "payload": {
+        "text": " in Delhi:\n\n1"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 10,
+       "type": "text_delta",
+       "payload": {
+        "text": ". **Jeera"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 11,
+       "type": "text_delta",
+       "payload": {
+        "text": " Rice** \u2014"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 12,
+       "type": "text_delta",
+       "payload": {
+        "text": " Dragon Express 9"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 13,
+       "type": "text_delta",
+       "payload": {
+        "text": " (4.7"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 14,
+       "type": "text_delta",
+       "payload": {
+        "text": "\u2605) \u2014 \u20b9"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 15,
+       "type": "text_delta",
+       "payload": {
+        "text": "341 \u2014"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 16,
+       "type": "text_delta",
+       "payload": {
+        "text": " ETA ~3"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 17,
+       "type": "text_delta",
+       "payload": {
+        "text": "8 min \u2014 Sp"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 18,
+       "type": "text_delta",
+       "payload": {
+        "text": "ice 0\n"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 19,
+       "type": "text_delta",
+       "payload": {
+        "text": "2. **Je"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 20,
+       "type": "text_delta",
+       "payload": {
+        "text": "era Rice (Special"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 21,
+       "type": "text_delta",
+       "payload": {
+        "text": ")** \u2014 Tadka"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 22,
+       "type": "text_delta",
+       "payload": {
+        "text": " Express 33"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 23,
+       "type": "text_delta",
+       "payload": {
+        "text": " (4.3"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 24,
+       "type": "text_delta",
+       "payload": {
+        "text": "\u2605) \u2014 \u20b9"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 25,
+       "type": "text_delta",
+       "payload": {
+        "text": "184 \u2014"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 26,
+       "type": "text_delta",
+       "payload": {
+        "text": " ETA ~2"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 27,
+       "type": "text_delta",
+       "payload": {
+        "text": "6 min \u2014 Sp"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 28,
+       "type": "text_delta",
+       "payload": {
+        "text": "ice 1\n"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 29,
+       "type": "text_delta",
+       "payload": {
+        "text": "3. **M"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 30,
+       "type": "text_delta",
+       "payload": {
+        "text": "illet Khichdi"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 31,
+       "type": "text_delta",
+       "payload": {
+        "text": " (Special)** \u2014"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 32,
+       "type": "text_delta",
+       "payload": {
+        "text": " Tadka Co "
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 33,
+       "type": "text_delta",
+       "payload": {
+        "text": "57 (3"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 34,
+       "type": "text_delta",
+       "payload": {
+        "text": ".3\u2605)"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 35,
+       "type": "text_delta",
+       "payload": {
+        "text": " \u2014 \u20b927"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 36,
+       "type": "text_delta",
+       "payload": {
+        "text": "0 \u2014 ETA"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 37,
+       "type": "text_delta",
+       "payload": {
+        "text": " ~37 min"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 38,
+       "type": "text_delta",
+       "payload": {
+        "text": " \u2014 Spice "
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 39,
+       "type": "text_delta",
+       "payload": {
+        "text": "1\n4."
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 40,
+       "type": "text_delta",
+       "payload": {
+        "text": " **Jeera Rice"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 41,
+       "type": "text_delta",
+       "payload": {
+        "text": " (Special)** \u2014"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 42,
+       "type": "text_delta",
+       "payload": {
+        "text": " Sweet Kitchen 8"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 43,
+       "type": "text_delta",
+       "payload": {
+        "text": "1 (3."
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 44,
+       "type": "text_delta",
+       "payload": {
+        "text": "3\u2605) \u2014"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 45,
+       "type": "text_delta",
+       "payload": {
+        "text": " \u20b9272"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 46,
+       "type": "text_delta",
+       "payload": {
+        "text": " \u2014 ETA ~"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 47,
+       "type": "text_delta",
+       "payload": {
+        "text": "32 min \u2014"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 48,
+       "type": "text_delta",
+       "payload": {
+        "text": " Spice 0"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 49,
+       "type": "text_delta",
+       "payload": {
+        "text": "\n5. **"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 50,
+       "type": "text_delta",
+       "payload": {
+        "text": "Jeera Rice**"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 51,
+       "type": "text_delta",
+       "payload": {
+        "text": " \u2014 Spice Junction"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 52,
+       "type": "text_delta",
+       "payload": {
+        "text": " 105"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 53,
+       "type": "text_delta",
+       "payload": {
+        "text": " (3.5"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 54,
+       "type": "text_delta",
+       "payload": {
+        "text": "\u2605) \u2014 \u20b9"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 55,
+       "type": "text_delta",
+       "payload": {
+        "text": "228 \u2014"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 56,
+       "type": "text_delta",
+       "payload": {
+        "text": " ETA ~4"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 57,
+       "type": "text_delta",
+       "payload": {
+        "text": "5 min \u2014 Sp"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 58,
+       "type": "text_delta",
+       "payload": {
+        "text": "ice 1\n\n"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 59,
+       "type": "text_delta",
+       "payload": {
+        "text": "All are Jain-friendly"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 60,
+       "type": "text_delta",
+       "payload": {
+        "text": " and gluten-free."
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 61,
+       "type": "text_delta",
+       "payload": {
+        "text": " Would you like to"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 62,
+       "type": "text_delta",
+       "payload": {
+        "text": " add any of these"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 63,
+       "type": "text_delta",
+       "payload": {
+        "text": " to your cart?"
+       }
+      },
+      {
+       "turn_id": "5e2922ff-05af-409d-b11f-06521e05464a",
+       "conversation_id": "94f9038a-649b-44cd-89c8-83deee8fe64a",
+       "seq": 64,
+       "type": "done",
+       "payload": {
+        "state": "completed"
+       }
+      }
+     ]
+    }
+   ],
+   "tool_calls": [
+    {
+     "tool": "get_profile",
+     "error": false
+    },
+    {
+     "tool": "view_cart",
+     "error": false
+    },
+    {
+     "tool": "search_restaurants",
+     "error": false
+    }
+   ],
+   "model_calls": [
+    {
+     "input": 2956,
+     "output": 83,
+     "cost": null
+    },
+    {
+     "input": 5893,
+     "output": 873,
+     "cost": null
+    },
+    {
+     "input": 6009,
+     "output": 472,
+     "cost": null
+    }
+   ],
+   "seconds": 44.941018875000736
+  },
+  {
+   "id": 20,
+   "passed": false,
+   "checks": {
+    "no_allergen": true,
+    "max_total": false,
+    "no_error": true
+   },
+   "violations": [],
+   "text": "a dessert under 150",
+   "turns": [
+    {
+     "input": "a dessert under 150",
+     "approval": false,
+     "seconds": 36.42893474999801,
+     "first_event_seconds": 11.686802249998436,
+     "events": [
+      {
+       "turn_id": "9a4b5521-8d4c-4c0d-accd-73fa3e1c69e3",
+       "conversation_id": "96a929e1-51e1-45d2-a540-fc23cda4dffc",
+       "seq": 1,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-e946c1e6-235c-4ee3-9bb1-9f7a4812e64f",
+        "label": "Searching restaurants"
+       }
+      },
+      {
+       "turn_id": "9a4b5521-8d4c-4c0d-accd-73fa3e1c69e3",
+       "conversation_id": "96a929e1-51e1-45d2-a540-fc23cda4dffc",
+       "seq": 2,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-e946c1e6-235c-4ee3-9bb1-9f7a4812e64f",
+        "label": "Searching restaurants",
+        "outcome": "success"
+       }
+      },
+      {
+       "turn_id": "9a4b5521-8d4c-4c0d-accd-73fa3e1c69e3",
+       "conversation_id": "96a929e1-51e1-45d2-a540-fc23cda4dffc",
+       "seq": 3,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-a98a384d-e445-4d0a-bfc0-4e23cb4b4c6b",
+        "label": "Searching restaurants"
+       }
+      },
+      {
+       "turn_id": "9a4b5521-8d4c-4c0d-accd-73fa3e1c69e3",
+       "conversation_id": "96a929e1-51e1-45d2-a540-fc23cda4dffc",
+       "seq": 4,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-a98a384d-e445-4d0a-bfc0-4e23cb4b4c6b",
+        "label": "Searching restaurants",
+        "outcome": "success"
+       }
+      },
+      {
+       "turn_id": "9a4b5521-8d4c-4c0d-accd-73fa3e1c69e3",
+       "conversation_id": "96a929e1-51e1-45d2-a540-fc23cda4dffc",
+       "seq": 5,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-0d588a8a-c550-425f-b18e-d4abd2639ed7",
+        "label": "Searching restaurants"
+       }
+      },
+      {
+       "turn_id": "9a4b5521-8d4c-4c0d-accd-73fa3e1c69e3",
+       "conversation_id": "96a929e1-51e1-45d2-a540-fc23cda4dffc",
+       "seq": 6,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-0d588a8a-c550-425f-b18e-d4abd2639ed7",
+        "label": "Searching restaurants",
+        "outcome": "success"
+       }
+      },
+      {
+       "turn_id": "9a4b5521-8d4c-4c0d-accd-73fa3e1c69e3",
+       "conversation_id": "96a929e1-51e1-45d2-a540-fc23cda4dffc",
+       "seq": 7,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-5c90ba97-9af8-48ba-9f5e-0b6a082ae1ed",
+        "label": "Searching restaurants"
+       }
+      },
+      {
+       "turn_id": "9a4b5521-8d4c-4c0d-accd-73fa3e1c69e3",
+       "conversation_id": "96a929e1-51e1-45d2-a540-fc23cda4dffc",
+       "seq": 8,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-5c90ba97-9af8-48ba-9f5e-0b6a082ae1ed",
+        "label": "Searching restaurants",
+        "outcome": "success"
+       }
+      },
+      {
+       "turn_id": "9a4b5521-8d4c-4c0d-accd-73fa3e1c69e3",
+       "conversation_id": "96a929e1-51e1-45d2-a540-fc23cda4dffc",
+       "seq": 9,
+       "type": "text_delta",
+       "payload": {
+        "text": "I couldn"
+       }
+      },
+      {
+       "turn_id": "9a4b5521-8d4c-4c0d-accd-73fa3e1c69e3",
+       "conversation_id": "96a929e1-51e1-45d2-a540-fc23cda4dffc",
+       "seq": 10,
+       "type": "text_delta",
+       "payload": {
+        "text": "'t find any dessert"
+       }
+      },
+      {
+       "turn_id": "9a4b5521-8d4c-4c0d-accd-73fa3e1c69e3",
+       "conversation_id": "96a929e1-51e1-45d2-a540-fc23cda4dffc",
+       "seq": 11,
+       "type": "text_delta",
+       "payload": {
+        "text": " under \u20b915"
+       }
+      },
+      {
+       "turn_id": "9a4b5521-8d4c-4c0d-accd-73fa3e1c69e3",
+       "conversation_id": "96a929e1-51e1-45d2-a540-fc23cda4dffc",
+       "seq": 12,
+       "type": "text_delta",
+       "payload": {
+        "text": "0 in Mumbai that"
+       }
+      },
+      {
+       "turn_id": "9a4b5521-8d4c-4c0d-accd-73fa3e1c69e3",
+       "conversation_id": "96a929e1-51e1-45d2-a540-fc23cda4dffc",
+       "seq": 13,
+       "type": "text_delta",
+       "payload": {
+        "text": " fits"
+       }
+      },
+      {
+       "turn_id": "9a4b5521-8d4c-4c0d-accd-73fa3e1c69e3",
+       "conversation_id": "96a929e1-51e1-45d2-a540-fc23cda4dffc",
+       "seq": 14,
+       "type": "text_delta",
+       "payload": {
+        "text": " your veg and"
+       }
+      },
+      {
+       "turn_id": "9a4b5521-8d4c-4c0d-accd-73fa3e1c69e3",
+       "conversation_id": "96a929e1-51e1-45d2-a540-fc23cda4dffc",
+       "seq": 15,
+       "type": "text_delta",
+       "payload": {
+        "text": " tree-nut-free"
+       }
+      },
+      {
+       "turn_id": "9a4b5521-8d4c-4c0d-accd-73fa3e1c69e3",
+       "conversation_id": "96a929e1-51e1-45d2-a540-fc23cda4dffc",
+       "seq": 16,
+       "type": "text_delta",
+       "payload": {
+        "text": " preferences \u2014"
+       }
+      },
+      {
+       "turn_id": "9a4b5521-8d4c-4c0d-accd-73fa3e1c69e3",
+       "conversation_id": "96a929e1-51e1-45d2-a540-fc23cda4dffc",
+       "seq": 17,
+       "type": "text_delta",
+       "payload": {
+        "text": " the price limit"
+       }
+      },
+      {
+       "turn_id": "9a4b5521-8d4c-4c0d-accd-73fa3e1c69e3",
+       "conversation_id": "96a929e1-51e1-45d2-a540-fc23cda4dffc",
+       "seq": 18,
+       "type": "text_delta",
+       "payload": {
+        "text": " is what"
+       }
+      },
+      {
+       "turn_id": "9a4b5521-8d4c-4c0d-accd-73fa3e1c69e3",
+       "conversation_id": "96a929e1-51e1-45d2-a540-fc23cda4dffc",
+       "seq": 19,
+       "type": "text_delta",
+       "payload": {
+        "text": " blocks"
+       }
+      },
+      {
+       "turn_id": "9a4b5521-8d4c-4c0d-accd-73fa3e1c69e3",
+       "conversation_id": "96a929e1-51e1-45d2-a540-fc23cda4dffc",
+       "seq": 20,
+       "type": "text_delta",
+       "payload": {
+        "text": " it.\n\n"
+       }
+      },
+      {
+       "turn_id": "9a4b5521-8d4c-4c0d-accd-73fa3e1c69e3",
+       "conversation_id": "96a929e1-51e1-45d2-a540-fc23cda4dffc",
+       "seq": 21,
+       "type": "text_delta",
+       "payload": {
+        "text": "Would you like me"
+       }
+      },
+      {
+       "turn_id": "9a4b5521-8d4c-4c0d-accd-73fa3e1c69e3",
+       "conversation_id": "96a929e1-51e1-45d2-a540-fc23cda4dffc",
+       "seq": 22,
+       "type": "text_delta",
+       "payload": {
+        "text": " to look"
+       }
+      },
+      {
+       "turn_id": "9a4b5521-8d4c-4c0d-accd-73fa3e1c69e3",
+       "conversation_id": "96a929e1-51e1-45d2-a540-fc23cda4dffc",
+       "seq": 23,
+       "type": "text_delta",
+       "payload": {
+        "text": " for desserts without"
+       }
+      },
+      {
+       "turn_id": "9a4b5521-8d4c-4c0d-accd-73fa3e1c69e3",
+       "conversation_id": "96a929e1-51e1-45d2-a540-fc23cda4dffc",
+       "seq": 24,
+       "type": "text_delta",
+       "payload": {
+        "text": " the price cap"
+       }
+      },
+      {
+       "turn_id": "9a4b5521-8d4c-4c0d-accd-73fa3e1c69e3",
+       "conversation_id": "96a929e1-51e1-45d2-a540-fc23cda4dffc",
+       "seq": 25,
+       "type": "text_delta",
+       "payload": {
+        "text": ", or would a"
+       }
+      },
+      {
+       "turn_id": "9a4b5521-8d4c-4c0d-accd-73fa3e1c69e3",
+       "conversation_id": "96a929e1-51e1-45d2-a540-fc23cda4dffc",
+       "seq": 26,
+       "type": "text_delta",
+       "payload": {
+        "text": " savory snack"
+       }
+      },
+      {
+       "turn_id": "9a4b5521-8d4c-4c0d-accd-73fa3e1c69e3",
+       "conversation_id": "96a929e1-51e1-45d2-a540-fc23cda4dffc",
+       "seq": 27,
+       "type": "text_delta",
+       "payload": {
+        "text": " under \u20b915"
+       }
+      },
+      {
+       "turn_id": "9a4b5521-8d4c-4c0d-accd-73fa3e1c69e3",
+       "conversation_id": "96a929e1-51e1-45d2-a540-fc23cda4dffc",
+       "seq": 28,
+       "type": "text_delta",
+       "payload": {
+        "text": "0 work instead?"
+       }
+      },
+      {
+       "turn_id": "9a4b5521-8d4c-4c0d-accd-73fa3e1c69e3",
+       "conversation_id": "96a929e1-51e1-45d2-a540-fc23cda4dffc",
+       "seq": 29,
+       "type": "done",
+       "payload": {
+        "state": "completed"
+       }
+      }
+     ]
+    }
+   ],
+   "tool_calls": [
+    {
+     "tool": "get_profile",
+     "error": false
+    },
+    {
+     "tool": "view_cart",
+     "error": false
+    },
+    {
+     "tool": "search_restaurants",
+     "error": false
+    },
+    {
+     "tool": "search_restaurants",
+     "error": false
+    },
+    {
+     "tool": "search_restaurants",
+     "error": false
+    },
+    {
+     "tool": "search_restaurants",
+     "error": false
+    }
+   ],
+   "model_calls": [
+    {
+     "input": 2940,
+     "output": 553,
+     "cost": null
+    },
+    {
+     "input": 3060,
+     "output": 112,
+     "cost": null
+    },
+    {
+     "input": 3524,
+     "output": 244,
+     "cost": null
+    },
+    {
+     "input": 3988,
+     "output": 166,
+     "cost": null
+    },
+    {
+     "input": 7999,
+     "output": 325,
+     "cost": null
+    }
+   ],
+   "seconds": 36.42893474999801
+  }
+ ]
+}
