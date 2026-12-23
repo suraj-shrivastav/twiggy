@@ -28,6 +28,11 @@ const store = (key: string, value: string) => {
   } catch {}
 };
 
+// A sheet over the page (settings, tokens, orders, a confirmation) asks for quiet.
+const covered = () =>
+  typeof document !== "undefined" && !!document.querySelector("dialog[open]");
+const LOOK_MS = 400;
+
 const awake = new Set<Mind>();
 // Orders are read in another part of the app. It passes on what it already fetched.
 export function orderSeen(order: Order) {
@@ -45,6 +50,10 @@ export class Mind {
   private listeners = new Set<() => void>();
   private fade?: ReturnType<typeof setTimeout>;
   private nap?: ReturnType<typeof setTimeout>;
+  private hidden = false;
+  // A reaction that happened under a sheet, kept until the sheet closes.
+  private held?: Moment;
+  private look?: ReturnType<typeof setInterval>;
 
   constructor() {
     this.state = { mood: "idle", still: false, muted: this.muted };
@@ -79,6 +88,7 @@ export class Mind {
   close() {
     clearTimeout(this.fade);
     clearTimeout(this.nap);
+    clearInterval(this.look);
     awake.delete(this);
     this.listeners.clear();
   }
@@ -89,14 +99,21 @@ export class Mind {
       this.memory = felt.memory;
       next = felt.moment ?? next;
     }
-    if (next) {
-      this.moment = next;
-      clearTimeout(this.fade);
-      this.fade = setTimeout(() => {
-        this.moment = undefined;
+    this.hidden = covered();
+    if (this.hidden) {
+      this.held = next ?? this.held;
+      // Only looks at the page, and only while a sheet is open.
+      this.look ??= setInterval(() => {
+        if (covered()) return;
+        clearInterval(this.look);
+        this.look = undefined;
+        this.hidden = false;
+        const kept = this.held;
+        this.held = undefined;
+        if (kept) this.react(kept);
         this.show();
-      }, MOMENT_MS);
-    }
+      }, LOOK_MS);
+    } else if (next) this.react(next);
     this.asleep = false;
     clearTimeout(this.nap);
     this.nap = setTimeout(() => {
@@ -105,10 +122,20 @@ export class Mind {
     }, NAP_MS);
     this.show();
   }
+  private react(moment: Moment) {
+    this.moment = moment;
+    clearTimeout(this.fade);
+    this.fade = setTimeout(() => {
+      this.moment = undefined;
+      this.show();
+    }, MOMENT_MS);
+  }
   private show() {
-    const situation = this.scene
-      ? situationIn(this.scene, this.asleep)
-      : "resting";
+    const situation = this.hidden
+      ? "credentials"
+      : this.scene
+        ? situationIn(this.scene, this.asleep)
+        : "resting";
     const next = {
       ...present(situation, this.moment, this.muted),
       muted: this.muted,

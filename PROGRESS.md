@@ -552,3 +552,21 @@ Needed from Agent 2 to switch Miso on in the deployed image (not edited here), b
 ARG NEXT_PUBLIC_FEATURE_MASCOT=
 ENV NEXT_PUBLIC_FEATURE_MASCOT=$NEXT_PUBLIC_FEATURE_MASCOT
 ```
+
+### Stage g · Miso character and plan states
+
+Done:
+- Original inline SVG of Miso in `ui/`: cream dumpling head, three-lobed toque that is always drawn, tangerine neckerchief, legs, feet and paws. One base body; a mood changes only eyes, mouth, arms and one small mark. No pose images exist in `public/mascot/`, so the SVG stands in until artwork replaces it.
+- States: idle, thinking, searching, attentive (approval), concerned (error), offline, sleep, success and a quiet nod.
+- Placement the owner approved: Miso stands on the composer above the send button. On wide screens it has its own band, so it never covers the transcript. Where the cart entry shares the stage, Miso stands beside it and the transcript keeps a bottom margin.
+- Mute: Miso is the control (a button named "Mute Miso"). The choice is kept in the browser.
+- Still and silent during approval, errors, offline and while any sheet is open (settings, tokens, orders, confirmations). A reaction that happens under a sheet is held until the sheet closes. Reduced motion stops all mascot animation.
+- Mount points outside the module: one element in `Conversation.tsx`, two calls in `Orders.tsx`.
+
+Tests changed: `tests/theme.test.ts` expects 23 raw colours (five plush colours added for Miso).
+
+Verification: lint, typecheck, 91 unit tests, static build and 8 browser tests passed with the flag off. With the flag off the mascot code is in no script the page loads. A build with `NEXT_PUBLIC_FEATURE_MASCOT=1` was checked in fixture screenshots at 1440, 768 and 360 px (welcome, chat, review).
+
+Open:
+- The browser tests run with the flag off only. Flag on is covered by unit tests and manual screenshots.
+- Live order journey still not run (Docker).

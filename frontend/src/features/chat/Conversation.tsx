@@ -24,6 +24,7 @@ import {
   type Input,
 } from "../checkout/approval";
 import { streamTurn, recover } from "./stream";
+import { MascotDock } from "../mascot";
 type Props = {
   api: Api;
   cart: Cart;
@@ -407,6 +408,15 @@ export function Conversation({
         )}
       </div>
       <Composer send={send} disabled={blocked} starters={!history.length} />
+      <MascotDock
+        cart={cart}
+        history={history}
+        busy={phase === "submitting" || phase === "streaming"}
+        approval={!!visible || (!!offer && validOffer(offer, cart, now))}
+        trouble={!!error || phase === "pending" || (!!review && !visible)}
+        offline={disabled || phase === "reconciling"}
+        order={receipt}
+      />
     </>
   );
 }
