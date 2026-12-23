@@ -18,6 +18,7 @@ import { Transcript, type Exchange } from "./Transcript";
 import { Receipt, ReviewCard } from "../checkout/ReviewCard";
 import {
   activeReview,
+  approves,
   turn,
   validOffer,
   type Input,
@@ -36,6 +37,18 @@ type Props = {
 };
 type Phase =
   "idle" | "submitting" | "streaming" | "reconciling" | "pending" | "terminal";
+// A new turn repeats the words; a request the server never saw is sent unchanged.
+type Retry = { input: Input } | { request: TurnRequest };
+const FAILED = "Genie could not complete that request.";
+// What was on screen when a turn was sent, to put back if the server never ran it.
+type Shown = { review?: ReviewRequired; offer?: ReplacementRequired };
+// Only words and review requests can be asked again. Answers to a card cannot.
+function again(request: TurnRequest): Retry | undefined {
+  const { action, text } = request;
+  if (!action) return { input: text! };
+  if (action.kind === "review" || action.kind === "refresh_review")
+    return { input: action };
+}
 export function Conversation({
   api,
   cart,
@@ -54,6 +67,10 @@ export function Conversation({
   const [receipt, setReceipt] = useState<Order>();
   const [error, setError] = useState("");
   const [now, setNow] = useState(0);
+  const [retry, setRetry] = useState<Retry>();
+  const [recheck, setRecheck] = useState(false);
+  const sentFrom = useRef(cart);
+  const shown = useRef<Shown>({});
   const pending = useRef<TurnRequest | undefined>(undefined);
   const conversation = useRef<string | undefined>(undefined);
   const scroll = useRef<HTMLDivElement>(null),
@@ -61,6 +78,14 @@ export function Conversation({
   const blocked = disabled || !["idle", "terminal"].includes(phase);
   const visible =
     review && activeReview(review, cart, now) ? review : undefined;
+  // The offer names only an ID. The cards shown in this conversation have the name.
+  function restaurantName(id: string) {
+    const card = history
+      .flatMap((x) => x.events)
+      .flatMap((e) => (e.type === "recommendations" ? e.payload.cards : []))
+      .find((c) => c.restaurant.restaurant_id === id);
+    return card?.restaurant.name ?? "the other restaurant";
+  }
   useEffect(() => {
     if (!review && !offer) return;
     const id = setInterval(() => setNow(Date.now()), 1000);
@@ -75,10 +100,48 @@ export function Conversation({
     setPhase("terminal");
     lock(false);
   }
+  function restore() {
+    setNow(Date.now());
+    setReview(shown.current.review);
+    setOffer(shown.current.offer);
+  }
+  // What the person can safely do after a turn that ran and did not succeed.
+  function failed(
+    request: TurnRequest,
+    latest: Cart,
+    reason = "",
+    ordered = false,
+  ) {
+    const before = sentFrom.current;
+    const say = (next: string) =>
+      setError([reason, next].filter(Boolean).join(" "));
+    if (approves(request)) {
+      setRecheck(true);
+      say("Check Orders before confirming again.");
+    } else if (ordered)
+      say("An order changed. Check Orders before asking again.");
+    else if (
+      latest.cart_id !== before.cart_id ||
+      latest.cart_version !== before.cart_version
+    )
+      say("Your cart changed. Check it before asking again.");
+    else {
+      setError(reason);
+      setRetry(again(request));
+    }
+  }
   async function reconcile(request: TurnRequest) {
     setPhase("reconciling");
     try {
       const status = await recover(api, request, api.signal);
+      if (!status) {
+        setError("Genie did not receive that request.");
+        // An approval is only ever given with its card on screen.
+        if (approves(request) || (request.action && !again(request))) restore();
+        else setRetry({ request });
+        finish();
+        return;
+      }
       conversation.current = status.conversation_id;
       if (status.order) {
         const result = await api.request<TrackOrderResult>(
@@ -86,23 +149,45 @@ export function Conversation({
         );
         setReceipt(result.order);
       }
-      if (!(await refresh())) throw Error("No cart");
-      setError(
-        status.error?.message ??
-          (status.review || status.recovery === "fresh_review_required"
-            ? "Request a fresh review before confirming."
-            : ""),
-      );
+      const latest = await refresh();
+      if (!latest) throw Error("No cart");
+      setNow(Date.now());
+      if (status.review) setReview(status.review);
+      if (status.state === "failed" && !status.order)
+        failed(request, latest, status.error?.message ?? FAILED);
+      else if (!status.review && !status.order)
+        setError(
+          status.recovery === "fresh_review_required"
+            ? "That review is no longer current. Request a fresh one."
+            : "The connection dropped and the reply was lost. Your cart is current.",
+        );
       finish();
     } catch {
       if (!api.signal.aborted) setPhase("pending");
     }
   }
-  async function send(input: Input) {
+  // The server refused the turn before running it.
+  function rejected(request: TurnRequest, e: Failure) {
+    if (e.status === 404) {
+      conversation.current = undefined;
+      request.conversation_id = undefined;
+    }
+    setError(
+      e.error.code === "CART_CONFLICT"
+        ? "Genie is still working on your last request. Try again shortly."
+        : e.status === 404
+          ? "That conversation has ended."
+          : message(e),
+    );
+    restore();
+    if (!approves(request)) setRetry(again(request));
+    finish();
+  }
+  async function send(input: Input, same?: TurnRequest) {
     if (pending.current || disabled || document.hidden) return;
     const current =
       visible && activeReview(visible, cart, Date.now()) ? visible : undefined;
-    if (typeof input !== "string") {
+    if (!same && typeof input !== "string") {
       if ((input.kind === "approve" || input.kind === "decline") && !current)
         return;
       if (
@@ -111,17 +196,23 @@ export function Conversation({
       )
         return;
     }
-    const request = turn(conversation.current, input, current);
+    const request = same ?? turn(conversation.current, input, current);
     pending.current = request;
+    if (!same) {
+      sentFrom.current = cart;
+      shown.current = { review: current, offer };
+    }
     lock(true);
     setPhase("submitting");
     setError("");
+    setRetry(undefined);
+    setRecheck(false);
     setReceipt(undefined);
     setReview(undefined);
     setOffer(undefined);
     follow.current = true;
     setHistory((prev) => [
-      ...prev,
+      ...prev.filter((x) => x.id !== request.turn_id),
       { id: request.turn_id, text: request.text ?? undefined, events: [] },
     ]);
     const events: StreamEvent[] = [];
@@ -136,14 +227,16 @@ export function Conversation({
           ...prev.slice(0, -1),
           { ...prev[prev.length - 1], events: [...events] },
         ]);
+        if (e.type === "cart_updated") void refresh();
       });
       const latest = await refresh();
       if (!latest) throw Error("Missing cart");
       const last = events.at(-1);
+      const problem = events.some((e) => e.type === "error");
       if (
         last?.type === "done" &&
         last.payload.state === "completed" &&
-        !events.some((e) => e.type === "error")
+        !problem
       ) {
         const result = events.findLast((e) =>
           [
@@ -156,14 +249,22 @@ export function Conversation({
         setNow(Date.now());
         if (result?.type === "review_required") setReview(result.payload);
         if (result?.type === "replacement_required") setOffer(result.payload);
-      } else if (!events.some((e) => e.type === "error"))
-        setError("Genie could not complete that request.");
+      } else if (same && problem) {
+        // The first copy may still be running. Ask what became of the turn.
+        await reconcile(request);
+        return;
+      } else
+        failed(
+          request,
+          latest,
+          problem ? "" : FAILED,
+          events.some((e) => e.type === "order_updated"),
+        );
       finish();
     } catch (e) {
       if (api.signal.aborted) return;
-      if (e instanceof Failure && [400, 422, 429].includes(e.status)) {
-        setError(message(e));
-        finish();
+      if (e instanceof Failure && e.status < 500) {
+        if (e.status !== 401) rejected(request, e);
         return;
       }
       await reconcile(request);
@@ -186,10 +287,37 @@ export function Conversation({
         {!history.length && <h1>What are you craving today?</h1>}
         <Transcript
           history={history}
+          active={phase === "submitting" || phase === "streaming"}
           choices={{ cart, disabled: blocked, choose }}
         />
         {error && <p role="alert">{error}</p>}
-        {phase === "submitting" && <p role="status">Waiting for Genie…</p>}
+        {(phase === "submitting" || phase === "streaming") && (
+          <p role="status">Genie is working. This can take up to a minute…</p>
+        )}
+        {retry && (
+          <Button
+            variant="outline"
+            disabled={blocked}
+            onClick={() =>
+              "request" in retry
+                ? void send(retry.request.text!, retry.request)
+                : void send(retry.input)
+            }
+          >
+            Try again
+          </Button>
+        )}
+        {recheck && !!cart.items.length && !cart.blockers.length && (
+          <Button
+            variant="outline"
+            disabled={blocked}
+            onClick={() =>
+              void send({ kind: "refresh_review", cart_id: cart.cart_id })
+            }
+          >
+            Refresh review
+          </Button>
+        )}
         {phase === "reconciling" && (
           <p role="status">Checking your last request and cart…</p>
         )}
@@ -238,8 +366,9 @@ export function Conversation({
         {offer && validOffer(offer, cart, now) && (
           <section className="stack">
             <p>
-              Replace all items from {name ?? cart.restaurant_id} with the
-              selection from {offer.restaurant_id}?
+              Your cart has dishes from {name ?? "another restaurant"}. Clear it
+              to order from {restaurantName(offer.restaurant_id)}? Then tell
+              Genie the dishes again.
             </p>
             <Button
               disabled={blocked}
@@ -253,7 +382,7 @@ export function Conversation({
                 })
               }
             >
-              Replace cart
+              Clear cart
             </Button>
             <Button
               variant="ghost"

@@ -5,13 +5,18 @@ export type Exchange = { id: string; text?: string; events: StreamEvent[] };
 export function Transcript({
   history,
   choices,
+  active,
 }: {
   history: Exchange[];
+  active: boolean;
   choices: Omit<React.ComponentProps<typeof DishCard>, "restaurant" | "dish">;
 }) {
   return history.map(({ id, text, events }, index) => {
     const tools = new Map<string, string>();
-    const done = events.some((e) => e.type === "done");
+    // A turn that is over left this step's outcome unconfirmed.
+    const done =
+      !(active && index === history.length - 1) ||
+      events.some((e) => e.type === "done");
     for (const e of events) {
       if (e.type === "tool_started")
         tools.set(
@@ -38,7 +43,9 @@ export function Transcript({
         <p className="whitespace-pre-wrap">
           {events
             .map((e) => (e.type === "text_delta" ? e.payload.text : ""))
-            .join("")}
+            .join("")
+            // The model writes markdown bold; the reply is shown as plain text.
+            .replaceAll("**", "")}
         </p>
         {events.map((e) => {
           if (e.type === "recommendations")

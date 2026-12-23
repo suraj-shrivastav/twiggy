@@ -1,0 +1,425 @@
+// @vitest-environment jsdom
+import { createElement, createRef } from "react";
+import { afterEach, expect, it, vi } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import Page from "../src/app/page";
+import { Conversation } from "../src/features/chat/Conversation";
+import { Api, Failure } from "../src/lib/api";
+import type {
+  Cart,
+  ProfileView,
+  ReviewRequired,
+  StreamEvent,
+  TurnRequest,
+} from "../src/lib/generated/contracts";
+
+const fixtures: StreamEvent[] = JSON.parse(
+  readFileSync("../backend/tests/core/fixtures/chat_events.json", "utf8"),
+);
+const reviewEvent = fixtures.find((e) => e.type === "review_required")!;
+const offerEvent = fixtures.find((e) => e.type === "replacement_required")!;
+const review = {
+  ...(reviewEvent.payload as ReviewRequired),
+  expires_at: new Date(Date.now() + 300_000).toISOString(),
+};
+const cart: Cart = review.cart;
+const profile: ProfileView = {
+  city: "Pune",
+  diet: "veg",
+  allergens: [],
+  revision: 1,
+  default_budget_paise: 50000,
+  address: {
+    city: "Pune",
+    label: "Home",
+    street: "Street",
+    locality: "Locality",
+    revision: 1,
+    serviceable: true,
+  },
+};
+const CONVERSATION = fixtures[0].conversation_id;
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+type Frame = [type: string, payload: unknown];
+function sse(request: TurnRequest, frames: Frame[], close = true) {
+  let control!: ReadableStreamDefaultController<Uint8Array>;
+  let seq = 0;
+  const push = ([type, payload]: Frame) => {
+    seq++;
+    const event = {
+      turn_id: request.turn_id,
+      conversation_id: CONVERSATION,
+      seq,
+      type,
+      payload,
+    };
+    control.enqueue(
+      new TextEncoder().encode(
+        "id: " + seq + "\ndata: " + JSON.stringify(event) + "\n\n",
+      ),
+    );
+  };
+  const body = new ReadableStream<Uint8Array>({
+    start(c) {
+      control = c;
+      frames.forEach(push);
+      if (close) c.close();
+    },
+  });
+  const response = new Response(body, {
+    headers: { "content-type": "text/event-stream" },
+  });
+  return { response, push, close: () => control.close() };
+}
+const done = (state: "completed" | "failed"): Frame => ["done", { state }];
+const unavailable: Frame = [
+  "error",
+  {
+    recoverable: true,
+    error: {
+      code: "TEMPORARILY_UNAVAILABLE",
+      message: "Genie is temporarily unavailable.",
+    },
+  },
+];
+const failure = (status: number, code: string) =>
+  new Failure(status, { code, message: code }, "trace", null);
+
+function mount(options: { cart?: Cart; latest?: Cart } = {}) {
+  const api = new Api(vi.fn());
+  const sent: TurnRequest[] = [];
+  const send = vi.spyOn(api, "send");
+  const request = vi.spyOn(api, "request");
+  const current = options.cart ?? cart;
+  const refresh = vi.fn(async () => options.latest ?? current);
+  const control = createRef<() => void>();
+  render(
+    createElement(Conversation, {
+      api,
+      cart: current,
+      profile,
+      disabled: false,
+      refresh,
+      choose: vi.fn(),
+      lock: vi.fn(),
+      reviewControl: control,
+    }),
+  );
+  const answer = (...replies: ((r: TurnRequest) => Response | Error)[]) =>
+    send.mockImplementation(async (_path, _method, body) => {
+      sent.push(body as TurnRequest);
+      const reply = (replies[sent.length - 1] ?? replies.at(-1)!)(
+        body as TurnRequest,
+      );
+      if (reply instanceof Error) throw reply;
+      return reply;
+    });
+  return { sent, request, refresh, control, answer };
+}
+function say(text: string) {
+  fireEvent.change(screen.getByLabelText("Message Genie"), {
+    target: { value: text },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+}
+const button = (name: string | RegExp) => screen.findByRole("button", { name });
+const absent = (name: string | RegExp) =>
+  expect(screen.queryByRole("button", { name })).toBeNull();
+
+it("opens the signed-in workspace on the chat", async () => {
+  vi.spyOn(Api.prototype, "session").mockResolvedValue({
+    authenticated: true,
+    actor_id: "one",
+    profile_complete: true,
+    features: {},
+    csrf_token: "nonce",
+  });
+  vi.spyOn(Api.prototype, "request").mockImplementation(async (path) =>
+    path === "/profile" ? profile : cart,
+  );
+  render(createElement(Page));
+  expect(await screen.findByLabelText("Message Genie")).toBeTruthy();
+});
+
+it("shows progress until the turn ends", async () => {
+  const chat = mount();
+  let live!: ReturnType<typeof sse>;
+  chat.answer((r) => {
+    live = sse(
+      r,
+      [["tool_started", { call_id: "c1", label: "Searching menus" }]],
+      false,
+    );
+    return live.response;
+  });
+  say("dinner");
+  expect(await screen.findByText("Searching menus…")).toBeTruthy();
+  expect(screen.getByText(/genie is working/i)).toBeTruthy();
+  live.push(["text_delta", { text: "Here." }]);
+  live.push(done("completed"));
+  live.close();
+  await waitFor(() =>
+    expect(screen.queryByText(/genie is working/i)).toBeNull(),
+  );
+  expect(screen.getByText("Searching menus · Unverified")).toBeTruthy();
+});
+
+it("refreshes the cart as soon as a turn changes it", async () => {
+  const chat = mount();
+  let live!: ReturnType<typeof sse>;
+  chat.answer((r) => {
+    live = sse(r, [["cart_updated", { cart }]], false);
+    return live.response;
+  });
+  say("add it");
+  await waitFor(() => expect(chat.refresh).toHaveBeenCalledTimes(1));
+  live.push(done("completed"));
+  live.close();
+  await waitFor(() => expect(chat.refresh).toHaveBeenCalledTimes(2));
+});
+
+it("retries a failed turn as a new turn while the cart is unchanged", async () => {
+  const chat = mount();
+  chat.answer((r) => sse(r, [unavailable, done("failed")]).response);
+  say("dinner under 300");
+  fireEvent.click(await button("Try again"));
+  await waitFor(() => expect(chat.sent).toHaveLength(2));
+  expect(chat.sent[1].text).toBe("dinner under 300");
+  expect(chat.sent[1].turn_id).not.toBe(chat.sent[0].turn_id);
+  expect(chat.sent[1].conversation_id).toBe(CONVERSATION);
+});
+
+it("does not repeat a failed turn that already changed the cart", async () => {
+  const chat = mount({ latest: { ...cart, cart_version: 99 } });
+  chat.answer((r) => sse(r, [unavailable, done("failed")]).response);
+  say("add one more");
+  expect(await screen.findByText(/cart changed/i)).toBeTruthy();
+  absent("Try again");
+});
+
+it("never retries an approval blindly", async () => {
+  const chat = mount();
+  chat.answer(
+    (r) => sse(r, [["review_required", review], done("completed")]).response,
+    (r) => sse(r, [unavailable, done("failed")]).response,
+  );
+  say("review my order");
+  fireEvent.click(await button(/^Confirm order/));
+  expect(await screen.findByText(/check orders/i)).toBeTruthy();
+  absent("Try again");
+  fireEvent.click(await button("Refresh review"));
+  await waitFor(() => expect(chat.sent).toHaveLength(3));
+  expect(chat.sent[2].action).toEqual({
+    kind: "refresh_review",
+    cart_id: cart.cart_id,
+  });
+});
+
+it("reports a rejected request at once, without polling for it", async () => {
+  const chat = mount();
+  chat.answer(() => failure(409, "CART_CONFLICT"));
+  say("dinner");
+  expect(await screen.findByText(/still working on/i)).toBeTruthy();
+  expect(await button("Try again")).toBeTruthy();
+  expect(chat.request).not.toHaveBeenCalled();
+});
+
+it("starts a new conversation when the server no longer has this one", async () => {
+  const chat = mount();
+  chat.answer(
+    (r) => sse(r, [done("completed")]).response,
+    () => failure(404, "NOT_FOUND"),
+  );
+  say("hello");
+  await waitFor(() => expect(chat.refresh).toHaveBeenCalled());
+  say("again");
+  fireEvent.click(await button("Try again"));
+  await waitFor(() => expect(chat.sent).toHaveLength(3));
+  expect(chat.sent[2].conversation_id).toBeUndefined();
+});
+
+it("resends the identical turn when the server never received it", async () => {
+  const chat = mount();
+  chat.answer(
+    () => new TypeError("offline"),
+    (r) => sse(r, [done("completed")]).response,
+  );
+  chat.request.mockRejectedValue(failure(404, "NOT_FOUND"));
+  say("dinner");
+  expect(
+    await screen.findByText(/did not receive/i, {}, { timeout: 8000 }),
+  ).toBeTruthy();
+  fireEvent.click(await button("Try again"));
+  await waitFor(() => expect(chat.sent).toHaveLength(2));
+  expect(chat.sent[1]).toEqual(chat.sent[0]);
+}, 15000);
+
+const status = (request: TurnRequest, over: object) => ({
+  turn_id: request.turn_id,
+  conversation_id: CONVERSATION,
+  state: "completed",
+  recovery: "resolved",
+  last_seq: 3,
+  cart,
+  order: null,
+  review: null,
+  error: null,
+  ...over,
+});
+
+it("restores the current review after a dropped stream", async () => {
+  const chat = mount();
+  chat.answer((r) => sse(r, []).response);
+  chat.request.mockImplementation(async () => status(chat.sent[0], { review }));
+  say("review my order");
+  expect(await button(/^Confirm order/)).toBeTruthy();
+});
+
+it("says a recovered turn finished, without asking for a review", async () => {
+  const chat = mount();
+  chat.answer((r) => sse(r, []).response);
+  chat.request.mockImplementation(async () => status(chat.sent[0], {}));
+  say("dinner");
+  expect(await screen.findByText(/reply was lost/i)).toBeTruthy();
+  expect(screen.queryByText(/fresh review/i)).toBeNull();
+  absent("Try again");
+});
+
+it("offers to clear the cart, which is what the server does", async () => {
+  const chat = mount();
+  chat.answer(
+    (r) =>
+      sse(r, [
+        [
+          "replacement_required",
+          {
+            ...offerEvent.payload,
+            cart_id: cart.cart_id,
+            expected_cart_version: cart.cart_version,
+            restaurant_id: "elsewhere",
+            expires_at: review.expires_at,
+          },
+        ],
+        done("completed"),
+      ]).response,
+  );
+  say("add the dosa");
+  expect(await button("Clear cart")).toBeTruthy();
+  absent("Replace cart");
+});
+
+it("shows the reply without raw bold markers", async () => {
+  const chat = mount();
+  chat.answer(
+    (r) =>
+      sse(r, [
+        ["text_delta", { text: "Try the **Bhel" }],
+        ["text_delta", { text: " Puri** today." }],
+        done("completed"),
+      ]).response,
+  );
+  say("dinner");
+  expect(await screen.findByText("Try the Bhel Puri today.")).toBeTruthy();
+});
+
+it("does not repeat a failed turn that changed an order", async () => {
+  const chat = mount();
+  const order = fixtures.find((e) => e.type === "order_updated")!.payload;
+  chat.answer(
+    (r) =>
+      sse(r, [["order_updated", order], unavailable, done("failed")]).response,
+  );
+  say("cancel my last order");
+  expect(await screen.findByText(/check orders/i)).toBeTruthy();
+  absent("Try again");
+});
+
+const reviewed = (r: TurnRequest) =>
+  sse(r, [["review_required", review], done("completed")]).response;
+
+it("keeps the review when the server refuses the approval", async () => {
+  const chat = mount();
+  chat.answer(reviewed, () => failure(429, "RATE_LIMITED"));
+  say("review my order");
+  fireEvent.click(await button(/^Confirm order/));
+  expect(await screen.findByText(/too many attempts/i)).toBeTruthy();
+  expect(await button(/^Confirm order/)).toBeTruthy();
+  absent("Try again");
+});
+
+it("keeps the replacement offer when the server refuses it", async () => {
+  const chat = mount();
+  chat.answer(
+    (r) =>
+      sse(r, [
+        [
+          "replacement_required",
+          {
+            ...offerEvent.payload,
+            cart_id: cart.cart_id,
+            expected_cart_version: cart.cart_version,
+            restaurant_id: "elsewhere",
+            expires_at: review.expires_at,
+          },
+        ],
+        done("completed"),
+      ]).response,
+    () => failure(409, "CART_CONFLICT"),
+  );
+  say("add the dosa");
+  fireEvent.click(await button("Clear cart"));
+  expect(await screen.findByText(/still working on/i)).toBeTruthy();
+  expect(await button("Clear cart")).toBeTruthy();
+  absent("Try again");
+});
+
+it("treats a question typed beside a review as a question", async () => {
+  const chat = mount();
+  chat.answer(reviewed, (r) => sse(r, [unavailable, done("failed")]).response);
+  say("review my order");
+  await button(/^Confirm order/);
+  say("what is the ETA?");
+  expect(await button("Try again")).toBeTruthy();
+  expect(screen.queryByText(/check orders/i)).toBeNull();
+});
+
+it("shows the review again when an approval never arrived", async () => {
+  const chat = mount();
+  chat.answer(reviewed, () => new TypeError("offline"));
+  chat.request.mockRejectedValue(failure(404, "NOT_FOUND"));
+  say("review my order");
+  fireEvent.click(await button(/^Confirm order/));
+  expect(
+    await screen.findByText(/did not receive/i, {}, { timeout: 8000 }),
+  ).toBeTruthy();
+  expect(await button(/^Confirm order/)).toBeTruthy();
+  absent("Try again");
+}, 15000);
+
+it("waits for a resent turn that is still running", async () => {
+  const chat = mount();
+  chat.answer(
+    () => new TypeError("offline"),
+    (r) => sse(r, [unavailable, done("failed")]).response,
+  );
+  chat.request.mockRejectedValue(failure(404, "NOT_FOUND"));
+  say("add one more");
+  await screen.findByText(/did not receive/i, {}, { timeout: 8000 });
+  chat.request.mockImplementation(async () => status(chat.sent[0], {}));
+  fireEvent.click(await button("Try again"));
+  expect(await screen.findByText(/reply was lost/i)).toBeTruthy();
+  absent("Try again");
+}, 15000);

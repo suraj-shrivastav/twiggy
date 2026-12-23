@@ -73,6 +73,6 @@ it("checks pending turns using GET only and never redispatches", async () => {
       recovery: "resolved",
     });
   const status = await recover(api, request, api.signal);
-  expect(status.recovery).toBe("resolved");
+  expect(status?.recovery).toBe("resolved");
   expect(call.mock.calls.map((c) => c[1])).toEqual(["GET", "GET"]);
 });
