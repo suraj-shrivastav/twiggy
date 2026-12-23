@@ -133,7 +133,7 @@
 }
 @layer base {
   body {
-    background: var(--background);
+    background: var(--surface);
     color: var(--foreground);
     font: 400 var(--reading)/1.5 var(--body);
     font-variant-numeric: tabular-nums;
@@ -330,41 +330,79 @@
   .brand {
     white-space: nowrap;
   }
+  /* One raised frame holds the pill header, the stage and the cart rail. */
   .shell {
+    --gutter: clamp(var(--xs), 1.6vw, var(--lg));
     max-width: 90rem;
-    margin: auto;
-    height: 100dvh;
+    margin: var(--gutter) auto;
+    height: calc(100dvh - 2 * var(--gutter));
+    width: calc(100% - 2 * var(--gutter));
+    padding: clamp(var(--xs), 1.4vw, var(--lg));
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
+    gap: clamp(var(--xs), 1.4vw, var(--lg));
+    border-radius: var(--frame);
+    background: var(--surface);
+    box-shadow: var(--raised);
   }
   header {
     display: flex;
     align-items: center;
-    padding: var(--sm) var(--edge);
-    border-bottom: var(--rule);
+    padding: var(--xs) var(--xs) var(--xs) var(--lg);
+    border: var(--rule);
+    border-radius: var(--pill);
+    box-shadow: var(--raised-sm);
     gap: var(--xs);
-    flex-wrap: wrap;
+  }
+  .pill {
+    border-radius: var(--pill);
+    background: var(--background);
+    box-shadow: var(--raised-sm);
+  }
+  .pill.me {
+    padding: var(--xs);
+    background: var(--accent);
   }
   .workspace {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(21.25rem, 31vw, 25rem);
+    grid-template-columns: minmax(0, 65fr) minmax(21.25rem, 35fr);
+    gap: clamp(var(--xs), 1.4vw, var(--lg));
+    min-height: 0;
   }
   .workspace main,
   aside {
     min-width: 0;
     min-height: 0;
-    padding: var(--edge);
     display: flex;
     flex-direction: column;
     gap: var(--md);
-    overflow: auto;
   }
+  /* The stage is the one dominant panel, pressed into the frame. */
   .workspace main {
-    padding-block: var(--md);
+    padding: clamp(var(--sm), 2.4vw, var(--xl));
+    border: var(--rule);
+    border-radius: var(--panel);
+    background: var(--background);
+    box-shadow: var(--inset);
   }
   aside {
-    border-left: var(--rule);
-    background: var(--card);
+    overflow: auto;
+    /* Room for the tile shadows inside the scroll box. */
+    padding: var(--xs);
+    margin: calc(-1 * var(--xs));
+  }
+  .tile {
+    display: flex;
+    flex-direction: column;
+    gap: var(--md);
+    padding: var(--lg);
+    border: var(--rule);
+    border-radius: var(--panel);
+    background: var(--surface);
+    box-shadow: var(--raised-sm);
+  }
+  aside > .tile:first-child {
+    flex: 1 0 auto;
   }
   .scroll {
     overflow: auto;
@@ -407,7 +445,31 @@
       font-size: var(--dish);
     }
     .brand .bowl {
-      width: 2rem;
+      width: 1.75rem;
+    }
+    .shell {
+      border-radius: var(--panel);
+    }
+    header {
+      padding-left: var(--sm);
+    }
+    .workspace main {
+      border-radius: var(--radius);
+    }
+    /* The city stays in the profile button's name; four targets do not fit. */
+    .pill.city {
+      display: none;
+    }
+    .pill {
+      padding: var(--xs);
+    }
+    .pill span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
   }
   @media (prefers-reduced-motion: reduce) {

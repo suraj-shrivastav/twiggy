@@ -1,7 +1,13 @@
 import { Orders } from "./orders/Orders";
 import { Conversation } from "./chat/Conversation";
 import { useRef, useState, useEffect } from "react";
-import { MapPin, UserRound, RefreshCw } from "lucide-react";
+import {
+  BookOpen,
+  MapPin,
+  RefreshCw,
+  ShoppingBag,
+  UserRound,
+} from "lucide-react";
 import { Api } from "@/lib/api";
 import type {
   Cart,
@@ -139,32 +145,44 @@ export function Workspace({
   return (
     <Shell
       nav={
-        <div className="cluster">
+        <nav className="cluster" aria-label="Main">
           <Button
-            variant="ghost"
+            variant="outline"
+            className="pill city"
             disabled={locked}
-            onClick={() => setOrders("")}
-          >
-            Orders
-          </Button>
-          <Button
-            variant="ghost"
-            disabled={locked}
-            onClick={() => setBrowse(true)}
-          >
-            Menus
-          </Button>
-          <Button
-            disabled={locked}
-            variant="ghost"
             onClick={() => setEdit(true)}
-            aria-label={"Profile, " + profile.city}
           >
             <MapPin />
             {profile.city}
+          </Button>
+          <Button
+            variant="outline"
+            className="pill"
+            disabled={locked}
+            onClick={() => setBrowse(true)}
+          >
+            <BookOpen />
+            <span>Menus</span>
+          </Button>
+          <Button
+            variant="outline"
+            className="pill"
+            disabled={locked}
+            onClick={() => setOrders("")}
+          >
+            <ShoppingBag />
+            <span>Orders</span>
+          </Button>
+          <Button
+            disabled={locked}
+            variant="outline"
+            className="pill me"
+            onClick={() => setEdit(true)}
+            aria-label={"Profile, " + profile.city}
+          >
             <UserRound />
           </Button>
-        </div>
+        </nav>
       }
       cart={panel}
       summary={
