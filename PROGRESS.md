@@ -464,3 +464,16 @@ Verification: lint, typecheck, 53 unit tests, static build and 8 browser tests p
 Open:
 - The order journey was checked with fixtures only (browser tests: add, cart conflict, review, decline, orders, cancel). A journey against a local API with the real model is not done: Docker did not answer.
 - Layout is still the old one until stage b.
+
+### Stage b · shell and layout
+
+Done:
+- One raised, rounded frame holds a pill header, the stage (about 65%) and the cart rail (about 35%). The stage is the inset panel; the cart sits in a raised tile.
+- Header: wordmark, city, Menus, Orders and a round profile button. City and profile both open preferences. Below 576 px the city button is hidden and the labels of Menus and Orders are visually hidden; accessible names are unchanged.
+- Below 896 px the rail is replaced by the cart entry above the composer, which opens the cart sheet as before.
+
+Verification: lint, typecheck, 53 unit tests, static build and 8 browser tests passed, with no test changed. Fixture screenshots at 1440, 768 and 360 px showed no horizontal overflow.
+
+Open:
+- Live order journey still not run: Docker does not answer `docker version`.
+- The cart rail is one tile until stage d splits it into cart, requirements and total.

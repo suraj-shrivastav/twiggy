@@ -25,14 +25,20 @@ export function Shell({
       <div className="workspace">
         <main>
           {children}
-          <Button className="mobile" onClick={() => setOpen(true)}>
+          <Button
+            variant="outline"
+            className="mobile"
+            onClick={() => setOpen(true)}
+          >
             <ShoppingBag />
             {summary} · View cart
           </Button>
         </main>
-        <aside>
-          <h2>Your cart</h2>
-          {!open && cart}
+        <aside aria-label="Your cart">
+          <section className="tile">
+            <h2>Your cart</h2>
+            {!open && cart}
+          </section>
         </aside>
         {open && (
           <Sheet title="Your cart" close={() => setOpen(false)}>
