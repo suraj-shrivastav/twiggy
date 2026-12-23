@@ -294,3 +294,35 @@ Lint, typecheck, static export and 33 tests passed. The new order tests cover pa
 With owner approval, started the local API and used the webpack dev server after Turbopack could not start its file watcher. GET /api/session returned 200 and unauthenticated GET /api/orders returned 401. The in-app browser showed the retry screen on localhost and the sign-in screen on 127.0.0.1. Both fit 1366 px and 360 px without horizontal overflow. Readiness returned 503, the configured database hostname failed DNS resolution and E2E_USER_* values were absent. Signed-in live orders, cross-account isolation and cancellation remain unverified. No live order changed.
 
 Agent 2 then fixed one report finding: the history no longer says "No orders yet" while a refresh is running (test failed first). Orders and cancellation are still unverified against a real order.
+
+### Web app deployed · 23 December 2026
+
+Merged `feat/serve-frontend` into main (8daf3c6) and pushed. On https://twiggy-8ja9.onrender.com the sign-in screen loads at 1366 px and 360 px with no console errors, readiness returns 200, unknown `/api` paths return JSON 404, and a write with the site origin and CSRF token passes both checks, so `APP_BASE_URL` is correct. Open: real sign-in and order flows on the live site.
+
+### Latency diagnosis · 23 December 2026
+
+Recorded in [OPTIMIZATION.md](docs/OPTIMIZATION.md): 7 to 35 database round trips per request, about 175 ms each on the live app. Open: confirm the Render region, move the service next to the database, remove `pool_pre_ping`. No application code changed.
+
+### B7b · first slice: turn and approval storage · 23 December 2026
+
+On branch `feat/b7-turns`, not pushed. Migration `0005` adds `conversations`, `chat_turns`, `approval_prompts`, `recommendation_sets` and `recommendation_items` with forced row-level security. `backend/app/core/turns.py` provides `TurnStore`. 290 tests, ruff and mypy passed on a local database. The hosted database is not migrated.
+
+For Agent 3, using a browser session principal:
+
+- `claim(principal, TurnRequest, trace_id)` returns a `Turn`. Run the turn only when `fresh` is true; otherwise return its stored state and result.
+- `record(principal, turn, write)` before sending any write. `write` is the tool input itself (`AddToCartInput` and so on) with an `idempotency_key`; send exactly that input with the delegated bearer. `finish(principal, turn, state, result, last_seq)` at the end.
+- `offer(principal, turn, confirmation_id, step, credentials)` returns the display reference. `answer(principal, turn, display_ref, step)` returns the credentials once, to a later turn only. `retire(principal, conversation_id)` after an edit or decline.
+- Errors: `CART_CONFLICT` for a second running turn or an expired lease, `STALE_PREVIEW` for a prompt that cannot be answered, `IDEMPOTENCY_CONFLICT` for a reused turn ID with other input.
+- Construct it with the commerce clock: `TurnStore(db, secrets, clock)`.
+
+Open in B7: `GET /api/chat/turns/{turn_id}`; recommendation storage and the impression route; spend reservation; cleanup of expired prompts. The private controller calls (`bind_constraints`, `approve_budget`) use the browser session and are not tied to a turn's lease.
+
+Before pushing: run migration `0005` on the hosted database, or readiness reports an outdated schema.
+
+### B7b · late writes and turn recovery · 23 December 2026
+
+On `feat/b7-turns`, not pushed. No migration change. 301 tests, ruff and mypy passed on a local database. Not independently reviewed.
+
+- A delegated (chat) token can add, update, preview, place or cancel only what a running turn of the same web session recorded: same operation, retry key and input. Otherwise `CART_CONFLICT`. Browser, external and evaluator callers are unchanged. The first slice did not enforce this, although its note said delegated writes stayed denied.
+- A turn whose lease lapsed is `completed` if any recorded write committed, with result `{"recovered": true, "committed": [...]}`, and `failed` if none did. The committed record is the idempotency row, which is saved in the same transaction as the change.
+
