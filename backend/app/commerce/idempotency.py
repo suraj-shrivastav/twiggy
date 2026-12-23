@@ -3,7 +3,6 @@
 Call only while holding the commerce gate.
 """
 
-import json
 import uuid
 
 from pydantic import BaseModel
@@ -11,8 +10,9 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.core.contracts import ErrorCode
-from app.core.crypto import Secrets, digest
+from app.core.crypto import Secrets
 from app.core.errors import DomainError
+from app.core.intents import fingerprint
 
 
 class Retry[Result: BaseModel]:
@@ -27,15 +27,16 @@ class Retry[Result: BaseModel]:
     ) -> None:
         self.secrets = secrets
         self.model = model
+        self.operation = operation
         self.key = key
         self.values: dict[str, object] = {}
         if key is not None:
-            canonical = json.dumps(request, sort_keys=True, default=str)
+            key_digest, request_digest = fingerprint(secrets, key, request)
             self.values = {
                 "actor": actor,
                 "operation": operation,
-                "key": digest(secrets.token, key),
-                "request": digest(secrets.token, canonical),
+                "key": key_digest,
+                "request": request_digest,
             }
 
     async def stored(self, tx: AsyncConnection) -> Result | None:
