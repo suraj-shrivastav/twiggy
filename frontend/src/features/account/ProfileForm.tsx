@@ -24,7 +24,7 @@ export function ProfileForm({
 }: {
   api: Api;
   profile?: ProfileView;
-  saved: () => void;
+  saved: (profile: ProfileView) => void;
 }) {
   const [selectedCity, setSelectedCity] = useState<City | "">(
     profile?.city ?? "",
@@ -67,8 +67,7 @@ export function ProfileForm({
     };
     setBusy(true);
     try {
-      await api.request<ProfileView>("/profile", "PUT", input);
-      saved();
+      saved(await api.request<ProfileView>("/profile", "PUT", input));
     } catch (e) {
       if (e instanceof Failure && e.error.code === "UNKNOWN_ALLERGEN")
         setAllergy(message(e));

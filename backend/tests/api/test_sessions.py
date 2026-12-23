@@ -34,9 +34,9 @@ async def test_a_logout_during_a_refresh_stays_signed_out(app_client, owner_engi
     await app.state.auth_provider.refresh_started.wait()
     found = await rows(
         owner_engine,
-        "SELECT id FROM twiggy.web_sessions WHERE cookie_digest = :d",
+        "SELECT id, actor_id FROM twiggy.web_sessions WHERE cookie_digest = :d",
         d=digest(app.state.secrets.session, cookie),
     )
-    await revoke_session(app.state.db, found[0].id)
+    await revoke_session(app.state.db, found[0].actor_id, found[0].id)
     assert await refreshing is None
     assert await load_session(app, cookie) is None

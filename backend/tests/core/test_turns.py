@@ -339,3 +339,28 @@ async def test_an_order_placed_by_an_expired_turn_is_recovered(
         c=conversation,
     )
     assert [(p.state, p.credential_bundle) for p in prompts] == [("answered", None)]
+
+
+async def test_admission_retires_old_prompts_and_issues_the_bearer_once(db, store, me, offered):
+    conversation, ref, _ = offered
+    request = says("something else", conversation)
+    turn = await store.claim(me, request, "trace", retire=True, token_ttl=600)
+    assert turn.token
+    bearer = await resolve_bearer(db, SECRETS, turn.token)
+    assert (bearer.actor_id, bearer.kind, bearer.session_id) == (
+        me.actor_id,
+        "delegated",
+        me.session_id,
+    )
+    await refused(ErrorCode.STALE_PREVIEW, store.answer(me, turn, ref, "review"))
+    again = await store.claim(me, request, "trace", retire=True, token_ttl=600)
+    assert not again.fresh and again.token is None
+
+
+async def test_a_repeated_turn_does_not_retire_a_newer_prompt(store, me, offered):
+    conversation, ref, _ = offered
+    old = says("review my order", conversation)
+    await store.finish(me, await store.claim(me, old, "trace"), "completed", None, 1)
+    await store.claim(me, old, "trace", retire=True, token_ttl=600)
+    turn = await store.claim(me, says("yes", conversation), "trace")
+    assert await store.answer(me, turn, ref, "review")

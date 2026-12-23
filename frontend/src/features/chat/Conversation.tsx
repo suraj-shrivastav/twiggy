@@ -32,6 +32,7 @@ type Props = {
   name?: string;
   disabled: boolean;
   refresh: () => Promise<Cart | undefined>;
+  apply: (cart: Cart) => Cart | undefined;
   choose: (r: Restaurant, d: Dish) => void;
   lock: (busy: boolean) => void;
   reviewControl: React.Ref<() => void>;
@@ -57,6 +58,7 @@ export function Conversation({
   name,
   disabled,
   refresh,
+  apply,
   choose,
   lock,
   reviewControl,
@@ -217,6 +219,18 @@ export function Conversation({
       { id: request.turn_id, text: request.text ?? undefined, events: [] },
     ]);
     const events: StreamEvent[] = [];
+    // A repeated turn replays a stored outcome, so its cart is read again.
+    let reread = !!same;
+    // Text arrives in many small pieces. They are drawn once a frame.
+    let frame = 0;
+    const draw = () => {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      setHistory((prev) => [
+        ...prev.slice(0, -1),
+        { ...prev[prev.length - 1], events: [...events] },
+      ]);
+    };
     try {
       await streamTurn(api, request, (e) => {
         if (api.signal.aborted || pending.current !== request) return;
@@ -224,21 +238,18 @@ export function Conversation({
         request.conversation_id = e.conversation_id;
         events.push(e);
         setPhase("streaming");
-        setHistory((prev) => [
-          ...prev.slice(0, -1),
-          { ...prev[prev.length - 1], events: [...events] },
-        ]);
-        if (e.type === "cart_updated") void refresh();
+        if (e.type !== "text_delta") draw();
+        else frame ||= requestAnimationFrame(draw);
+        if (e.type === "cart_updated" && !apply(e.payload.cart)) reread = true;
       });
-      const latest = await refresh();
-      if (!latest) throw Error("Missing cart");
       const last = events.at(-1);
       const problem = events.some((e) => e.type === "error");
-      if (
-        last?.type === "done" &&
-        last.payload.state === "completed" &&
-        !problem
-      ) {
+      const clean =
+        last?.type === "done" && last.payload.state === "completed" && !problem;
+      // The events of a clean turn carried every cart change. Anything else reads it.
+      const latest = clean && !reread ? cart : await refresh();
+      if (!latest) throw Error("Missing cart");
+      if (clean) {
         const result = events.findLast((e) =>
           [
             "review_required",
@@ -248,7 +259,12 @@ export function Conversation({
           ].includes(e.type),
         );
         setNow(Date.now());
-        if (result?.type === "review_required") setReview(result.payload);
+        if (result?.type === "review_required") {
+          // The review is only valid beside the cart it priced.
+          if (!apply(result.payload.cart) && !(await refresh()))
+            throw Error("Missing cart");
+          setReview(result.payload);
+        }
         if (result?.type === "replacement_required") setOffer(result.payload);
       } else if (same && problem) {
         // The first copy may still be running. Ask what became of the turn.
@@ -264,6 +280,7 @@ export function Conversation({
       finish();
     } catch (e) {
       if (api.signal.aborted) return;
+      if (frame) draw();
       if (e instanceof Failure && e.status < 500) {
         if (e.status !== 401) rejected(request, e);
         return;

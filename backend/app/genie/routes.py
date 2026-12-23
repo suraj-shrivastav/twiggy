@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from app.api.deps import Session, WritingSession
 from app.connectors.llm import LlmClient
 from app.core.chat_contracts import (
+    ApprovalAction,
     CartUpdated,
     Done,
     OrderUpdated,
@@ -27,7 +28,7 @@ from app.core.settings import Settings
 from app.core.telemetry import trace_id_var
 from app.core.tokens import Principal
 from app.core.turns import Turn
-from app.genie.controller import Emit, Genie, TurnRun, status_parts
+from app.genie.controller import Emit, Genie, TurnRun, approves, status_parts
 from app.genie.events import KEEPALIVE, TurnStream
 from app.genie.tool_client import http_connect
 
@@ -53,7 +54,15 @@ def build(app: FastAPI, settings: Settings) -> Genie:
 @router.post("/turns", response_class=StreamingResponse)
 async def turns(body: TurnRequest, request: Request, session: WritingSession) -> StreamingResponse:
     genie: Genie = request.app.state.genie
-    turn = await genie.store().claim(session.principal, body, trace_id_var.get() or "unknown")
+    confirming = approves(body)
+    declining = isinstance(body.action, ApprovalAction) and not confirming
+    turn = await genie.store().claim(
+        session.principal,
+        body,
+        trace_id_var.get() or "unknown",
+        retire=not confirming,
+        token_ttl=None if declining else genie.settings.mcp_delegated_token_ttl_seconds,
+    )
     stream = TurnStream(turn.turn_id, turn.conversation_id)
     queue: asyncio.Queue[bytes | None] = asyncio.Queue()
 

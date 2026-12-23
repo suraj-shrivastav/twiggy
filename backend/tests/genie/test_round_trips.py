@@ -1,0 +1,82 @@
+"""Database round trips per action. Each one costs network time on a hosted database.
+
+The limits are what the code needs today. Raise one only with a reason.
+Before this was measured, on 23 December 2026, the same actions took 64, 167, 97, 11, 27 and
+12 round trips, plus three more per transaction for the connection test.
+"""
+
+import os
+from collections.abc import Iterator
+from contextlib import contextmanager
+
+import pytest
+from sqlalchemy import event
+
+from tests.genie.support import chatting, payloads
+from tests.genie.test_chat import REVIEW, adds, approve, cheap
+
+
+class Trips:
+    count = 0
+
+
+@contextmanager
+def counted(app, name: str, limit: int) -> Iterator[None]:
+    """Statements plus transaction starts and ends, as the driver sends them."""
+    engine = app.state.db.engine.sync_engine
+    trips = Trips()
+
+    def one(*_: object) -> None:
+        trips.count += 1
+
+    kinds = ("before_cursor_execute", "begin", "commit", "rollback")
+    for kind in kinds:
+        event.listen(engine, kind, one)
+    try:
+        yield
+    finally:
+        for kind in kinds:
+            event.remove(engine, kind, one)
+    if os.environ.get("SHOW_ROUND_TRIPS"):
+        print(f"\nROUND_TRIPS {name} {trips.count}")
+    assert trips.count <= limit, f"{name}: {trips.count} round trips, limit {limit}"
+
+
+@pytest.fixture
+def chat(database_urls, seeded, owner_engine):
+    return lambda **options: chatting(database_urls[1], owner_engine, **options)
+
+
+async def test_round_trips_stay_within_their_limits(chat, owner_engine):
+    dish = await cheap(owner_engine)
+    async with chat() as c:
+        c.llm.then("Hello.")
+        await c.send("hello")  # The first turn also learns what the MCP server supports.
+
+        with counted(c.app, "chat_hello", 44):
+            c.llm.then("Hello again.")
+            await c.send("hello")
+
+        with counted(c.app, "chat_order_to_review", 117):
+            c.llm.then(adds(dish.id), REVIEW)
+            events = await c.send("order this dish for me")
+        (prompt,) = payloads(events, "review_required")
+
+        with counted(c.app, "chat_approve", 82):
+            placed = await c.send(**approve(prompt))
+        assert payloads(placed, "order_updated")
+
+        with counted(c.app, "web_cart_read", 9):
+            cart = (await c.http.get("/api/cart")).json()
+
+        with counted(c.app, "web_cart_add", 23):
+            added = await c.http.post(
+                "/api/cart/items",
+                json={"dish_id": dish.id, "quantity": 1, "cart_id": cart["cart_id"]},
+                headers=c.headers
+                | {"if-match": f'"{cart["cart_version"]}"', "idempotency-key": "trips-add-1"},
+            )
+            assert added.status_code == 200, added.text
+
+        with counted(c.app, "web_search", 11):
+            assert (await c.http.get("/api/restaurants")).status_code == 200
