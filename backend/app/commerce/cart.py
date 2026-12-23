@@ -116,17 +116,24 @@ class Quote:
     rules: Rules
 
 
-async def quote(tx: AsyncConnection, customer: data.Customer, draft: Draft, now: datetime) -> Quote:
-    rows = await data.dishes_by_id(tx, list(draft.lines))
+async def quote(
+    tx: AsyncConnection,
+    customer: data.Customer,
+    draft: Draft,
+    now: datetime,
+    known: data.Known | None = None,
+) -> Quote:
+    known = known or data.Known()
+    rows = await known.dish_rows(tx, list(draft.lines))
     rules = draft.rules(customer)
     restaurant = None
     lines: list[CartLine] = []
     blockers: set[ErrorCode] = set()
     etas: list[int | None] = []
     if draft.restaurant_id:
-        restaurant = await data.restaurant_row(tx, draft.restaurant_id)
+        restaurant = await known.restaurant(tx, draft.restaurant_id)
     if draft.lines and restaurant:
-        point = await data.delivery_point(tx, customer, City(restaurant.city))
+        point = await known.point(tx, customer, City(restaurant.city))
         if not data.open_now(restaurant, now):
             blockers.add(ErrorCode.RESTAURANT_CLOSED)
         if restaurant.city != customer.city.value:
@@ -215,7 +222,8 @@ async def apply(
     """Validate the resulting draft, then persist it, or change nothing."""
     if any(q > MAX_QUANTITY for q in lines.values()):
         raise DomainError(ErrorCode.INVALID_ARGUMENT, field="quantity")
-    rows = await data.dishes_by_id(tx, list(lines))
+    known = data.Known()
+    rows = await known.dish_rows(tx, list(lines))
     if len(rows) != len(lines):
         raise DomainError(ErrorCode.NOT_FOUND)
     restaurants = {row.restaurant_id for row in rows.values()}
@@ -232,10 +240,10 @@ async def apply(
     after = _with(draft, lines=lines, restaurant_id=restaurant_id, **constraint_changes)
 
     if validate:
-        await _check(tx, customer, draft, after, bool(constraint_changes), now)
+        await _check(tx, customer, draft, after, bool(constraint_changes), now, known)
     if after == draft:
-        return (await quote(tx, customer, draft, now)).cart
-    return await _persist(tx, customer, after, constraint_changes, cap_source, now)
+        return (await quote(tx, customer, draft, now, known)).cart
+    return await _persist(tx, customer, after, constraint_changes, cap_source, now, known)
 
 
 async def _check(
@@ -245,13 +253,14 @@ async def _check(
     after: Draft,
     constraints_supplied: bool,
     now: datetime,
+    known: data.Known,
 ) -> None:
     """Removing or reducing is always allowed. Anything new or larger must be eligible."""
     grown = {d for d, q in after.lines.items() if q > before.lines.get(d, 0)}
     checked = set(after.lines) if constraints_supplied else grown
     if not checked:
         return
-    result = await quote(tx, customer, after, now)
+    result = await quote(tx, customer, after, now, known)
     for dish_id in sorted(checked):
         found = violations(data.facts(result.rows[dish_id]), result.rules)
         if found:
@@ -261,7 +270,7 @@ async def _check(
             raise DomainError(code)
     total, cap = result.cart.total_paise, result.cart.max_total_paise
     if total > cap:
-        previous = (await quote(tx, customer, before, now)).cart
+        previous = (await quote(tx, customer, before, now, known)).cart
         if total - cap > max(previous.total_paise - previous.max_total_paise, 0):
             raise DomainError(
                 ErrorCode.BUDGET_EXCEEDED, max_total_paise=cap, proposed_total_paise=total
@@ -285,6 +294,7 @@ async def _persist(
     constraint_changes: dict[str, Any],
     cap_source: str,
     now: datetime,
+    known: data.Known,
 ) -> Cart:
     await tx.execute(
         text("DELETE FROM twiggy.cart_items WHERE membership_id = :m"), {"m": draft.membership_id}
@@ -319,23 +329,26 @@ async def _persist(
             "m": draft.membership_id,
         },
     )
-    for dish_id, quantity in sorted(draft.lines.items()):
+    if draft.lines:  # All lines in one batch.
         await tx.execute(
             text(
                 "INSERT INTO twiggy.cart_items "
                 "(cart_id, membership_id, restaurant_id, dish_id, quantity) "
                 "VALUES (:c, :m, :r, :d, :q)"
             ),
-            {
-                "c": draft.cart_id,
-                "m": draft.membership_id,
-                "r": draft.restaurant_id,
-                "d": dish_id,
-                "q": quantity,
-            },
+            [
+                {
+                    "c": draft.cart_id,
+                    "m": draft.membership_id,
+                    "r": draft.restaurant_id,
+                    "d": dish_id,
+                    "q": quantity,
+                }
+                for dish_id, quantity in sorted(draft.lines.items())
+            ],
         )
     await invalidate_confirmations(tx, draft.cart_id)
-    return (await quote(tx, customer, _with(draft, version=version), now)).cart
+    return (await quote(tx, customer, _with(draft, version=version), now, known)).cart
 
 
 async def start_fresh(tx: AsyncConnection, actor: uuid.UUID, draft: Draft) -> None:

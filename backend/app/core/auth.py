@@ -139,7 +139,7 @@ async def _refreshed(app: FastAPI, cookie_digest: str, session_id: uuid.UUID) ->
         try:
             fresh = await provider.refresh(data["refresh"])
         except AuthError:
-            await revoke_session(db, row.id)
+            await revoke_session(db, row.actor_id, row.id)
             return None
         sealed = _sealed(secrets, fresh, data["recovery"])
         async with db.transaction(Role.IDENTITY) as tx:
@@ -198,10 +198,10 @@ async def claim_password_reset(db: Database, principal: Principal) -> None:
         await _revoke_everything(tx, principal.actor_id)
 
 
-async def release_password_reset(db: Database, session_id: uuid.UUID) -> None:
+async def release_password_reset(db: Database, actor_id: uuid.UUID, session_id: uuid.UUID) -> None:
     """The provider certainly changed nothing, so this one recovery session may try again."""
     async with db.transaction(Role.IDENTITY) as tx:
-        await gate(tx)
+        await gate(tx, actor_id)
         await tx.execute(
             text("UPDATE twiggy.web_sessions SET revoked_at = NULL WHERE id = :s"),
             {"s": session_id},
@@ -211,13 +211,13 @@ async def release_password_reset(db: Database, session_id: uuid.UUID) -> None:
 async def revoke_all(db: Database, actor_id: uuid.UUID) -> None:
     """Also ends anything opened with the old password while it was being changed."""
     async with db.transaction(Role.IDENTITY) as tx:
-        await gate(tx)
+        await gate(tx, actor_id)
         await _revoke_everything(tx, actor_id)
 
 
-async def revoke_session(db: Database, session_id: uuid.UUID) -> None:
+async def revoke_session(db: Database, actor_id: uuid.UUID, session_id: uuid.UUID) -> None:
     async with db.transaction(Role.IDENTITY) as tx:
-        await gate(tx)
+        await gate(tx, actor_id)
         await tx.execute(
             text("UPDATE twiggy.web_sessions SET revoked_at = now() WHERE id = :s"),
             {"s": session_id},

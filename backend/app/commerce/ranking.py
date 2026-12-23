@@ -36,12 +36,15 @@ async def _eligible(
     if draft and draft.lines:
         subtotal = (await carts.quote(tx, customer, draft, now)).cart.total_paise
     point = await data.delivery_point(tx, customer, customer.city)
+    restaurants = await data.restaurants_by_id(
+        tx, sorted({row.restaurant_id for row in rows.values()})
+    )
     eligible = []
     for dish_id in dict.fromkeys(shortlist):
         row = rows.get(dish_id)
-        if row is None:
+        restaurant = restaurants.get(row.restaurant_id) if row else None
+        if row is None or restaurant is None:
             continue
-        restaurant = await data.restaurant_row(tx, row.restaurant_id)
         if restaurant.city != customer.city.value or not data.open_now(restaurant, now):
             continue
         eta = data.dish_eta(row, restaurant, point)

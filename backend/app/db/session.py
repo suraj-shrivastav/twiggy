@@ -8,8 +8,10 @@ import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from enum import StrEnum
+from time import monotonic
+from typing import Any
 
-from sqlalchemy import text
+from sqlalchemy import Engine, event, exc, text
 from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
 
 
@@ -36,15 +38,38 @@ async def assume(connection: AsyncConnection, role: Role, actor_id: uuid.UUID | 
     )
 
 
+IDLE_PING_SECONDS = 30.0
+
+
+def _ping_after_idle(engine: Engine) -> None:
+    """Test a connection only if it sat unused, so a busy pool pays no extra round trips."""
+
+    @event.listens_for(engine, "checkin")
+    def returned(connection: Any, record: Any) -> None:
+        record.info["idle_since"] = monotonic()
+
+    @event.listens_for(engine, "checkout")
+    def taken(connection: Any, record: Any, proxy: Any) -> None:
+        since = record.info.get("idle_since")
+        if since is None or monotonic() - since < IDLE_PING_SECONDS:
+            return
+        try:
+            engine.dialect.do_ping(connection)
+        except Exception as error:
+            raise exc.DisconnectionError() from error  # The pool reconnects and retries.
+
+
 class Database:
-    def __init__(self, url: str, pool_size: int = 5) -> None:
+    def __init__(self, url: str, pool_size: int = 10) -> None:
+        # No overflow: a connection opened for one burst and closed after it costs a new
+        # TLS and login exchange each time. The ceiling is the same ten as before.
         self.engine = create_async_engine(
             url,
             pool_size=pool_size,
-            max_overflow=pool_size,
-            pool_pre_ping=True,
+            max_overflow=0,
             hide_parameters=True,
         )
+        _ping_after_idle(self.engine.sync_engine)
 
     @asynccontextmanager
     async def transaction(

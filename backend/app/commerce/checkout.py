@@ -56,17 +56,11 @@ async def _facts(
     if address is None:
         raise DomainError(ErrorCode.INVALID_ARGUMENT, reason="address_required")
     street, locality = read_street(secrets, address.address_detail)
-    profile_version = (
-        await tx.execute(
-            text("SELECT version FROM twiggy.profiles WHERE actor_id = :a"),
-            {"a": customer.actor_id},
-        )
-    ).scalar_one()
     facts = {
         "cart_id": cart.cart_id,
         "cart_version": cart.cart_version,
         "membership_id": str(draft.membership_id),
-        "profile_version": profile_version,
+        "profile_version": customer.profile_version,
         "address_id": str(address.id),
         "address_version": address.version,
         "destination": {
@@ -123,8 +117,8 @@ async def preview(
             "owner": customer.actor_id,
             "cart": draft.cart_id,
             "version": draft.version,
-            "address": customer.address.id,
-            "address_version": customer.address.version,
+            "address": uuid.UUID(facts["address_id"]),
+            "address_version": facts["address_version"],
             "snapshot": secrets.seal(json.dumps(facts).encode()),
             "fingerprint": _fingerprint(facts),
             "total": quote.cart.total_paise,
@@ -134,7 +128,7 @@ async def preview(
     )
     return PreviewOrderResult(
         cart=quote.cart,
-        destination_label=customer.address.label,
+        destination_label=facts["destination"]["label"],
         delivery_window=_window(now, quote.cart.eta_minutes),
         confirmation_id=confirmation,
         expires_at=expires_at,
@@ -288,15 +282,17 @@ async def _write_order(
             "end": window.end if window else None,
         },
     )
-    for number, line in enumerate(facts["lines"], start=1):
-        await tx.execute(
-            text(
-                "INSERT INTO twiggy.order_items (order_id, revision, line_no, dish_id, "
-                "membership_id, dish_name, quantity, unit_price_paise, line_total_paise) "
-                "VALUES (:o, 1, :n, :dish_id, :m, :name, :quantity, :unit_price_paise, "
-                ":line_total_paise)"
-            ),
-            line | {"o": order_id, "n": number, "m": draft.membership_id},
-        )
+    await tx.execute(  # All lines in one batch. A preview is never empty.
+        text(
+            "INSERT INTO twiggy.order_items (order_id, revision, line_no, dish_id, "
+            "membership_id, dish_name, quantity, unit_price_paise, line_total_paise) "
+            "VALUES (:o, 1, :n, :dish_id, :m, :name, :quantity, :unit_price_paise, "
+            ":line_total_paise)"
+        ),
+        [
+            line | {"o": order_id, "n": number, "m": draft.membership_id}
+            for number, line in enumerate(facts["lines"], start=1)
+        ],
+    )
     await orders.add_event(tx, order_id, OrderStatus.PLACED, now)
     return order_id
