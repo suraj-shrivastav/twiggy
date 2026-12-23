@@ -302,3 +302,19 @@ Merged `feat/serve-frontend` into main (8daf3c6) and pushed. On https://twiggy-8
 ### Latency diagnosis · 23 December 2026
 
 Recorded in [OPTIMIZATION.md](docs/OPTIMIZATION.md): 7 to 35 database round trips per request, about 175 ms each on the live app. Open: confirm the Render region, move the service next to the database, remove `pool_pre_ping`. No application code changed.
+
+### B7b · first slice: turn and approval storage · 23 December 2026
+
+On branch `feat/b7-turns`, not pushed. Migration `0005` adds `conversations`, `chat_turns`, `approval_prompts`, `recommendation_sets` and `recommendation_items` with forced row-level security. `backend/app/core/turns.py` provides `TurnStore`. 290 tests, ruff and mypy passed on a local database. The hosted database is not migrated.
+
+For Agent 3, using a browser session principal:
+
+- `claim(principal, TurnRequest, trace_id)` returns a `Turn`. Run the turn only when `fresh` is true; otherwise return its stored state and result.
+- `record(principal, turn, operation)` before sending any write. `finish(principal, turn, state, result, last_seq)` at the end.
+- `offer(principal, turn, confirmation_id, step, credentials)` returns the display reference. `answer(principal, turn, display_ref, step)` returns the credentials once, to a later turn only. `retire(principal, conversation_id)` after an edit or decline.
+- Errors: `CART_CONFLICT` for a second running turn or an expired lease, `STALE_PREVIEW` for a prompt that cannot be answered, `IDEMPOTENCY_CONFLICT` for a reused turn ID with other input.
+- Construct it with the commerce clock: `TurnStore(db, secrets, clock)`.
+
+Open in B7: refuse late delegated writes after a lease ends (MCP writes stay denied until then); check for a committed write before failing an expired turn; `GET /api/chat/turns/{turn_id}`; recommendation storage and the impression route; spend reservation; cleanup of expired prompts.
+
+Before pushing: run migration `0005` on the hosted database, or readiness reports an outdated schema.

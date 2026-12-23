@@ -33,6 +33,12 @@ EXPECTED_GRANTS = {
         "order_revisions": "S",
         "order_items": "S",
         "order_events": "S",
+        # Updates are granted per column: see test_grants.
+        "conversations": "SI",
+        "chat_turns": "SI",
+        "approval_prompts": "SI",
+        "recommendation_sets": "SI",
+        "recommendation_items": "SI",
     },
     "twiggy_checkout": {
         "dish_embeddings": "S",
