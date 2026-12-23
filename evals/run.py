@@ -49,7 +49,7 @@ from app.genie import controller, prompts
 from app.main import create_app
 
 CLOCK = datetime(2026, 12, 23, 7, 30, tzinfo=UTC)  # Wednesday 13:00 in India.
-CONCURRENCY = 8
+CONCURRENCY = 2  # More calls in flight exceed a small provider balance (HTTP 402).
 DEFAULT_BUDGET = 500
 FOLLOW_UP = "Order the first one you suggested."
 FOLLOW_UP_FOR_TWO = "Order 2 of the first one you suggested."
