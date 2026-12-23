@@ -345,6 +345,8 @@ For Agent 2:
 - `MCP_ALLOWED_ORIGINS` is needed on Render only for a browser client other than the web app; `APP_BASE_URL` is already allowed.
 - Needed for I4 and I5: a durable spend reservation (not in B7 yet) and recommendation storage.
 
-Open: the deployed smoke and protocol runs, Inspector, and I4 to I6. The chat router comes with I5.
+Deployed (commit 81e8111): `/api/health/ready` returned 200. `evals/protocol.py` passed a full order and cancellation in both modes against the live app. `evals/smoke.py` got one 503 from `/api/eval/token` while `protocol.py` ran at the same time, and passed when run alone. The cause is not confirmed; in the code a 503 there comes from a failed Supabase Auth call or a database error. Agent 2 should check the Render logs.
+
+Open: Inspector, and I4 to I6. The chat router comes with I5.
 
 Note: `LLM_API_KEY` in the local `.env` is not empty. No live model call was made; the owner confirms before the first one.
