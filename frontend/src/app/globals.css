@@ -185,6 +185,55 @@
     border-radius: var(--control);
     font-weight: 400;
   }
+  /* Dropdowns: the field matches inputs and draws its own chevron. */
+  select {
+    appearance: none;
+    padding-right: var(--xl);
+    cursor: pointer;
+    background-image:
+      linear-gradient(45deg, transparent 50%, var(--foreground) 50%),
+      linear-gradient(135deg, var(--foreground) 50%, transparent 50%);
+    background-position:
+      calc(100% - var(--md) - 5px) 50%,
+      calc(100% - var(--md)) 50%;
+    background-size: 5px 5px;
+    background-repeat: no-repeat;
+  }
+  /* Where the browser allows it, the open list is styled too. */
+  @supports (appearance: base-select) {
+    select,
+    ::picker(select) {
+      appearance: base-select;
+    }
+    select {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    select::picker-icon {
+      display: none;
+    }
+    ::picker(select) {
+      margin-top: var(--unit);
+      padding: var(--unit);
+      border: var(--stroke);
+      border-radius: var(--control);
+      background: var(--popover);
+      box-shadow: var(--shadow);
+    }
+    option {
+      min-height: var(--tap);
+      padding: var(--xs) var(--sm);
+      border-radius: var(--small);
+    }
+    option:is(:hover, :focus-visible) {
+      background: var(--accent);
+      color: var(--accent-foreground);
+    }
+    option:checked {
+      font-weight: 700;
+    }
+  }
   input::placeholder,
   textarea::placeholder {
     color: var(--muted-foreground);
@@ -624,30 +673,66 @@
     color: var(--action-text);
     font-weight: 500;
   }
+  /* Dish box: name and price lead; facts are small; details open on request. */
   .dish {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: var(--sm);
+    display: flex;
+    flex-direction: column;
+    gap: var(--xs);
     padding-block: var(--md);
     border-bottom: var(--rule);
   }
-  .dish .stack {
+  .dish-head {
+    align-items: flex-start;
+  }
+  .dish-head h3 {
+    padding-top: var(--xs);
+  }
+  .price {
+    font-size: var(--dish);
+  }
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--unit) var(--sm);
+    font-size: var(--meta);
+    color: var(--muted-foreground);
+  }
+  .facts li {
+    display: flex;
+    align-items: center;
     gap: var(--unit);
   }
-  .dish > small {
-    max-width: 11ch;
+  .facts svg {
+    width: 1em;
+    height: 1em;
+  }
+  .facts .caution {
+    padding: 0 var(--xs);
+    border-radius: var(--pill);
+    background: var(--warning-surface);
+    color: var(--warning);
+    font-weight: 500;
+  }
+  .details {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--unit) var(--md);
+    padding: var(--sm);
+    border: var(--rule);
+    border-radius: var(--small);
+    background: var(--background);
+    font-size: var(--meta);
+  }
+  .details dt {
+    color: var(--muted-foreground);
+  }
+  .dish > .button {
+    align-self: flex-start;
+    border-radius: var(--pill);
+    padding-inline: var(--lg);
   }
   .row > b {
     white-space: nowrap;
-  }
-  @media (max-width: 30rem) {
-    .dish {
-      grid-template-columns: 1fr;
-    }
-    .dish > small {
-      max-width: none;
-    }
   }
 }
 @layer components {
@@ -819,13 +904,15 @@
     color: var(--muted-foreground);
   }
   .pick .dish {
-    grid-template-columns: 1fr;
     border-bottom: 0;
-    padding-block: var(--xs) 0;
+    padding-block: 0;
+    flex: 1;
+  }
+  .pick .dish > :is(.button, small):last-child {
     margin-top: auto;
   }
-  .pick .dish > small {
-    max-width: none;
+  .pick .dish > .button {
+    align-self: stretch;
   }
   [role="alert"]:not(:empty) {
     padding: var(--xs) var(--sm);

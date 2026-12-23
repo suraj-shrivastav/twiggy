@@ -1,5 +1,13 @@
 import { useState, useRef, useEffect } from "react";
-import { Search } from "lucide-react";
+import {
+  Clock,
+  Flame,
+  Info,
+  Leaf,
+  Plus,
+  Search,
+  TriangleAlert,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Api, message } from "@/lib/api";
 import type {
@@ -12,6 +20,7 @@ import type {
 } from "@/lib/generated/contracts";
 import { inr, paise } from "@/lib/money";
 import { canChoose } from "../cart/state";
+const vegLabels = { veg: "Veg", egg: "Egg", nonveg: "Non-veg" };
 type Props = {
   cart: Cart;
   disabled: boolean;
@@ -32,36 +41,81 @@ export function DishCard({
     r.is_open &&
     canChoose(cart, d, outgoing, replace) &&
     (!outgoing || (!replace && d.dish_id !== outgoing.dish_id));
+  const [details, setDetails] = useState(false);
+  const allergens =
+    d.allergens === null
+      ? "Allergens unknown"
+      : d.allergens.length
+        ? "Contains " + d.allergens.join(", ").replaceAll("_", " ")
+        : "No listed allergens";
   return (
     <article className="dish">
-      <div className="stack">
-        <h3>
-          {d.name} · {inr(d.price_paise)}
-        </h3>
-        <p className="meta">
-          {d.veg_type ?? "Diet unknown"} ·{" "}
+      <div className="row dish-head">
+        <h3>{d.name}</h3>
+        <Button
+          variant="ghost"
+          aria-label={"Details for " + d.name}
+          aria-expanded={details}
+          onClick={() => setDetails(!details)}
+        >
+          <Info />
+        </Button>
+      </div>
+      <strong className="price">{inr(d.price_paise)}</strong>
+      <ul className="facts">
+        <li>
+          <Leaf />
+          {d.veg_type ? vegLabels[d.veg_type] : "Diet unknown"}
+        </li>
+        <li>
+          <Flame />
           {d.spice_level == null
             ? "Spice unknown"
-            : "Spice " + d.spice_level + "/5"}{" "}
-          ·{" "}
-          {d.eta_minutes == null
-            ? "ETA unavailable"
-            : d.eta_minutes + " min estimate"}
-        </p>
-        <small>
-          {d.allergens === null
-            ? "Allergens unknown"
-            : d.allergens.length
-              ? "Contains " + d.allergens.join(", ").replaceAll("_", " ")
-              : "No listed allergens"}
-        </small>
-      </div>
+            : "Spice " + d.spice_level + "/5"}
+        </li>
+        <li>
+          <Clock />
+          {d.eta_minutes == null ? "ETA unavailable" : d.eta_minutes + " min"}
+        </li>
+        {/* A known or unknown allergen risk is never hidden behind the button. */}
+        {(d.allergens === null || d.allergens.length > 0) && (
+          <li className="caution">
+            <TriangleAlert />
+            {allergens}
+          </li>
+        )}
+      </ul>
+      {details && (
+        <dl className="details">
+          <dt>Allergens</dt>
+          <dd>{allergens}</dd>
+          <dt>Estimated time</dt>
+          <dd>
+            {d.eta_minutes == null
+              ? "Unavailable"
+              : d.eta_minutes + " min estimate"}
+          </dd>
+          <dt>Preparation</dt>
+          <dd>
+            {d.prep_minutes == null ? "Unknown" : d.prep_minutes + " min"}
+          </dd>
+          <dt>Jain friendly</dt>
+          <dd>
+            {d.jain_friendly == null
+              ? "Unknown"
+              : d.jain_friendly
+                ? "Yes"
+                : "No"}
+          </dd>
+        </dl>
+      )}
       {allowed ? (
         <Button
           disabled={disabled}
           variant="outline"
           onClick={() => choose(r, d)}
         >
+          {!outgoing && !replace && <Plus />}
           {outgoing ? "Preview swap" : replace ? "Change restaurant" : "Add"}
         </Button>
       ) : (
