@@ -31,6 +31,13 @@ FOUNDATION_TABLES = {
     "idempotency_results",
     "analytics_events",
 }
+GENIE_TABLES = {
+    "conversations",
+    "chat_turns",
+    "approval_prompts",
+    "recommendation_sets",
+    "recommendation_items",
+}
 
 
 async def make_actor(db, disabled=False):
@@ -62,7 +69,7 @@ async def count_profiles(tx):
     return (await tx.execute(text("SELECT count(*) FROM twiggy.profiles"))).scalar_one()
 
 
-async def test_every_foundation_table_forces_row_level_security(owner_engine, seeded):
+async def test_every_table_forces_row_level_security(owner_engine, seeded):
     async with owner_engine.connect() as connection:
         rows = await connection.execute(
             text(
@@ -73,7 +80,7 @@ async def test_every_foundation_table_forces_row_level_security(owner_engine, se
         )
         tables = dict(rows.all())
     tables.pop("alembic_version", None)
-    assert set(tables) == FOUNDATION_TABLES
+    assert set(tables) == FOUNDATION_TABLES | GENIE_TABLES
     assert all(tables.values())
 
 
