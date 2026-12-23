@@ -23,6 +23,19 @@ export function turn(
       : {}),
   };
 }
+// Mirrors the server: only these words beside a review place the order.
+export function approves({ action, text, display_ref }: TurnRequest) {
+  return (
+    action?.kind === "approve" ||
+    (!!display_ref &&
+      ["yes", "confirm", "place the order", "haan"].includes(
+        (text ?? "")
+          .trim()
+          .toLowerCase()
+          .replace(/[.! ]+$/, ""),
+      ))
+  );
+}
 export function activeReview(r: ReviewRequired, c: Cart, now: number) {
   return (
     Date.parse(r.expires_at) > now &&
