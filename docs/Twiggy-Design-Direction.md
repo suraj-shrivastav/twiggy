@@ -102,6 +102,27 @@ Sparse composition works for an empty state and single-product imagery. Small gr
 
 Aim for roughly 65% warm neutrals, 20% white, 10% forest and 5% accents. Let food provide most of the color. Use stronger boundaries for controls that depend on an outline for recognition. Never encode safety by color alone.
 
+### F1 requirement — one global color theme
+
+Define the ten palette values above once as CSS custom properties in `frontend/src/app/globals.css`, loaded by the root layout. Map Tailwind and shadcn/ui to those same variables. Use semantic names in components so changing a theme value updates the whole application.
+
+| Semantic variables | Palette source |
+| --- | --- |
+| `--background`, `--foreground` | Warm ivory, charcoal |
+| `--card`, `--popover`, `--primary-foreground` | White |
+| `--card-foreground`, `--popover-foreground`, `--destructive-foreground` | Charcoal for cards and popovers, white on deep red |
+| `--primary`, `--accent-foreground` | Deep forest |
+| `--primary-hover`, `--ring` | Botanical green |
+| `--accent`, `--message-user` | Soft sage |
+| `--brand-accent` | Burnt saffron |
+| `--muted-foreground`, `--input` | Muted olive gray |
+| `--divider` | Soft stone, decorative only |
+| `--destructive` | Deep red |
+
+Use semantic utilities such as `bg-primary`, `text-foreground` and `hover:bg-primary-hover`. Use `currentColor` for interface icons. Define additional states, overlays and shadow colors centrally. Avoid raw color literals, fixed Tailwind palette classes, arbitrary color values and component-local palette copies, including in generated UI components. Food photos are outside this rule.
+
+**Before closing F1 and at each UI milestone**, check frontend styles, components and interface SVGs for hardcoded colors. Temporarily change the global primary token in browser developer tools and verify that primary actions and selected controls update together on desktop and mobile. Check hover, focus, disabled and error states, then record the result with the milestone evidence.
+
 ### Typography and spacing
 
 Pair **Fraunces** for the wordmark and a few expressive headings with **DM Sans** for messages, controls, prices and warnings. Use tabular figures for prices. Check ₹, long Indian dish names and mixed-script content. Consider Noto Sans Devanagari for relevant script coverage. Alternatives include Newsreader with Manrope, Instrument Serif with Geist, or Lora with Inter. Use one pair consistently.

@@ -122,3 +122,16 @@ Read C1–C3 and DevSTD §§6–10 before starting. For each task, first reprodu
 - [ ] From the frontend directory run the agreed npm lint, typecheck, test, build and Playwright scripts against the final served image. Check that browser test mode and fixture responses are absent from the release path.
 - [ ] Repeat one real signup-to-order, one blocked cart and one network recovery. Confirm enabled controls work with the deployed endpoints. Check sensitive data is absent from captured evidence.
 - [ ] Reconcile [flow diagrams](../../../FLOW_DIAGRAMS.md) with observed behavior, including any disabled features. Send A2 the exact scripts, browser versions, measured outcomes, walkthrough sequence and known limits. Leave unresolved failures open.
+
+### Evidence · F1 · 23 December · partial, 3df5c87
+
+Frontend shell, local fonts, shared tokens, same-origin adapter, DTO generator and contract tests in frontend/. From frontend run npm ci, npm run generate, npm run build. Serve out/index.html at / and out/_next/ assets after API/MCP. npm run dev uses port 3000 with /api forwarded to localhost:8000. Lint, typecheck, build and three initial Vitest tests passed, including the source theme scan. Playwright both sizes blocked before rendering by macOS MachPortRendezvous permission denial. No screenshots yet. Browser token changes and integrated static routing outstanding.
+A2 dependency F1–F3: GET /api/health/ready expected 200. Owner observed 503 trace 35d57e220a884a579778e5030c467c32, then connection refused, DATABASE_URL DNS failed. Check runtime database hostname. Shell cannot bind ports or resolve GitHub. G1 handoff references e2dda5a, using corrected 3df5c87. C2 is schema only. TurnStatus fields are not a discriminated union in OpenAPI. Cart and review provide restaurant ID only. No projected swap quote. Use authoritative results only.
+
+### Evidence · F2 · partial, 3df5c87
+
+Added account forms, fixed callback handling, CSRF session epoch, profile and credential metadata/revocation under frontend/src/features/account and src/app/page.tsx. Correction: the original implementation mistakenly omitted external MCP token issuance. The owner did not request this restriction. The internal delegated credential is separate. Lint/typecheck/static export and five tests pass including theme scan, exact money and aborted accounts. No live mailbox, authenticated session, second actor, keyboard or screenshot evidence. A2 needs working readiness and verified test accounts.
+
+### Evidence · F3 · partial, 3df5c87
+
+Implemented structured filter search/menu, persistent and mobile cart controls, direct writes, repair, draft discard, exact cap, restaurant consent and swaps in src/features/{catalogue,cart} and Workspace. npm run lint, typecheck, build and npm test (9 tests including style scan) passed. Playwright scenario in e2e/cart.spec.ts pending. No live F3 signoff or screenshots yet. A2 please ensure APP_BASE_URL permits http://localhost:3000 for development writes. C3 impression route absent. C2 chat_events.json high_value example has 34300 paise, below the PRD threshold. Need a valid boundary quote for integration.

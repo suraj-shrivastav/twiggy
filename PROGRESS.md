@@ -19,6 +19,10 @@ Live app: https://twiggy-8ja9.onrender.com
 
 ## Work done
 
+### Frontend theme handoff, 23 December
+
+Added the global color mapping and verification steps to the design guide. Agent 1 will implement and verify the theme in F1 once the frontend exists.
+
 ### UI concepts, 23 December
 
 Added [three interaction studies](docs/Twiggy-Interaction-Studies.md) covering meal comparison, swaps and simulated approval. Design only. Verify support for proposed cart totals and ETA before displaying savings. Usability testing remains open.
@@ -183,3 +187,72 @@ Submission is assumed for 25 December.
 | Refusal reason from Supabase was not logged | Hard to diagnose the signup failure | Logging added |
 | Manual test instructions used a wrong OpenAPI path and placeholder emails | Extra test attempts | Correct path is `/api/openapi.json` |
 | GitHub reports the repository moved | Push still works | Local remote URL not yet updated |
+
+### Agent 1 · F1 · 23 December · partial, 3df5c87
+
+Frontend shell, local fonts, shared tokens, same-origin adapter, DTO generator and contract tests in frontend/. From frontend run npm ci, npm run generate, npm run build. Serve out/index.html at / and out/_next/ assets after API/MCP. npm run dev uses port 3000 with /api forwarded to localhost:8000. Lint, typecheck, build and three initial Vitest tests passed, including the source theme scan. Playwright both sizes blocked before rendering by macOS MachPortRendezvous permission denial. No screenshots yet. Browser token changes and integrated static routing outstanding.
+A2 dependency F1–F3: GET /api/health/ready expected 200. Owner observed 503 trace 35d57e220a884a579778e5030c467c32, then connection refused, DATABASE_URL DNS failed. Check runtime database hostname. Shell cannot bind ports or resolve GitHub. G1 handoff references e2dda5a, using corrected 3df5c87. C2 is schema only. TurnStatus fields are not a discriminated union in OpenAPI. Cart and review provide restaurant ID only. No projected swap quote. Use authoritative results only.
+
+### Agent 1 · F2 · partial, 3df5c87
+
+Added account forms, fixed callback handling, CSRF session epoch, profile and credential metadata/revocation under frontend/src/features/account and src/app/page.tsx. Correction: the original implementation mistakenly omitted external MCP token issuance. The owner did not request this restriction. The internal delegated credential is separate. Lint/typecheck/static export and five tests pass including theme scan, exact money and aborted accounts. No live mailbox, authenticated session, second actor, keyboard or screenshot evidence. A2 needs working readiness and verified test accounts.
+
+### Agent 1 · F3 · partial, 3df5c87
+
+Implemented structured filter search/menu, persistent and mobile cart controls, direct writes, repair, draft discard, exact cap, restaurant consent and swaps in src/features/{catalogue,cart} and Workspace. npm run lint, typecheck, build and npm test (9 tests including style scan) passed. Playwright scenario in e2e/cart.spec.ts pending. No live F3 signoff or screenshots yet. A2 please ensure APP_BASE_URL permits http://localhost:3000 for development writes. C3 impression route absent. C2 chat_events.json high_value example has 34300 paise, below the PRD threshold. Need a valid boundary quote for integration.
+
+### UI review · 23 December 2026
+
+Reviewed frontend source against the design direction. All 15 Vitest tests passed. Chat route flag is false, so the signed-in flow uses filters and text menu rows. Desktop and 360 px visual verification remain open. Localhost refused the connection and sandbox permissions blocked port binding and Chromium startup.
+
+### Agent 1 · Performance follow-up · 23 December 2026
+
+Recorded possible UI delays and measurement steps in [OPTIMIZATION.md](docs/OPTIMIZATION.md). Optimization deferred by owner. Live timings remain unverified. No application changes.
+
+### Frontend checkpoint · 23 December 2026
+
+Account, discovery and cart UI are present, along with partial stream and checkout components. Lint, typecheck and all 15 unit tests passed. Tracking and browser checks remain open. Live chat, approval and cross-client verification await Agent 3.
+
+### Agent 1 · 23 December 2026 · Partial block pending Agent 3
+
+**Blocked by Agent 3, deferred by owner.** Hold the F3 Genie recommendation journey, F4 live chat and stream recovery, F5 conversational approval and placement, and F6 web/MCP reapproval checks. F8 end-to-end sign-off remains open. Resume when Agent 3 supplies the live conversation and approval flow and the integrated API exposes the required routes. Regenerate the client and verify against real responses. The current OpenAPI export has no chat routes and the generated chat flag is false. Keep inactive controls hidden.
+
+**Independent work remaining, in order**
+
+- [ ] F1–F2 — Verify static export and callback routing, profile persistence, session expiry, account switching and two-account isolation. Use the existing mailbox waiver where applicable.
+- [ ] F3 — Verify signed-in search, menu, cart writes and reload. Exercise allergy and budget blocks, declined replacement, swaps, two-tab conflicts and retries without duplicate writes.
+- [ ] F6 — Build order history, detail, status refresh and eligible cancellation against the existing orders API. Test cancellation races and access denial using existing test orders. Live order events are absent from this contract. Full placement-to-tracking verification awaits Agent 3.
+- [ ] Across these flows — Check desktop and 360 px layouts, keyboard and focus recovery, zoom, status announcements and error recovery. Record real browser evidence separately from fixture tests.
+
+Follow DevSTD §§6–8 for each slice. Start with an acceptance test, use shared tokens and server-confirmed state, run lint, typecheck, tests, build and relevant browser checks, then review and log results. Browser execution and authenticated test accounts are separate verification prerequisites. Performance work stays deferred.
+
+### Agent 1 · Work paused at owner request · 23 December 2026
+
+- Earlier frontend work includes the shared theme, account and preference screens, menu search, cart controls and partial chat and checkout components. Performance notes are in docs/OPTIMIZATION.md. The earlier checkpoint 757649b was saved in a local bundle, not applied to main.
+- Attempted to check PR #1. The CLI could not reach GitHub and the signed-out browser returned 404. Inspected the cached security/next-16.5.3 branch at 2b9f0e2, including the Next.js upgrade, dialog focus change and sign-in test adjustment. Live approval, CI and merge status remain unknown. No merge or push performed.
+- The primary checkout denied Git index writes. Created a separate temporary clone on frontend/independent based on the cached branch and committed the existing frontend documentation there only. All 15 baseline unit tests passed in that clone.
+- Added one failing account-switch regression test in the temporary clone only. It showed that a second session response with a different actor could replace the client CSRF token before page-level handling. No cross-account write was demonstrated. The test is uncommitted and no fix was applied.
+- Stopped before further implementation. Cart follow-up, order management, browser verification and Agent 3 integration remain open. No new application or test changes were made in the primary checkout during this PR attempt.
+
+### Review of PR #1 · 23 December 2026
+
+Agent 2 reviewed the frontend at 2b9f0e2; findings are in [review-a1.md](review-a1.md). Lint, typecheck, 15 unit tests, static build and 4 browser tests passed in a clean copy. Open: fix findings 1 to 5, add the token issue action (the owner gave no instruction to withhold it), and serve the static export from the API image. Nothing merged or committed.
+
+### Agent 1 · Review remediation · 23 December 2026
+
+1. Reproduced the retained offline alert in a DOM test. A successful cart refresh now clears it. Failed writes still report their error after reconciliation. Added test-only DOM dependencies for component checks.
+2. Reproduced address carryover. Selecting a different city resets the address form and sends null unless a new address is entered. The DOM regression test passed.
+3. Added a reset exit and clear the reset query on authentication failure. Verified the new cancel test failed first and now returns to the workspace while preserving unrelated query parameters.
+4. Both login error cases failed first. Form-level 401 and 403 now retain email and session, while protected-route 401 still retires the client. Both DOM checks pass.
+5. Reproduced lost search input on a failed tab check. The mounted screen now retains the input, shows a warning and clears it on recovery. The DOM check passed.
+8. Corrected the unsupported owner attribution here and in the frontend plan. Added external MCP issuance, a single reveal with explicit copy, manual copy fallback, dismissal and metadata refresh. The missing-button test failed first. DOM checks cover copy, dismissal and revocation. No real credential was issued.
+6. Matched unknown allergen behavior to commerce eligibility. The test failed before the fix and now passes. Availability must be confirmed and the cart must have no active exclusions for unknown coverage.
+7. Reproduced missing line guidance. Cart-level safety blocks now trigger a scoped menu check. Exact dish IDs identify restricted or unavailable lines and an eligible alternative opens the existing swap confirmation. The two-line DOM test passes. No per-line cause is guessed from aggregate codes.
+9. A config test first found no Playwright server. Local runs now start Next automatically and WEB_ORIGIN bypasses startup. Both config tests passed. The browser command reached the server launch but macOS denied binding 127.0.0.1:3000 (EPERM).
+10. Prettier initially reported 34 unformatted source and test files. Prepared a separate formatting-only patch for hand-written files. Generated contracts are excluded. No commit, push or merge.
+
+Verification — The primary checkout still has the older untracked frontend. Functional edits are there. For the reviewed 2b9f0e2 baseline, review-a1-fixes.patch contains the functional changes and review-a1-format.patch follows it. Both applied cleanly in order to an isolated copy. On that baseline, offline npm ci with scripts disabled, lint, typecheck, 29 tests and the Next 16.5.3 static build passed. After formatting, Prettier, lint, typecheck and all 29 tests passed. Browser and live backend verification remain open. No change to the PR branch.
+
+### Re-review of PR #1 fixes · 23 December 2026
+
+Agent 2 accepted both patches in [review-a1.md](review-a1.md): lint, typecheck, 29 tests, build and 4 browser tests passed in a clean copy. Open: apply the patches to the PR branch, run npm audit fix, live checks. Nothing committed, pushed or merged.
