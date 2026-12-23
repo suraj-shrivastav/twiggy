@@ -1,0 +1,134 @@
+"""What code, not the model, reads from the person's own authenticated words.
+
+Every reader returns None when the words allow more than one reading, so the caller asks.
+"""
+
+import re
+
+from app.commerce.policy import ALLERGEN_ALIASES
+from app.core.contracts import Constraints, Diet
+
+_AFFIRMATIVES = frozenset({"yes", "confirm", "place the order", "haan"})
+_QUOTED = re.compile(r'"[^"]*"|“[^”]*”')
+
+_CURRENCY = r"(?:₹|rs\.?|inr)"
+_AMOUNT = re.compile(
+    rf"(?<![\w])(?P<word>under|below|less than|within|up to|upto|at most|maximum|max|"
+    rf"budget is|budget of|budget)\s*:?\s*(?P<before>{_CURRENCY})?\s*"
+    rf"(?P<number>\d[\d,]*(?:\.\d{{1,2}})?)\s*(?P<after>rupees|{_CURRENCY})?"
+    # Other units are not money.
+    rf"(?!\s*(?:min|minute|minutes|mins|km|star|stars|cal|calories|kcal|people)\b)(?![\d,.])",
+)
+_STRICT = frozenset({"under", "below", "less than"})
+_NEGATION = re.compile(r"\b(?:not|no|don't|dont|never)\s+$")
+
+_NUMBERS = {
+    "one": 1,
+    "two": 2,
+    "three": 3,
+    "four": 4,
+    "five": 5,
+    "six": 6,
+    "seven": 7,
+    "eight": 8,
+    "nine": 9,
+    "ten": 10,
+}
+_COUNT = re.compile(rf"(?<![\w₹.,])(?P<count>\d{{1,3}}|{'|'.join(_NUMBERS)})(?![\w.,])")
+_NOT_A_COUNT = re.compile(r"\s*(?:min|minute|minutes|mins|km|star|stars|rupees|rs)\b")
+_PEOPLE = re.compile(r"\bfor\s+$")
+_MORE = re.compile(r"\s*more\b")
+_OR = re.compile(r"\s+or\b")  # "one or two" names two counts.
+# "one" is often a pronoun ("the first one"). It counts only right after these words.
+_BEFORE_ONE = re.compile(r"\b(?:order|add|get|get me|want|make it|make that|just|only)\s+$")
+
+
+def is_affirmative(text: str) -> bool:
+    """A standalone approval. A question mark is not stripped: "confirm?" asks."""
+    return text.strip().casefold().rstrip(".! ") in _AFFIRMATIVES
+
+
+def budget_cap_paise(text: str) -> int | None:
+    """The one whole-order cap the person typed, in paise."""
+    plain = _QUOTED.sub(" ", text).casefold()
+    matches = list(_AMOUNT.finditer(plain))
+    if len(matches) != 1:
+        return None
+    found = matches[0]
+    if _NEGATION.search(plain[: found.start()]):
+        return None
+    paise = round(float(found["number"].replace(",", "")) * 100)
+    return paise - 1 if found["word"] in _STRICT else paise
+
+
+def stated_quantity(text: str) -> int | None:
+    """The one item count in the words. Money, times and head counts are not counts."""
+    plain = _AMOUNT.sub(" ", _QUOTED.sub(" ", text).casefold())
+    counts = set()
+    for found in _COUNT.finditer(plain):
+        before, end = plain[: found.start()], found.end()
+        if _NOT_A_COUNT.match(plain, end) or _MORE.match(plain, end) or _PEOPLE.search(before):
+            continue
+        if found["count"] == "one" and not (_BEFORE_ONE.search(before) or _OR.match(plain, end)):
+            continue
+        counts.add(_NUMBERS.get(found["count"]) or int(found["count"]))
+    if len(counts) != 1:
+        return None
+    return counts.pop() or None
+
+
+_AVOID = re.compile(r"\b(?P<cue>no|without|allergic to|allergy to)\s+(?P<rest>[a-z_ ,]+)")
+_SUFFIXED = re.compile(r"\b(?P<word>[a-z_]+)[ -](?:free|allergy)\b")
+_DIETS = (
+    (re.compile(r"\bjain\b"), Diet.JAIN),
+    (re.compile(r"\beggetarian\b"), Diet.EGGETARIAN),
+    (re.compile(r"(?<!non )(?<!non-)(?<!not )\b(?:veg|vegetarian)\b"), Diet.VEG),
+)
+_ETA = re.compile(r"\b(?:in|within|under)\s+(\d{1,3})\s*(?:min|mins|minute|minutes)\b")
+_CHANGE = re.compile(
+    r"\b(?:order|add|get me|buy|book|want|make|swap|replace|remove|delete|change|"
+    r"check ?out|review|place|i'll have|i will have|cancel)\b"
+)
+_ASKING = re.compile(r"\b(?:suggest|recommend|show|find|what|which)\b")
+_REQUEST = re.compile(r"\b(?:order|add)\b")
+
+
+def stated_limits(text: str) -> tuple[Constraints, str | None]:
+    """Limits typed by the person, and the first allergy word that was not recognised."""
+    plain = _QUOTED.sub(" ", text).casefold()
+    found: set[str] = set()
+    unknown: str | None = None
+
+    def read(part: str, must_know: bool) -> None:
+        nonlocal unknown
+        words = part.split()[:2]
+        if not words:
+            return
+        label = ALLERGEN_ALIASES.get(" ".join(words)) or ALLERGEN_ALIASES.get(words[0])
+        if label:
+            found.add(label.value)
+        elif must_know or words[0] in ("nut", "nuts"):  # Which nuts? Never guess.
+            unknown = unknown or words[0]
+
+    for match in _AVOID.finditer(plain):
+        for position, part in enumerate(re.split(r",| and | or ", match["rest"])):
+            # Only the first item after "allergic to" is certainly meant as an allergen.
+            read(part, match["cue"].startswith("allerg") and position == 0)
+    for match in _SUFFIXED.finditer(plain):
+        read(match["word"], match[0].endswith("allergy"))
+    diet = next((value for pattern, value in _DIETS if pattern.search(plain)), None)
+    eta = _ETA.search(plain)
+    limits = Constraints(
+        excluded_allergens=sorted(found) or None,
+        diet=diet,
+        max_eta_minutes=int(eta[1]) if eta else None,
+    )
+    return limits, unknown
+
+
+def asks_for_change(text: str) -> bool:
+    """Whether the words ask to build or edit an order, not just to hear about food."""
+    plain = _QUOTED.sub(" ", text).casefold()
+    if _ASKING.search(plain) and not _REQUEST.search(plain):
+        return False
+    return bool(_CHANGE.search(plain))

@@ -1,0 +1,631 @@
+"""One chat turn: read the person's words, let the model use the tools, and gate every write.
+
+The model only proposes. Code decides whether the words asked for a change, stamps the retry
+key, plans the write, and is the only caller of placement.
+"""
+
+import asyncio
+import json
+import secrets as random
+from collections import OrderedDict
+from collections.abc import Awaitable, Callable
+from datetime import timedelta
+from typing import Any
+
+from fastapi import FastAPI
+from pydantic import BaseModel
+
+from app.commerce import data
+from app.commerce.profile import read_street
+from app.commerce.service import Commerce
+from app.connectors.llm import LlmClient, LlmError, Message, ToolCall
+from app.core.chat_contracts import (
+    ApprovalAction,
+    CartUpdated,
+    Done,
+    OrderUpdated,
+    Recommendation,
+    Recommendations,
+    ReplacementAction,
+    ReplacementRequired,
+    ReviewAction,
+    ReviewAddress,
+    ReviewRequired,
+    StreamError,
+    TextDelta,
+    ToolFinished,
+    ToolStarted,
+    TurnRequest,
+)
+from app.core.contracts import (
+    CancelOrderInput,
+    Cart,
+    Constraints,
+    Dish,
+    ErrorBody,
+    ErrorCode,
+    Order,
+    PlaceOrderInput,
+    PreviewOrderInput,
+    Restaurant,
+    TrackOrderInput,
+    UpdateCartInput,
+    ViewCartInput,
+)
+from app.core.errors import DomainError
+from app.core.intents import Write
+from app.core.settings import Settings
+from app.core.telemetry import event
+from app.core.tokens import Principal, issue_delegated
+from app.core.turns import Turn, TurnStore
+from app.db.session import Role
+from app.genie import intent
+from app.genie.prompts import PROMPT_REVISION, SYSTEM, TOOL_DEFINITIONS
+from app.genie.tool_client import Connect, ToolError, Tools
+
+Emit = Callable[[str, BaseModel], Awaitable[None]]
+
+TURN_SECONDS = 45
+MODEL_ROUNDS = 6
+MODEL_DISPATCHES = 8
+OUTPUT_TOKENS = 2000
+# In-process guard for the shared US$10 credit, until a durable reservation exists.
+SPEND_CAP_USD = 5.0
+UNKNOWN_COST_USD = 0.01
+CONVERSATIONS = 500
+HISTORY_MESSAGES = 12
+
+LABELS = {
+    "search_restaurants": "Searching restaurants",
+    "get_menu": "Searching menus",
+    "view_cart": "Checking the cart",
+    "list_orders": "Checking past orders",
+    "track_order": "Checking the order",
+    "change_cart": "Updating the cart",
+    "request_review": "Preparing the review",
+    "cancel_order": "Cancelling the order",
+    "show_recommendations": "Choosing suggestions",
+}
+_UNAVAILABLE = ErrorBody(
+    code=ErrorCode.TEMPORARILY_UNAVAILABLE, message="Genie is temporarily unavailable."
+)
+
+
+def _refusal(code: str, message: str) -> dict[str, Any]:
+    return {"error": {"code": code, "message": message}}
+
+
+class Genie:
+    """What outlives a turn. Tests replace `llm` and `connect`."""
+
+    def __init__(
+        self, app: FastAPI, settings: Settings, llm: LlmClient | None, connect: Connect
+    ) -> None:
+        self.app = app
+        self.settings = settings
+        self.llm = llm
+        self.connect = connect
+        self.spent_usd = 0.0
+        # One worker. A restart forgets the wording of earlier turns, never cart or orders.
+        self.running: set[asyncio.Task[None]] = set()
+        self.history: OrderedDict[tuple[str, str], list[Message]] = OrderedDict()
+
+    @property
+    def commerce(self) -> Commerce:
+        service: Commerce = self.app.state.commerce
+        return service
+
+    def store(self) -> TurnStore:
+        return TurnStore(self.app.state.db, self.app.state.secrets, self.commerce.clock)
+
+
+class TurnRun:
+    def __init__(
+        self,
+        genie: Genie,
+        principal: Principal,
+        turn: Turn,
+        request: TurnRequest,
+        emit: Emit,
+        sent: Callable[[], int],
+    ) -> None:
+        self.genie = genie
+        self.commerce = genie.commerce
+        self.store = genie.store()
+        self.principal = principal
+        self.turn = turn
+        self.request = request
+        self.emit = emit
+        self.sent = sent
+        self.words = request.text or ""
+        self.result: dict[str, Any] = {"text": "", "cart_changed": False}
+        self.tools: Tools | None = None
+        self.may_change = False
+        self.limits = Constraints()
+        self.seen: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {}
+        self.writes = 0
+        self.shown: list[str] = []
+        self.new_paragraph = False
+
+    async def run(self) -> None:
+        state: str = "completed"
+        try:
+            async with asyncio.timeout(TURN_SECONDS):
+                await self._turn()
+        except DomainError as error:
+            state = "failed"
+            await self._error(ErrorBody(**error.envelope()["error"]), recoverable=True)
+        except (LlmError, ToolError, TimeoutError) as error:
+            state = "failed"
+            event("genie_turn_failed", reason=str(error) or type(error).__name__)
+            await self._error(_UNAVAILABLE, recoverable=True)
+        except Exception as error:  # The stream must end with a safe answer.
+            state = "failed"
+            event("genie_turn_failed", reason=type(error).__name__)
+            await self._error(_UNAVAILABLE, recoverable=True)
+        await self._finish(state)
+
+    async def _finish(self, state: str) -> None:
+        last = self.sent() + 1  # The done event that follows.
+        try:
+            await self.store.finish(
+                self.principal,
+                self.turn,
+                "completed" if state == "completed" else "failed",
+                self.result,
+                last,
+            )
+        except DomainError:
+            event("genie_turn_expired")
+        await self.emit("done", Done(state="completed" if state == "completed" else "failed"))
+
+    async def _error(self, body: ErrorBody, *, recoverable: bool) -> None:
+        self.result["error"] = body.model_dump(mode="json")
+        await self.emit("error", StreamError(error=body, recoverable=recoverable))
+
+    async def _say(self, text: str) -> None:
+        if self.new_paragraph and self.result["text"]:
+            text = "\n" + text
+        self.new_paragraph = False
+        self.result["text"] += text
+        await self.emit("text_delta", TextDelta(text=text))
+
+    async def _turn(self) -> None:
+        action = self.request.action
+        approving = isinstance(action, ApprovalAction) and action.kind == "approve"
+        typed_yes = self.request.display_ref is not None and intent.is_affirmative(self.words)
+        if approving or typed_yes:
+            async with self._connected():
+                await self._approve()
+            return
+        # Anything else ends the authority of what was shown before.
+        await self.store.retire(self.principal, self.turn.conversation_id)
+        if isinstance(action, ApprovalAction):
+            await self._say("Okay, I did not place the order.")
+        elif isinstance(action, ReviewAction):
+            async with self._connected():
+                await self._review(action.cart_id)
+        elif isinstance(action, ReplacementAction):
+            async with self._connected():
+                await self._clear(action)
+        else:
+            await self._chat()
+
+    def _connected(self) -> "_Connection":
+        return _Connection(self)
+
+    # Writes: planned in the journal first, then sent through MCP.
+
+    async def _write(self, tool: str, write: Write) -> dict[str, Any]:
+        assert self.tools
+        await self.store.record(self.principal, self.turn, write)
+        return await self.tools.call(tool, write.model_dump(mode="json", exclude_none=True))
+
+    def _key(self) -> str:
+        self.writes += 1
+        return f"genie-{self.turn.turn_id}-{self.writes}"
+
+    async def _cart(self) -> Cart:
+        assert self.tools
+        return Cart.model_validate(await self.tools.call("view_cart", {}))
+
+    async def _cart_changed(self, cart: Cart) -> None:
+        self.result["cart_changed"] = True
+        await self.emit("cart_updated", CartUpdated(cart=cart))
+
+    async def _address(self) -> ReviewAddress:
+        """For the person's own screen only. It never reaches the model."""
+        actor = self.principal.actor_id
+        async with self.genie.app.state.db.transaction(Role.ACTOR, actor) as tx:
+            customer = await data.load_customer(tx, actor)
+        if customer.address is None:
+            raise DomainError(ErrorCode.INVALID_ARGUMENT, reason="address_required")
+        street, locality = read_street(
+            self.genie.app.state.secrets, customer.address.address_detail
+        )
+        return ReviewAddress(
+            label=customer.address.label,
+            street=street,
+            locality=locality,
+            city=customer.address.city,
+        )
+
+    async def _offer(
+        self, step: str, credentials: dict[str, str], cart: Cart, shown: dict[str, Any]
+    ) -> None:
+        address = await self._address()
+        prompt = await self.store.offer(
+            self.principal,
+            self.turn,
+            credentials["confirmation_id"],
+            "high_value" if step == "high_value" else "review",
+            credentials | {"shown": json.dumps(shown)},
+        )
+        review = ReviewRequired(
+            display_ref=prompt.display_ref,
+            step="high_value" if step == "high_value" else "review",
+            cart=cart,
+            address=address,
+            destination_label=shown["destination_label"],
+            expires_at=prompt.expires_at,
+            delivery_window=shown["delivery_window"],
+        )
+        self.result["review"] = review.model_dump(mode="json")
+        await self.emit("review_required", review)
+
+    async def _review(self, cart_id: str | None) -> dict[str, Any]:
+        preview = await self._write(
+            "preview_order", PreviewOrderInput(cart_id=cart_id, idempotency_key=self._key())
+        )
+        cart = Cart.model_validate(preview["cart"])
+        await self._offer(
+            "review",
+            {"confirmation_id": preview["confirmation_id"]},
+            cart,
+            {
+                "destination_label": preview["destination_label"],
+                "delivery_window": preview["delivery_window"],
+            },
+        )
+        return {"review": "shown to the person", "total_paise": cart.total_paise}
+
+    async def _approve(self) -> None:
+        assert self.request.display_ref and self.request.step
+        credentials = await self.store.answer(
+            self.principal, self.turn, self.request.display_ref, self.request.step
+        )
+        shown = json.loads(credentials.pop("shown"))
+        placed = await self._write(
+            "place_order",
+            PlaceOrderInput(
+                confirmation_id=credentials["confirmation_id"],
+                high_value_challenge=credentials.get("high_value_challenge"),
+                idempotency_key=self._key(),
+            ),
+        )
+        if placed["outcome"] == "PLACED":
+            await self._ordered(Order.model_validate(placed["order"]))
+            await self._cart_changed(await self._cart())
+            await self._say("Your simulated order is placed.")
+            return
+        cart = await self._cart()
+        credentials["high_value_challenge"] = placed["high_value_challenge"]
+        await self._offer("high_value", credentials, cart, shown)
+        await self._say(
+            f"This order is above ₹2,000. Please confirm ₹{placed['total_paise'] / 100:,.2f} again."
+        )
+
+    async def _ordered(self, order: Order) -> None:
+        self.result["order"] = order.order_id
+        await self.emit("order_updated", OrderUpdated(order=order))
+
+    async def _clear(self, action: ReplacementAction) -> None:
+        cart = await self._write(
+            "update_cart",
+            UpdateCartInput(
+                items=[],
+                expected_cart_version=action.expected_cart_version,
+                cart_id=action.cart_id,
+                idempotency_key=self._key(),
+            ),
+        )
+        await self._cart_changed(Cart.model_validate(cart))
+        await self._say("I cleared the cart. Tell me what to add.")
+
+    # The model's turn.
+
+    async def _chat(self) -> None:
+        limits, unknown = intent.stated_limits(self.words)
+        if unknown:
+            await self._say(
+                f'I do not recognise "{unknown}" as an allergen. Which one do you mean?'
+            )
+            return
+        llm = self.genie.llm
+        if llm is None or self.genie.spent_usd >= SPEND_CAP_USD:
+            raise LlmError("unavailable")
+        key = (str(self.principal.actor_id), str(self.turn.conversation_id))
+        history = self.genie.history.get(key, [])
+        # A short answer to Genie's own question continues the request.
+        answering = bool(history) and history[-1]["content"].rstrip().endswith("?")
+        self.may_change = intent.asks_for_change(self.words) or answering
+        self.limits = limits
+        async with self._connected():
+            assert self.tools
+            if self.may_change:
+                await self._save_limits()
+            state = {
+                "profile": await self.tools.call("get_profile", {}),
+                "cart": (await self._cart()).model_dump(mode="json"),
+                "limits_in_this_message": limits.model_dump(mode="json", exclude_none=True),
+                "may_change_cart": self.may_change,
+            }
+            messages: list[Message] = [
+                {"role": "system", "content": SYSTEM},
+                {"role": "system", "content": f"Current state: {json.dumps(state)}"},
+                *history,
+                {"role": "user", "content": self.words},
+            ]
+            await self._converse(llm, messages)
+        self.genie.history[key] = [
+            *history,
+            {"role": "user", "content": self.words},
+            *self._shown(),
+            {"role": "assistant", "content": self.result["text"]},
+        ][-HISTORY_MESSAGES:]
+        self.genie.history.move_to_end(key)
+        while len(self.genie.history) > CONVERSATIONS:
+            self.genie.history.popitem(last=False)
+
+    def _shown(self) -> list[Message]:
+        """The cards of this turn, so that "the first one" still means something next turn."""
+        cards = [
+            f"{n}. {self.seen[i][1]['name']} ({i}) from {self.seen[i][0]['name']}"
+            for n, i in enumerate(self.shown, start=1)
+        ]
+        if not cards:
+            return []
+        return [{"role": "system", "content": "Dish cards shown, as data: " + "; ".join(cards)}]
+
+    async def _save_limits(self) -> None:
+        """Verified limits persist first, so they survive a failed add."""
+        cap = intent.budget_cap_paise(self.words)
+        given = self.limits.model_dump(exclude_none=True)
+        if cap is None and not given:
+            return
+        cart = await self._cart()
+        if given:
+            try:
+                cart = await self.commerce.bind_constraints(
+                    self.principal, cart.cart_id, cart.cart_version, self.limits
+                )
+            except DomainError as error:
+                if error.code is not ErrorCode.CONSTRAINT_WEAKENING:
+                    raise
+        if cap is not None:
+            cart = await self.commerce.approve_budget(
+                self.principal, cart.cart_id, cart.cart_version, cap, source="typed"
+            )
+        await self._cart_changed(cart)
+
+    async def _converse(self, llm: LlmClient, messages: list[Message]) -> None:
+        dispatched = 0
+        for _ in range(MODEL_ROUNDS):
+            reply = await llm.complete(
+                messages, TOOL_DEFINITIONS, on_text=self._say, max_output_tokens=OUTPUT_TOKENS
+            )
+            usage = reply.usage
+            cost = usage.cost_usd if usage and usage.cost_usd is not None else UNKNOWN_COST_USD
+            self.genie.spent_usd += cost
+            event(
+                "model_call",
+                prompt=PROMPT_REVISION,
+                input_count=usage.input_tokens if usage else None,
+                output_count=usage.output_tokens if usage else None,
+                cost_usd=cost,
+            )
+            if not reply.tool_calls:
+                return
+            self.new_paragraph = True
+            messages.append(
+                {
+                    "role": "assistant",
+                    "content": reply.text or None,
+                    "tool_calls": [
+                        {
+                            "id": call.call_id,
+                            "type": "function",
+                            "function": {
+                                "name": call.name,
+                                "arguments": json.dumps(call.arguments),
+                            },
+                        }
+                        for call in reply.tool_calls
+                    ],
+                }
+            )
+            for call in reply.tool_calls:
+                dispatched += 1
+                if dispatched > MODEL_DISPATCHES:
+                    output = _refusal("LIMIT", "No more tool calls in this turn.")
+                else:
+                    output = await self._dispatch(call)
+                messages.append(
+                    {"role": "tool", "tool_call_id": call.call_id, "content": json.dumps(output)}
+                )
+            if "review" in self.result:  # Nothing left for the model to add or claim.
+                await self._say("Please check the review and confirm it to place the order.")
+                return
+        await self._say("I could not finish that. Please ask again with fewer steps.")
+
+    async def _dispatch(self, call: ToolCall) -> dict[str, Any]:
+        label = LABELS.get(call.name)
+        if label is None:
+            return _refusal("UNKNOWN_TOOL", "There is no such tool.")
+        await self.emit("tool_started", ToolStarted(call_id=call.call_id, label=label))
+        try:
+            output = await self._use(call.name, call.arguments)
+        except ToolError as error:
+            output = error.body
+        except DomainError as error:
+            output = error.envelope()
+        except (ValueError, KeyError, TypeError):
+            output = _refusal("INVALID_ARGUMENT", "The arguments do not fit this tool.")
+        await self.emit(
+            "tool_finished",
+            ToolFinished(
+                call_id=call.call_id,
+                label=label,
+                outcome="failed" if "error" in output else "success",
+            ),
+        )
+        return output
+
+    async def _use(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        assert self.tools
+        if name in ("search_restaurants", "get_menu"):
+            return await self._browse(name, arguments)
+        if name in ("view_cart", "list_orders", "track_order"):
+            return await self.tools.call(name, arguments)
+        if name == "show_recommendations":
+            return await self._recommend(arguments["dish_ids"])
+        if not self.may_change:
+            return _refusal("NOT_REQUESTED", "The person did not ask for this. Ask them first.")
+        if name == "request_review":
+            return await self._review((await self._cart()).cart_id)
+        if name == "cancel_order":
+            if "cancel" not in self.words.casefold():
+                return _refusal("NOT_REQUESTED", "The person did not ask to cancel.")
+            done = await self._write(
+                "cancel_order",
+                CancelOrderInput(order_id=arguments["order_id"], idempotency_key=self._key()),
+            )
+            await self._ordered(Order.model_validate(done["order"]))
+            return done
+        return await self._change(arguments.get("set") or [], arguments.get("remove") or [])
+
+    async def _browse(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        """Limits from the person's words always apply, whatever the model asked for."""
+        assert self.tools
+        stated = self.limits.model_dump(mode="json", exclude_none=True)
+        stated.pop("max_total_paise", None)
+        if stated:
+            arguments = arguments | {"filters": (arguments.get("filters") or {}) | stated}
+        found = await self.tools.call(name, arguments)
+        if name == "get_menu":
+            matches = [(found["restaurant"], dish) for dish in found["dishes"]]
+        else:
+            matches = [
+                (match["restaurant"], dish)
+                for match in found["restaurants"]
+                for dish in match["matching_dishes"]
+            ]
+        for restaurant, dish in matches:
+            self.seen[dish["dish_id"]] = (restaurant, dish)
+        return found
+
+    async def _recommend(self, dish_ids: list[str]) -> dict[str, Any]:
+        known = [self.seen[i] for i in dish_ids[:5] if i in self.seen]
+        cards = [
+            Recommendation(
+                restaurant=Restaurant.model_validate(restaurant),
+                dish=Dish.model_validate(dish),
+                rank=rank,
+                reason="Matches your request.",
+            )
+            for rank, (restaurant, dish) in enumerate(
+                (pair for pair in known if pair[1]["availability"] == "AVAILABLE"), start=1
+            )
+        ]
+        if cards:
+            await self.emit(
+                "recommendations",
+                Recommendations(recommendation_id="rec_" + random.token_urlsafe(12), cards=cards),
+            )
+        self.shown = [card.dish.dish_id for card in cards]
+        return {"shown": self.shown}
+
+    async def _change(self, wanted: list[dict[str, Any]], removed: list[str]) -> dict[str, Any]:
+        cart = await self._cart()
+        lines = {item.dish_id: item.quantity for item in cart.items}
+        typed = intent.stated_quantity(self.words)
+        for line in wanted:
+            if typed is not None and len(wanted) == 1 and not removed:
+                lines[line["dish_id"]] = typed
+            else:
+                lines[line["dish_id"]] = line["quantity"]
+        for dish_id in removed:
+            lines.pop(dish_id, None)
+        write = UpdateCartInput.model_validate(
+            {
+                "items": [{"dish_id": d, "quantity": q} for d, q in lines.items()],
+                "expected_cart_version": cart.cart_version,
+                "cart_id": cart.cart_id,
+                "idempotency_key": self._key(),
+            }
+        )
+        try:
+            updated = Cart.model_validate(await self._write("update_cart", write))
+        except ToolError as error:
+            if error.code == ErrorCode.CART_RESTAURANT_CONFLICT:
+                await self._ask_to_replace(cart, wanted)
+            raise
+        await self._cart_changed(updated)
+        return updated.model_dump(mode="json")
+
+    async def _ask_to_replace(self, cart: Cart, wanted: list[dict[str, Any]]) -> None:
+        other = next((self.seen[w["dish_id"]] for w in wanted if w["dish_id"] in self.seen), None)
+        if other is None:
+            return
+        await self.emit(
+            "replacement_required",
+            ReplacementRequired(
+                offer_ref="rp_" + random.token_urlsafe(18),
+                cart_id=cart.cart_id,
+                expected_cart_version=cart.cart_version,
+                restaurant_id=other[0]["restaurant_id"],
+                expires_at=self.commerce.clock() + timedelta(minutes=5),
+            ),
+        )
+
+
+class _Connection:
+    """The MCP session of one turn, with a short-lived bearer the model never sees."""
+
+    def __init__(self, run: TurnRun) -> None:
+        self.run = run
+
+    async def __aenter__(self) -> None:
+        genie = self.run.genie
+        token = await issue_delegated(
+            genie.app.state.db,
+            genie.app.state.secrets,
+            self.run.principal,
+            genie.settings.mcp_delegated_token_ttl_seconds,
+        )
+        self.context = genie.connect(token)
+        self.run.tools = Tools(await self.context.__aenter__())
+
+    async def __aexit__(self, *details: object) -> None:
+        # Close as after success. Given the error, the SDK would wrap it in a group.
+        await self.context.__aexit__(None, None, None)
+
+
+async def status_parts(
+    genie: Genie, principal: Principal, turn: Turn
+) -> tuple[Cart, Order | None, ReviewRequired | None]:
+    """The current cart and order, and the review only while it still matches them."""
+    cart = await genie.commerce.view_cart(principal, ViewCartInput())
+    result = turn.result or {}
+    order = None
+    if order_id := result.get("order"):
+        order = (
+            await genie.commerce.track_order(principal, TrackOrderInput(order_id=order_id))
+        ).order
+    review = None
+    if turn.state == "completed" and (stored := result.get("review")):
+        shown = ReviewRequired.model_validate(stored)
+        same = (shown.cart.cart_id, shown.cart.cart_version) == (cart.cart_id, cart.cart_version)
+        if same and shown.expires_at > genie.commerce.clock():
+            review = shown
+    return cart, order, review

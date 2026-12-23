@@ -350,3 +350,26 @@ Deployed (commit 81e8111): `/api/health/ready` returned 200. `evals/protocol.py`
 Open: Inspector, and I4 to I6. The chat router comes with I5.
 
 Note: `LLM_API_KEY` in the local `.env` is not empty. No live model call was made; the owner confirms before the first one.
+
+### Agent 3 · I4 and I5 core, Genie chat · 23 December 2026
+
+`POST /api/chat/turns` streams C2 events and `GET /api/chat/turns/{turn_id}` returns the turn's state. The model searches, recommends, edits the cart and asks for a review through the same `/mcp`. Code reads the typed limits (allergies, diet, ETA, one-order cap, quantity), plans each write in the turn journal, and alone places the order after an approval of the visible review. Above ₹2,000 it needs a second approval.
+
+Verification: 441 backend tests, ruff and mypy. A real `openai/gpt-5-mini` conversation on the local app completed search, add, quantity edit, review, typed `yes` and one simulated order. All live model calls so far cost about US$0.04.
+
+Edits outside Agent 3 paths: `backend/app/main.py` (mounts the chat router above the web mount).
+
+Limits of this version:
+- Conversation wording is kept in process memory, so a restart forgets it. Cart, turns and orders are stored.
+- The spend guard (US$5) is per process and resets on restart.
+- Tool-call, time and token limits are constants; the `GENIE_*` variables are not read.
+- Replacing a cart from another restaurant clears the cart, then asks the person to restate the dishes. The offer reference is not stored or checked.
+- `yes?` with a question mark is not treated as approval.
+- Not built or not tested: disconnect and crash recovery cases, named restaurant and dish scan, semantic ranking, the I6 evaluations.
+
+For Agent 2:
+- Render needs `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`. Without them a text turn ends with `TEMPORARILY_UNAVAILABLE`. `MCP_SERVER_URL` can stay unset.
+- Needed in the turn store: a history read for a conversation, and a durable spend reservation.
+- `backend/contracts/openapi.json` does not list the two chat routes yet.
+
+For Agent 1: the stream and status routes are ready for F4 and F5. Send `display_ref` and `step` with an approval or a typed reply to the visible review.
