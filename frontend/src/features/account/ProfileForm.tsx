@@ -5,6 +5,8 @@ import {Button} from '@/components/ui/button'
 import {paise} from '@/lib/money'
 export const diets={veg:'Vegetarian',nonveg:'All diets',jain:'Jain',eggetarian:'Vegetarian + egg'}
 export function ProfileForm({api,profile,saved}:{api:Api,profile?:ProfileView,saved:()=>void}){
+ const [selectedCity,setSelectedCity]=useState<City|''>(profile?.city??'')
+ const savedAddress=profile?.address?.city===selectedCity?profile.address:null
  const [address,setAddress]=useState(!!profile?.address)
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[amount,setAmount]=useState(''),[allergy,setAllergy]=useState('')
  async function submit(e:React.FormEvent<HTMLFormElement>){
@@ -23,15 +25,19 @@ export function ProfileForm({api,profile,saved}:{api:Api,profile?:ProfileView,sa
  }finally{setBusy(false)}
  }
  return <form onSubmit={submit}>
- <div className="fields"><label>City<select required name="city" defaultValue={profile?.city??''}><option value="">Choose city</option>{CityValues.map(c=><option key={c}>{c}</option>)}</select></label>
+ <div className="fields"><label>City<select required name="city" value={selectedCity} onChange={e=>{
+   const next=e.target.value as City|''
+   setSelectedCity(next)
+   setAddress(profile?.address?.city===next)
+ }}><option value="">Choose city</option>{CityValues.map(c=><option key={c}>{c}</option>)}</select></label>
  <label>Diet<select required name="diet" defaultValue={profile?.diet??''}><option value="">Choose diet</option>{DietValues.map(d=><option key={d} value={d}>{diets[d]}</option>)}</select></label></div>
  <fieldset><legend>Avoid allergens</legend><div className="cluster">{AllergenValues.map(a=><label className="check" key={a}><input type="checkbox" name="allergens" value={a} defaultChecked={profile?.allergens.includes(a)}/>{a.replace('_',' ')}</label>)}</div>{allergy&&<p role="alert">{allergy}</p>}</fieldset>
  <label>Default order budget (₹)<input required name="budget" inputMode="decimal" defaultValue={profile?profile.default_budget_paise/100:''}/>{amount&&<span role="alert">{amount}</span>}</label>
- {!profile?.address&&<label className="check"><input type="checkbox" checked={address} onChange={e=>setAddress(e.target.checked)}/>Add delivery address</label>}
- {address?<fieldset className="stack"><legend>Delivery address in selected city</legend>
- <label>Address label<input name="label" maxLength={64} required defaultValue={profile?.address?.label}/></label>
- <label>Street address<input name="street" maxLength={200} required defaultValue={profile?.address?.street}/></label>
- <label>Locality<input name="locality" maxLength={100} required defaultValue={profile?.address?.locality}/></label>
- {profile?.address&&!profile.address.serviceable&&<p role="alert">Delivery unavailable. Update the address to review an order.</p>}</fieldset>:<small>Browse by city now. Add an address before review.</small>}
+ {!savedAddress&&<label className="check"><input type="checkbox" checked={address} onChange={e=>setAddress(e.target.checked)}/>Add delivery address</label>}
+ {address?<fieldset key={selectedCity} className="stack"><legend>Delivery address in selected city</legend>
+ <label>Address label<input name="label" maxLength={64} required defaultValue={savedAddress?.label}/></label>
+ <label>Street address<input name="street" maxLength={200} required defaultValue={savedAddress?.street}/></label>
+ <label>Locality<input name="locality" maxLength={100} required defaultValue={savedAddress?.locality}/></label>
+ {savedAddress&&!savedAddress.serviceable&&<p role="alert">Delivery unavailable. Update the address to review an order.</p>}</fieldset>:<small>Browse by city now. Add an address before review.</small>}
  {error&&<p role="alert">{error}</p>}<Button disabled={busy} type="submit">{busy?'Saving…':'Save preferences'}</Button></form>
 }

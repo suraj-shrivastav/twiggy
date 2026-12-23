@@ -41,7 +41,10 @@ export function Workspace({api,profile,settings,notice}:{api:Api,profile:Profile
  const feedback=<>{busy&&<p role="status">Checking your cart…</p>}{!busy&&error&&<p role="alert">{error}</p>}
  {stale&&!busy&&<Button onClick={()=>refresh()}><RefreshCw/>Refresh cart</Button>}
  {!busy&&!stale&&retry&&<Button onClick={()=>write(retry)}>Resolve previous change</Button>}</>
- const panel=<>{feedback}{cart&&<CartPanel key={cart.cart_id+':'+cart.cart_version} cart={cart} profile={profile} name={name} disabled={disabled} write={write} swap={id=>setTarget({cart,id})} clearSwap={()=>setTarget(undefined)} review={chatAvailable?()=>{if(!profile.address?.serviceable)setEdit(true);else reviewControl.current?.()}:undefined}/>}</>
+ const panel=<>{feedback}{cart&&<CartPanel api={api} key={cart.cart_id+':'+cart.cart_version} cart={cart} profile={profile} name={name} disabled={disabled} write={write} swap={(id,restaurant,dish)=>{
+   setTarget({cart,id})
+   if(restaurant&&dish)setChoice({cart,restaurant,dish})
+ }} clearSwap={()=>setTarget(undefined)} review={chatAvailable?()=>{if(!profile.address?.serviceable)setEdit(true);else reviewControl.current?.()}:undefined}/>}</>
  return <Shell nav={<div className="cluster">{chatAvailable&&<Button variant="ghost" disabled={locked} onClick={()=>setBrowse(true)}>Menus</Button>}<Button disabled={locked} variant="ghost" onClick={()=>setEdit(true)} aria-label={'Profile, '+profile.city}><MapPin/>{profile.city}<UserRound/></Button></div>}
  cart={panel} summary={cart&&!stale?count+' '+(count===1?'item':'items')+' · '+inr(cart.total_paise):'Syncing'}>
  {chatAvailable&&cart?<><div className="only-mobile">{feedback}</div>

@@ -33,7 +33,7 @@ export class Api{
  if(!res.ok){
  const data=await res.json().catch(()=>null)
  this.signal.throwIfAborted()
- if(res.status===401||res.status===403){this.close();this.expired()}
+ if(res.status===401&&path!=='/auth/login'){this.close();this.expired()}
  throw new Failure(res.status,data?.error??{code:'HTTP_ERROR',message:'Request failed. Please try again.'},res.headers.get('X-Trace-ID')??trace,res.headers.get('Retry-After'))
  }
  return res

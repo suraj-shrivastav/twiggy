@@ -21,7 +21,7 @@ export function useCart(api:Api){
  current.current=next;setCart(next)
  if(old)setStatus('Cart refreshed. Check the updated total.')
  }
- setStale(false)
+ setStale(false);setError('')
  return next
  }catch(e){if(seq.current===id){setStale(true);setError(message(e))}}
  finally{if(id===seq.current)setBusy(false)}

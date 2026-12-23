@@ -19,13 +19,13 @@ it('accepts canonical web snapshots and discriminated events',()=>{
  const input:WebAddInput={cart_id:'abc',dish_id:'d',quantity:1}
  expect(check('WebAddInput')(input)).toBe(true)
 })
-it('isolates sessions, sends csrf even at login and retires expired clients',async()=>{
+it('isolates sessions, sends csrf on writes and retires expired clients',async()=>{
  const expired=vi.fn()
  const api=new Api(expired)
  const fetcher=vi.fn().mockResolvedValueOnce(Response.json({csrf_token:'abc'})).mockResolvedValueOnce(Response.json({error:{code:'INVALID',message:'Expired'}},{status:401}))
  vi.stubGlobal('fetch',fetcher)
  await api.session()
- await expect(api.request('/auth/login','POST',{})).rejects.toMatchObject({status:401})
+ await expect(api.request('/cart','PUT',{})).rejects.toMatchObject({status:401})
  expect(fetcher.mock.calls[1][1].headers.get('X-CSRF-Token')).toBe('abc')
  expect(expired).toHaveBeenCalledOnce()
  expect(api.signal.aborted).toBe(true)

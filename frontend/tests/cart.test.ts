@@ -22,9 +22,15 @@ it('allows authoritative refresh of equal versions but fences stale responses',(
  expect(accept(current,{...current,fees_paise:0})).toBe(true)
  expect(accept(current,{...current,cart_id:'old'})).toBe(false)
 })
-it('blocks unknown safety, restricted and unaffordable choices',()=>{
+it('blocks unknown safety with exclusions, restricted and unaffordable choices',()=>{
  expect(canChoose(cart,dish)).toBe(true)
- expect(canChoose(cart,{...dish,allergens:null})).toBe(false)
+ expect(canChoose({...cart,constraints:{excluded_allergens:['peanut']}},{...dish,allergens:null})).toBe(false)
  expect(canChoose(cart,{...dish,availability:'RESTRICTED'})).toBe(false)
  expect(canChoose(cart,{...dish,price_paise:20001})).toBe(false)
+})
+it('accepts server-eligible unknown allergen coverage only without exclusions',()=>{
+  const unknown={...dish,allergens:null}
+  expect(canChoose(cart,unknown)).toBe(true)
+  expect(canChoose(cart,{...unknown,availability:'RESTRICTED'})).toBe(false)
+  expect(canChoose({...cart,constraints:{excluded_allergens:['dairy']}},dish)).toBe(false)
 })

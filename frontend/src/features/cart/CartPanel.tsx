@@ -3,10 +3,12 @@ import {useContext,useState} from 'react'
 import {Minus,Plus,Trash2,Clock,Leaf,Wallet} from 'lucide-react'
 import {Button} from '@/components/ui/button'
 import {Sheet} from '@/components/ui/Sheet'
-import type {Cart,ProfileView} from '@/lib/generated/contracts'
+import type {Api} from '@/lib/api'
+import {useRepairMenu} from './repair'
+import type {Cart,ProfileView,Dish,Restaurant} from '@/lib/generated/contracts'
 import {inr,paise} from '@/lib/money'
 import {diets} from '../account/ProfileForm'
-import {budget,discard,edit,update,type Write} from './state'
+import {canChoose,budget,discard,edit,update,type Write} from './state'
 export function Constraints({cart:c,profile}:{cart:Cart,profile:ProfileView}){
  const exclusions=Array.from(new Set([...profile.allergens,...c.constraints.excluded_allergens??[]]))
  return <section className="requirements"><h3>Your requirements</h3>
@@ -15,20 +17,33 @@ export function Constraints({cart:c,profile}:{cart:Cart,profile:ProfileView}){
  <p><Wallet/>Order cap · Up to {inr(c.max_total_paise)}</p>
  {c.constraints.max_eta_minutes!=null&&<p><Clock/>Within {c.constraints.max_eta_minutes} min</p>}</section>
 }
-export function CartPanel({cart:c,profile,name,disabled,write,review,swap,clearSwap}:{cart:Cart,profile:ProfileView,name?:string,disabled:boolean,write:(w:Write)=>void,review?:()=>void,swap:(id:string)=>void,clearSwap:()=>void}){
+export function CartPanel({api,cart:c,profile,name,disabled,write,review,swap,clearSwap}:{api:Api,cart:Cart,profile:ProfileView,name?:string,disabled:boolean,write:(w:Write)=>void,review?:()=>void,swap:(id:string,restaurant?:Restaurant,dish?:Dish)=>void,clearSwap:()=>void}){
+ const repair=useRepairMenu(api,c,profile)
+ const menu=repair?.menu
  const close=useContext(CloseCart)
  const [confirm,setConfirm]=useState(false),[cap,setCap]=useState('')
  const proposed=paise(cap)
  return <div className="cart stack">
  {c.restaurant_id&&<h3>{name??c.restaurant_id}</h3>}
  {!c.items.length&&<p className="meta">Your cart is empty. Choose a dish to start your meal.</p>}
- {c.items.map(i=><div className="line" key={i.dish_id}>
+ {c.items.map(i=>{
+   const current=menu?.dishes.find(d=>d.dish_id===i.dish_id)
+   const blocked=current&&current.availability!=='AVAILABLE'
+   const alternative=blocked&&menu?.restaurant.is_open&&!c.blockers.includes('RESTAURANT_CLOSED')
+     ?menu.dishes.find(d=>d.dish_id!==i.dish_id&&canChoose(c,d,i)):undefined
+   return <div className="line" key={i.dish_id}>
  <div className="row"><strong>{i.name}</strong><b>{inr(i.line_total_paise)}</b></div>
+ {blocked&&<p role="alert">{i.name} is {current.availability.toLowerCase()}. Remove or swap this dish.</p>}
+ {menu&&alternative&&<Button variant="outline" disabled={disabled} onClick={()=>{
+   close()
+   swap(i.dish_id,menu.restaurant,alternative)
+ }}>Try {alternative.name} · {inr(alternative.price_paise)} each</Button>}
  <div className="row"><div className="stepper">
  <Button variant="ghost" aria-label={'Decrease '+i.name} disabled={disabled||i.quantity===1} onClick={()=>write(edit(c,i.dish_id,i.quantity-1))}><Minus/></Button>{i.quantity}
  <Button variant="ghost" aria-label={'Increase '+i.name} disabled={disabled||!!c.blockers.length||c.total_paise+i.unit_price_paise>c.max_total_paise} onClick={()=>write(edit(c,i.dish_id,i.quantity+1))}><Plus/></Button></div>
  <Button variant="ghost" disabled={disabled} aria-label={'Swap '+i.name} onClick={()=>{close();swap(i.dish_id)}}>Swap</Button>
- <Button variant="ghost" disabled={disabled} aria-label={'Remove '+i.name} onClick={()=>write(edit(c,i.dish_id,0))}><Trash2/></Button></div></div>)}
+ <Button variant="ghost" disabled={disabled} aria-label={'Remove '+i.name} onClick={()=>write(edit(c,i.dish_id,0))}><Trash2/></Button></div></div>})}
+ {repair&&!menu&&<p role="status">Could not verify individual dishes. Refresh the cart or check the menu.</p>}
  {c.blockers.map(b=><p key={b} role="alert">{b.replaceAll('_',' ').toLowerCase()} · Adjust your cart before review.</p>)}
  <Constraints cart={c} profile={profile}/>
  <details><summary>Manage draft</summary><div className="stack">

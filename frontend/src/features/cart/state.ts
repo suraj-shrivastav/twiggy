@@ -34,7 +34,8 @@ export type Write=ReturnType<typeof add|typeof update|typeof discard|typeof budg
 export function canChoose(c:Cart,d:Dish,outgoing?:Cart['items'][number],replace=false){
  const cost=(replace?0:c.total_paise-(outgoing?.line_total_paise??0))+d.price_paise*(outgoing?.quantity??1)
  const max=c.constraints.max_eta_minutes
- return d.availability==='AVAILABLE'&&d.veg_type!==null&&d.allergens!==null&&
- !d.allergens.some(a=>c.constraints.excluded_allergens?.includes(a))&&
+ const exclusions=c.constraints.excluded_allergens??[]
+ const allergenMatch=!exclusions.length||(d.allergens!==null&&!d.allergens.some(a=>exclusions.includes(a)))
+ return d.availability==='AVAILABLE'&&d.veg_type!==null&&allergenMatch&&
  (max==null||(d.eta_minutes!==null&&d.eta_minutes<=max))&&cost<=c.max_total_paise
 }
