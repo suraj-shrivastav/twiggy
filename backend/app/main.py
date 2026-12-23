@@ -15,9 +15,9 @@ from app.api import eval as eval_api
 from app.commerce.orders import Timeline
 from app.commerce.service import Commerce
 from app.core import jobs
-from app.core.contracts import ErrorCode
+from app.core.contracts import ErrorCode, ErrorEnvelope
 from app.core.crypto import Secrets
-from app.core.errors import DomainError
+from app.core.errors import HTTP_STATUS, DomainError
 from app.core.limits import BodyLimitMiddleware
 from app.core.settings import Settings, get_settings
 from app.core.supabase import SupabaseAuth
@@ -82,6 +82,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         docs_url="/api/docs",
         openapi_url="/api/openapi.json",
         lifespan=lifespan,
+        # One error shape on every route; this also replaces FastAPI's default 422.
+        responses={s: {"model": ErrorEnvelope} for s in sorted({*HTTP_STATUS.values(), 409})},
     )
     app.state.settings = settings
     app.state.db = app.state.secrets = app.state.auth_provider = app.state.readiness = None

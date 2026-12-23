@@ -8,7 +8,7 @@ from sqlalchemy import text
 from app.core.contracts import UpdateCartInput
 from app.core.crypto import Secrets
 from app.core.errors import DomainError
-from app.core.tokens import issue_external, revoke_external
+from app.core.tokens import issue_delegated, issue_external, resolve_bearer, revoke_external
 from app.db.gate import GATE_KEY
 from tests.support.app import settings_for
 from tests.support.commerce import commerce, customer, rows, signed_in
@@ -55,3 +55,23 @@ async def test_a_signed_out_session_cannot_revoke_tokens(db, owner_engine):
         owner_engine, "SELECT revoked_at FROM twiggy.mcp_tokens WHERE id = :t", t=token_id
     )
     assert found[0].revoked_at is None
+
+
+async def test_a_bearer_cannot_issue_or_revoke_tokens(db, owner_engine):
+    bearer = await customer(db)
+    secrets = Secrets.from_settings(settings_for("postgresql+asyncpg://unused@localhost/unused"))
+    web = await signed_in(owner_engine, bearer)
+    token_id, raw, _ = await issue_external(db, secrets, web, 600)
+    external = await resolve_bearer(db, secrets, raw)
+    delegated = await resolve_bearer(db, secrets, await issue_delegated(db, secrets, web, 600))
+    before = await rows(owner_engine, "SELECT count(*) AS n FROM twiggy.mcp_tokens")
+    for principal in (bearer, external, delegated):
+        for attempt in (
+            issue_external(db, secrets, principal, 600),
+            issue_delegated(db, secrets, principal, 600),
+            revoke_external(db, principal, token_id),
+        ):
+            with pytest.raises(DomainError) as refused:
+                await attempt
+            assert refused.value.code == "UNAUTHENTICATED"
+    assert await rows(owner_engine, "SELECT count(*) AS n FROM twiggy.mcp_tokens") == before

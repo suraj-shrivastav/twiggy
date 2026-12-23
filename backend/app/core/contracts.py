@@ -2,7 +2,7 @@
 
 from datetime import datetime
 from enum import StrEnum
-from typing import Annotated, Literal, Self
+from typing import Annotated, Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -93,10 +93,24 @@ class ErrorCode(StrEnum):
     SHARED_ITEM_BLOCKED = "SHARED_ITEM_BLOCKED"
 
 
+class ErrorBody(Strict):
+    code: str  # An ErrorCode value.
+    message: str
+    details: dict[str, Any] | None = None
+
+
+class ErrorEnvelope(Strict):
+    """Every failure the HTTP API sends."""
+
+    error: ErrorBody
+
+
 Id = Annotated[str, Field(min_length=1, max_length=128)]
 Key = Annotated[str, Field(min_length=1, max_length=128)]
 Paise = Annotated[int, Field(strict=True, ge=0, le=MAX_PAISE)]
-Minutes = Annotated[int, Field(strict=True, ge=0)]
+Minutes = Annotated[int, Field(strict=True, ge=0, le=2_147_483_647)]  # A database integer.
+# Replacing the cart discards dishes, so only a real JSON boolean may ask for it.
+Consent = Annotated[bool, Field(strict=True)]
 Quantity = Annotated[int, Field(strict=True, ge=1, le=MAX_QUANTITY)]
 Version = Annotated[int, Field(strict=True, ge=1)]
 Spice = Annotated[int, Field(strict=True, ge=0, le=5)]
@@ -226,7 +240,7 @@ class AddToCartInput(Strict):
     dish_id: Id
     quantity: Quantity
     constraints: Constraints | None = None
-    replace_cart: bool = False
+    replace_cart: Consent = False
     cart_id: Id | None = None
     idempotency_key: Key | None = None
 
@@ -241,7 +255,7 @@ class UpdateCartInput(Strict):
     expected_cart_version: Version
     constraints: Constraints | None = None
     cart_id: Id | None = None
-    replace_cart: bool = False
+    replace_cart: Consent = False
     idempotency_key: Key | None = None
 
 

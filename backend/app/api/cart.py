@@ -8,8 +8,10 @@ from app.api.deps import Session, WritingSession, commerce_of
 from app.core.contracts import (
     AddToCartInput,
     Cart,
+    Consent,
     Constraints,
     ErrorCode,
+    ErrorEnvelope,
     Id,
     Key,
     Paise,
@@ -31,7 +33,7 @@ class WebAddInput(Strict):
     dish_id: Id
     quantity: Quantity
     constraints: Constraints | None = None
-    replace_cart: bool = False
+    replace_cart: Consent = False
 
 
 class WebUpdateInput(UpdateCartInput):
@@ -58,7 +60,7 @@ async def view(request: Request, session: Session, cart_id: Id | None = None) ->
     return await commerce_of(request).view_cart(session.principal, query)
 
 
-@router.post("/items")
+@router.post("/items", responses={412: {"model": ErrorEnvelope}})  # Stale If-Match.
 async def add(
     body: WebAddInput,
     request: Request,

@@ -142,6 +142,23 @@ Signup and verification passed with a real mailbox. The owner waived the recover
 
 **Custom SMTP will be added.** Until then, only Supabase team members receive mail, so other users cannot sign up while Confirm email is on.
 
+## Re-review, 23 December
+
+`re-review.md` was checked against the code. Four cheap items are fixed, test first:
+
+| ID | Fix |
+| --- | --- |
+| N1 | `replace_cart` accepts only a JSON boolean |
+| P3 | Every route publishes the real error envelope (`ErrorEnvelope`); cart add also lists `412` |
+| N6 | `max_eta_minutes` is bounded by its database column |
+| N2 | Only a browser session can issue or revoke tokens |
+
+Full suite 273 passed; lint, format and types are clean.
+
+**Deferred to B7:** P4 (ranking can suggest a dish the cart then rejects; ranking has no live caller and the cart still blocks it).
+
+**Accepted for the MVP:** S2 (a login made during a password reset can survive it; a proper fix needs new credential state), S5, P7, N3, N4, N5, N7, N8 and N9.
+
 ## Next steps for the repository owner
 
 1. Start Agent 1 (frontend) and Agent 3 (AI and MCP).

@@ -1,12 +1,22 @@
 """Chat turn and stream payloads (master plan C2). Contract only until B7 mounts the routes."""
 
 from datetime import datetime
-from typing import Annotated, Any, Literal, Self
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from pydantic import Field, RootModel, model_validator
 
-from app.core.contracts import Cart, Dish, Id, Order, Restaurant, Strict, Version, Window
+from app.core.contracts import (
+    Cart,
+    Dish,
+    ErrorBody,
+    Id,
+    Order,
+    Restaurant,
+    Strict,
+    Version,
+    Window,
+)
 
 Step = Literal["review", "high_value"]
 
@@ -111,12 +121,6 @@ class ReplacementRequired(Strict):
     expected_cart_version: int
     restaurant_id: str
     expires_at: datetime
-
-
-class ErrorBody(Strict):
-    code: str
-    message: str
-    details: dict[str, Any] | None = None
 
 
 class StreamError(Strict):

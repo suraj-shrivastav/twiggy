@@ -130,12 +130,17 @@ async def gated(db: Database, principal: Principal, role: Role) -> AsyncIterator
         yield tx
 
 
+def _web_only(principal: Principal) -> None:
+    """Only the browser's own session manages tokens. A bearer never creates another."""
+    if principal.token_id is not None or principal.session_id is None:
+        raise DomainError(ErrorCode.UNAUTHENTICATED)
+
+
 async def issue_delegated(
     db: Database, secrets: Secrets, principal: Principal, ttl_seconds: int
 ) -> str:
     """Server-only bearer for Genie, bounded by the live web session."""
-    if principal.session_id is None:
-        raise DomainError(ErrorCode.UNAUTHENTICATED)
+    _web_only(principal)
     async with db.transaction(Role.IDENTITY) as tx:
         live = await tx.execute(
             text(
@@ -160,6 +165,7 @@ async def issue_delegated(
 async def issue_external(
     db: Database, secrets: Secrets, principal: Principal, ttl_seconds: int
 ) -> tuple[uuid.UUID, str, datetime]:
+    _web_only(principal)
     async with gated(db, principal, Role.IDENTITY) as tx:
         return await insert_token(tx, secrets, principal.actor_id, "external", ttl_seconds)
 
@@ -181,6 +187,7 @@ async def revoke_external(
     db: Database, principal: Principal, token_id: uuid.UUID
 ) -> dict[str, object]:
     """Revoking twice reports the first revocation."""
+    _web_only(principal)
     async with gated(db, principal, Role.IDENTITY) as tx:
         row = (
             await tx.execute(
