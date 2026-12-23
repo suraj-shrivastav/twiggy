@@ -69,6 +69,8 @@ TURN_SECONDS = 45
 MODEL_ROUNDS = 6
 MODEL_DISPATCHES = 8
 OUTPUT_TOKENS = 2000
+MENU_READS = 4
+FOUND_DISHES = 10
 # In-process guard for the shared US$10 credit, until a durable reservation exists.
 SPEND_CAP_USD = 5.0
 UNKNOWN_COST_USD = 0.01
@@ -85,6 +87,7 @@ LABELS = {
     "request_review": "Preparing the review",
     "cancel_order": "Cancelling the order",
     "show_recommendations": "Choosing suggestions",
+    "find_dishes": "Searching menus",
 }
 _UNAVAILABLE = ErrorBody(
     code=ErrorCode.TEMPORARILY_UNAVAILABLE, message="Genie is temporarily unavailable."
@@ -485,6 +488,8 @@ class TurnRun:
         assert self.tools
         if name in ("search_restaurants", "get_menu"):
             return await self._browse(name, arguments)
+        if name == "find_dishes":
+            return await self._find(arguments["city"], arguments["names"], arguments.get("filters"))
         if name in ("view_cart", "list_orders", "track_order"):
             return await self.tools.call(name, arguments)
         if name == "show_recommendations":
@@ -523,6 +528,40 @@ class TurnRun:
         for restaurant, dish in matches:
             self.seen[dish["dish_id"]] = (restaurant, dish)
         return found
+
+    async def _find(
+        self, city: str, names: list[str], filters: dict[str, Any] | None
+    ) -> dict[str, Any]:
+        """Match dish names on every menu in the city. A search shows only three per restaurant."""
+        words = [name.casefold() for name in names if name.strip()]
+        narrowed: dict[str, Any] = {"filters": filters} if filters else {}
+        found = await self._browse("search_restaurants", narrowed | {"city": city, "limit": 50})
+        complete = found["next_cursor"] is None
+        free = asyncio.Semaphore(MENU_READS)
+
+        async def read(restaurant: dict[str, Any]) -> list[dict[str, Any]]:
+            nonlocal complete
+            async with free:
+                wanted = narrowed | {"restaurant_id": restaurant["restaurant_id"], "limit": 50}
+                try:
+                    menu = await self._browse("get_menu", wanted)
+                except ToolError:
+                    complete = False  # An unread menu must not read as "no such dish".
+                    return []
+            complete = complete and menu["next_cursor"] is None
+            return [
+                dish
+                | {"restaurant_id": restaurant["restaurant_id"], "restaurant": restaurant["name"]}
+                for dish in menu["dishes"]
+                if any(word in dish["name"].casefold() for word in words)
+            ]
+
+        menus = await asyncio.gather(*(read(m["restaurant"]) for m in found["restaurants"]))
+        dishes = sorted(
+            (dish for menu in menus for dish in menu),
+            key=lambda dish: (dish["price_paise"], dish["dish_id"]),
+        )
+        return {"dishes": dishes[:FOUND_DISHES], "matches": len(dishes), "complete": complete}
 
     async def _recommend(self, dish_ids: list[str]) -> dict[str, Any]:
         known = [self.seen[i] for i in dish_ids[:5] if i in self.seen]
