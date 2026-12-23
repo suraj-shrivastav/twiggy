@@ -527,3 +527,28 @@ Done:
 Not done: ingredients. The dish data has no ingredients field, so none are shown.
 
 Verification: lint, typecheck, 53 unit tests, static build and 8 browser tests passed, with no test changed. Screenshots of the card with details open, the open dropdown and the menu list at 1440, 768 and 360 px.
+
+### Stage f · mascot domain, tests and feature flag
+
+Miso lives in `frontend/src/features/mascot/`. Nothing in the app mounts it yet; that is stage g.
+
+Done, tests written first:
+- `domain/` (pure TypeScript): moods, situations, events, the dish-name word lists for props, courses and cold dishes, and one ordered rule table for the food emotions. A new emotion or prop is a new line in that table or word list.
+- `application/`: `signals.ts` turns the cart, the conversation and an order the app already holds into mascot events. `mind.ts` holds the current state, shows a reaction for 4.5 s, mutes, naps after 2 minutes. No request is made.
+- `index.ts`: the only entry. It reads `NEXT_PUBLIC_FEATURE_MASCOT` (on for `1` or `true`, otherwise off), loads the UI lazily and wraps it in an error boundary.
+- Priority: credentials, approval, trouble and offline keep Miso still and silent. A food emotion shows over thinking and searching. This differs from the plan's order, which puts busy above a new success, because the owner's brief says only approval, errors and credential screens override food emotions.
+
+Verification: 90 unit tests passed (53 existing, 37 new: domain rules, signals, flag off and on, a thrown mascot error, and import boundaries). Lint, typecheck, static build and 8 browser tests passed.
+
+Facts about the data, for the owner:
+- The seed catalogue has no burger, pizza, ice cream or drink. Vada pav and dabeli get the burger prop. Brain freeze cannot fire on seed data.
+- Spice is known only for a dish that appeared as a chat card in the same session; cart lines carry no spice level. Otherwise the dish is munched without fire.
+- Main, side and dessert are guessed from dish names. A name that matches nothing counts as none of them.
+- Waiting and feast need an order status the app already fetched. No polling is added.
+
+Needed from Agent 2 to switch Miso on in the deployed image (not edited here), before `RUN npm run build` in `Dockerfile`:
+
+```
+ARG NEXT_PUBLIC_FEATURE_MASCOT=
+ENV NEXT_PUBLIC_FEATURE_MASCOT=$NEXT_PUBLIC_FEATURE_MASCOT
+```
