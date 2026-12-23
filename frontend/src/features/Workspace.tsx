@@ -1,5 +1,6 @@
 import { Orders } from "./orders/Orders";
 import { Conversation } from "./chat/Conversation";
+import { Composer } from "./chat/Composer";
 import { useRef, useState, useEffect } from "react";
 import { MapPin, UserRound, RefreshCw } from "lucide-react";
 import { Api } from "@/lib/api";
@@ -24,23 +25,26 @@ export function Workspace({
   profile,
   settings,
   notice,
+  initialCart,
 }: {
   api: Api;
   profile: ProfileView;
   settings: React.ReactNode;
   notice: string;
+  initialCart?: Promise<Cart>;
 }) {
   const {
     cart,
     write,
     refresh,
+    apply,
     disabled: syncing,
     busy,
     error,
     stale,
     status,
     retry,
-  } = useCart(api);
+  } = useCart(api, initialCart);
   const reviewControl = useRef<() => void>(null);
   const [locked, lock] = useState(false);
   const [browse, setBrowse] = useState(false);
@@ -187,13 +191,23 @@ export function Workspace({
           name={name}
           disabled={syncing}
           refresh={refresh}
+          apply={apply}
           lock={lock}
           choose={choose}
           reviewControl={reviewControl}
         />
       )}
-      {cart && (browse || outgoing) && (
+      {!cart && (
+        <>
+          <div className="scroll stack">
+            <h1>What are you craving today?</h1>
+          </div>
+          <Composer send={() => {}} disabled starters />
+        </>
+      )}
+      {cart && (
         <Sheet
+          open={browse || !!outgoing}
           title={outgoing ? "Swap a dish" : "Browse menus"}
           close={() => {
             setBrowse(false);

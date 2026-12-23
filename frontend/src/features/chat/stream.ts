@@ -1,21 +1,7 @@
-import Ajv from "ajv/dist/2020";
-import contracts from "../../lib/generated/events.json";
-import type {
-  StreamEvent,
-  TurnStatus,
-  TurnRequest,
-} from "../../lib/generated/contracts";
+import { eventValid, statusValid } from "../../lib/generated/validators";
+import type { StreamEvent, TurnRequest } from "../../lib/generated/contracts";
 import { Api, Failure } from "../../lib/api";
 
-const validator = new Ajv({ strict: false, validateFormats: false });
-const eventValid = validator.compile<StreamEvent>({
-  ...contracts,
-  $ref: "#/components/schemas/StreamEvent",
-});
-const statusValid = validator.compile<TurnStatus>({
-  ...contracts,
-  $ref: "#/components/schemas/TurnStatus",
-});
 export async function readEvents(
   body: ReadableStream<Uint8Array>,
   turn: string,

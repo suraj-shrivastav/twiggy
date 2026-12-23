@@ -1,5 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { format } from "prettier";
+import Ajv from "ajv/dist/2020.js";
+import standalone from "ajv/dist/standalone/index.js";
 const {
   components: { schemas },
 } = JSON.parse(readFileSync("../backend/contracts/openapi.json", "utf8"));
@@ -67,9 +69,29 @@ function include(name) {
 }
 include("StreamEvent");
 include("TurnStatus");
-const eventsFile = "src/lib/generated/events.json";
-const events = JSON.stringify({ components: { schemas: web } }, null, 2) + "\n";
+// The checks are compiled here, so the browser loads neither Ajv nor the schemas.
+const ajv = new Ajv({
+  strict: false,
+  validateFormats: false,
+  code: { source: true, esm: true },
+  schemas: [{ $id: "web", components: { schemas: web } }],
+});
+const compiled = standalone
+  .default(ajv, {
+    eventValid: "web#/components/schemas/StreamEvent",
+    statusValid: "web#/components/schemas/TurnStatus",
+  })
+  // The one helper Ajv would load at run time, written out here instead.
+  .replace('require("ajv/dist/runtime/ucs2length").default', "ucs2length");
+if (compiled.includes("require("))
+  throw Error("Unsupported Ajv runtime helper");
+const validators =
+  "// Generated from backend/contracts/openapi.json by npm run generate.\n" +
+  compiled +
+  "\nfunction ucs2length(s){let n=0;for(let i=0;i<s.length;n++){const c=s.charCodeAt(i++);" +
+  "if(c>=0xd800&&c<=0xdbff&&i<s.length&&(s.charCodeAt(i)&0xfc00)===0xdc00)i++}return n}\n";
+const validatorsFile = "src/lib/generated/validators.js";
 if (process.argv.includes("--check")) {
-  if (readFileSync(eventsFile, "utf8") !== events)
-    throw Error("Regenerate event schemas");
-} else writeFileSync(eventsFile, events);
+  if (readFileSync(validatorsFile, "utf8") !== validators)
+    throw Error("Regenerate validators");
+} else writeFileSync(validatorsFile, validators);

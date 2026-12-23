@@ -198,11 +198,11 @@ async def reset(body: ResetInput, request: Request, session: WritingSession) -> 
     try:
         await state.auth_provider.update_password(session.access_token, body.password)
     except AuthError as error:
-        await release_password_reset(state.db, session_id)
+        await release_password_reset(state.db, session.principal.actor_id, session_id)
         raise DomainError(ErrorCode.INVALID_ARGUMENT) from error
     except DomainError as error:
         if error.code is ErrorCode.RATE_LIMITED:  # Turned away before it was processed.
-            await release_password_reset(state.db, session_id)
+            await release_password_reset(state.db, session.principal.actor_id, session_id)
         raise
     await revoke_all(state.db, session.principal.actor_id)
     response = Response(status_code=204)
@@ -213,7 +213,9 @@ async def reset(body: ResetInput, request: Request, session: WritingSession) -> 
 @router.post("/auth/logout")
 async def logout(request: Request, response: Response, session: WritingSession) -> SessionState:
     assert session.principal.session_id
-    await revoke_session(request.app.state.db, session.principal.session_id)
+    await revoke_session(
+        request.app.state.db, session.principal.actor_id, session.principal.session_id
+    )
     try:
         await request.app.state.auth_provider.logout(session.access_token)
     except (AuthError, DomainError):

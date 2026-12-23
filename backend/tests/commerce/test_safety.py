@@ -23,7 +23,7 @@ from app.core.contracts import (
 )
 from app.core.errors import DomainError
 from app.core.tokens import issue_external, resolve_bearer
-from app.db.gate import gate
+from app.db.gate import GATE_KEY, gate
 from app.db.import_catalogue import SEED_DIR, import_catalogue
 from app.db.session import Database, Role
 from tests.support.app import anonymous, register, running_app
@@ -48,16 +48,23 @@ async def waiting_on_gate(owner_engine, count):
 
 
 async def queued_behind(owner_engine, change_sql, params, write):
-    """Run `write` while a change to its facts is already queued ahead of it on the gate."""
+    """Run `write` while a change to its facts is already queued ahead of it on the lock."""
+    actor = params.get("a")
+
+    async def lock(connection):
+        if actor:  # One customer's facts: that customer's lock.
+            await gate(connection, actor)
+        else:  # Catalogue facts: exclusive, as the import takes it.
+            await connection.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": GATE_KEY})
 
     async def change():
         async with owner_engine.begin() as connection:
-            await gate(connection)
+            await lock(connection)
             await connection.execute(text(change_sql), params)
 
     async with owner_engine.connect() as holder:
         transaction = await holder.begin()
-        await gate(holder)
+        await lock(holder)
         first = asyncio.create_task(change())
         await waiting_on_gate(owner_engine, 1)
         second = asyncio.create_task(write())
