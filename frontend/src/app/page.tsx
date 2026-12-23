@@ -1,7 +1,11 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Api, message } from "@/lib/api";
-import type { ProfileView, SessionState } from "@/lib/generated/contracts";
+import type {
+  Cart,
+  ProfileView,
+  SessionState,
+} from "@/lib/generated/contracts";
 import { AuthForm } from "@/features/account/AuthForm";
 import { ProfileForm } from "@/features/account/ProfileForm";
 import { TokenPanel } from "@/features/account/TokenPanel";
@@ -13,14 +17,27 @@ type Account = {
   api: Api;
   session: SessionState;
   profile?: ProfileView;
+  // A cart request already on its way, for the workspace's first read.
+  cart?: Promise<Cart>;
+  // Counts preference saves. Each one gives the workspace a fresh start.
+  saves: number;
   callback: string;
 };
+// Only after the session check: a 401 here signs the person out.
+function readCart(api: Api) {
+  const cart = api.request<Cart>("/cart");
+  // The workspace reports a failure when it reads this.
+  cart.catch(() => {});
+  return cart;
+}
 export default function Page() {
   const [unverified, setUnverified] = useState(false);
   const [epoch, setEpoch] = useState(0),
     [account, setAccount] = useState<Account>(),
     [notice, setNotice] = useState(""),
     [error, setError] = useState("");
+  const live = useRef<Account>(undefined),
+    tabs = useRef<BroadcastChannel>(undefined);
   function reload(info = "") {
     setUnverified(false);
     setNotice(info);
@@ -45,51 +62,57 @@ export default function Page() {
       callback = url.searchParams.get("auth") ?? "";
     const channel = new BroadcastChannel("twiggy-session");
     channel.onmessage = () => reload();
-    let current: Account | undefined;
+    tabs.current = channel;
     async function initialize() {
       try {
         const session = await api.session();
-        const profile =
+        const ready =
           session.authenticated &&
           session.profile_complete &&
-          callback !== "reset"
-            ? await api.request<ProfileView>("/profile")
-            : undefined;
+          callback !== "reset";
+        const cart = ready ? readCart(api) : undefined;
+        const profile = ready
+          ? await api.request<ProfileView>("/profile")
+          : undefined;
         if (api.signal.aborted) return;
         if (callback && callback !== "reset") {
           url.searchParams.delete("auth");
           history.replaceState(null, "", url);
         }
-        current = { api, session, profile, callback };
-        setAccount(current);
+        live.current = { api, session, profile, cart, saves: 0, callback };
+        setAccount(live.current);
       } catch (e) {
         if (!api.signal.aborted) setError(message(e));
       }
     }
-    let checks = 0;
+    // Returning to the tab fires several events. One check answers them all.
+    let checking = false;
     async function recheck() {
-      if (!current || document.hidden) return;
-      const check = ++checks;
+      const current = live.current;
+      if (!current || document.hidden || checking) return;
+      checking = true;
       try {
-        const session = await api.session();
+        const [session, profile] = await Promise.all([
+          api.session(),
+          current.profile ? api.request<ProfileView>("/profile") : undefined,
+        ]);
+        // Preferences saved in this tab while the check ran.
+        if (live.current !== current) return;
         if (
           current.session.actor_id !== session.actor_id ||
-          current.session.profile_complete !== session.profile_complete
+          current.session.profile_complete !== session.profile_complete ||
+          (profile &&
+            (profile.revision !== current.profile?.revision ||
+              profile.address?.revision !== current.profile.address?.revision))
         ) {
           reload();
           return;
         }
-        if (current.profile) {
-          const profile = await api.request<ProfileView>("/profile");
-          if (
-            profile.revision !== current.profile.revision ||
-            profile.address?.revision !== current.profile.address?.revision
-          )
-            reload();
-        }
-        if (check === checks) setUnverified(false);
+        setUnverified(false);
       } catch {
-        if (check === checks && !api.signal.aborted) setUnverified(true);
+        if (!api.signal.aborted) setUnverified(true);
+      } finally {
+        checking = false;
       }
     }
     void initialize();
@@ -99,6 +122,8 @@ export default function Page() {
     return () => {
       api.close();
       channel.close();
+      live.current = undefined;
+      tabs.current = undefined;
       document.removeEventListener("visibilitychange", recheck);
       window.removeEventListener("online", recheck);
       window.removeEventListener("pageshow", recheck);
@@ -129,6 +154,21 @@ export default function Page() {
       </main>
     );
   const { api, session, callback, profile } = account;
+  // Later saves keep the session and read only the cart again.
+  function saved(next: ProfileView) {
+    // The first save completes the session, so it restarts like a sign-in.
+    if (!account?.profile) return changed("Preferences saved.");
+    const updated = {
+      ...account,
+      profile: next,
+      cart: readCart(api),
+      saves: account.saves + 1,
+    };
+    live.current = updated;
+    setAccount(updated);
+    setNotice("Preferences saved.");
+    tabs.current?.postMessage("changed");
+  }
   const warning = unverified && (
     <p role="alert">
       Could not verify your session. Check your connection and return to this
@@ -158,11 +198,7 @@ export default function Page() {
   }
   const settings = (
     <>
-      <ProfileForm
-        api={api}
-        profile={profile}
-        saved={() => changed("Preferences saved.")}
-      />
+      <ProfileForm api={api} profile={profile} saved={saved} />
       <TokenPanel api={api} />
       <Button variant="ghost" onClick={logout}>
         Sign out
@@ -174,8 +210,10 @@ export default function Page() {
       <>
         {warning}
         <Workspace
+          key={account.saves}
           api={api}
           profile={profile}
+          initialCart={account.cart}
           settings={settings}
           notice={notice}
         />

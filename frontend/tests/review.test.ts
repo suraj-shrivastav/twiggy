@@ -349,3 +349,151 @@ it("retains the failed write message after the follow-up cart refresh", async ()
   expect(result.current.stale).toBe(false);
   expect(result.current.error).toBe("Cart changed");
 });
+
+it("uses the cart a write returns, without reading it again", async () => {
+  const api = new Api(vi.fn());
+  const request = vi.spyOn(api, "request").mockResolvedValue(cart);
+  const { result } = renderHook(() => useCart(api));
+  await waitFor(() => expect(result.current.stale).toBe(false));
+  const next = { ...cart, cart_version: cart.cart_version + 1 };
+  request.mockResolvedValueOnce(next);
+  await act(async () => {
+    await result.current.write(add(result.current.cart!, "D0001"));
+  });
+  expect(result.current.cart).toEqual(next);
+  expect(result.current.status).toBe("Cart updated.");
+  expect(result.current.disabled).toBe(false);
+  expect(request.mock.calls.map((c) => c[1] ?? "GET")).toEqual(["GET", "POST"]);
+});
+
+it("reads the cart again after an uncertain write and after its repeat", async () => {
+  const api = new Api(vi.fn());
+  const request = vi.spyOn(api, "request").mockResolvedValue(cart);
+  const { result } = renderHook(() => useCart(api));
+  await waitFor(() => expect(result.current.stale).toBe(false));
+  request.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  await act(async () => {
+    await result.current.write(add(result.current.cart!, "D0001"));
+  });
+  expect(request.mock.calls.map((c) => c[1] ?? "GET")).toEqual([
+    "GET",
+    "POST",
+    "GET",
+  ]);
+  expect(result.current.retry).toBeTruthy();
+  await act(async () => {
+    await result.current.write(result.current.retry!);
+  });
+  expect(request.mock.calls.map((c) => c[1] ?? "GET")).toEqual([
+    "GET",
+    "POST",
+    "GET",
+    "POST",
+    "GET",
+  ]);
+  expect(result.current.retry).toBeUndefined();
+});
+
+it("ignores a returned cart older than the one held and reads it again", async () => {
+  const api = new Api(vi.fn());
+  const held = { ...cart, cart_version: 5 };
+  const request = vi.spyOn(api, "request").mockResolvedValue(held);
+  const { result } = renderHook(() => useCart(api));
+  await waitFor(() => expect(result.current.stale).toBe(false));
+  request.mockResolvedValueOnce({ ...held, cart_version: 4 });
+  await act(async () => {
+    await result.current.write(add(result.current.cart!, "D0001"));
+  });
+  expect(request).toHaveBeenCalledTimes(3);
+  expect(result.current.cart).toEqual(held);
+});
+
+it("applies a cart sent by the server and fences an older one", async () => {
+  const api = new Api(vi.fn());
+  const request = vi.spyOn(api, "request").mockResolvedValue(cart);
+  const { result } = renderHook(() => useCart(api));
+  await waitFor(() => expect(result.current.stale).toBe(false));
+  const next = { ...cart, cart_version: cart.cart_version + 1 } as Cart;
+  act(() => {
+    expect(result.current.apply(next)).toBe(next);
+  });
+  expect(result.current.cart).toBe(next);
+  act(() => {
+    expect(result.current.apply(cart as Cart)).toBeUndefined();
+  });
+  expect(result.current.cart).toBe(next);
+  expect(request).toHaveBeenCalledTimes(1);
+});
+
+it("answers the events of one tab return with one background read", async () => {
+  const api = new Api(vi.fn());
+  const request = vi.spyOn(api, "request").mockResolvedValue(cart);
+  const { result } = renderHook(() => useCart(api));
+  await waitFor(() => expect(result.current.stale).toBe(false));
+  let arrive!: (c: Cart) => void;
+  request.mockReturnValueOnce(new Promise((resolve) => (arrive = resolve)));
+  act(() => {
+    fireEvent(document, new Event("visibilitychange"));
+    fireEvent(window, new Event("pageshow"));
+  });
+  expect(request).toHaveBeenCalledTimes(2);
+  expect(result.current.disabled).toBe(false);
+  await act(async () => arrive({ ...cart, cart_version: 9 } as Cart));
+  expect(result.current.cart?.cart_version).toBe(9);
+});
+
+it("starts the profile and the cart together, after the session", async () => {
+  const order: string[] = [];
+  let sessionDone = false;
+  vi.spyOn(Api.prototype, "session").mockImplementation(async () => {
+    order.push("/session");
+    await Promise.resolve();
+    sessionDone = true;
+    return session;
+  });
+  let profileArrives!: (p: ProfileView) => void;
+  vi.spyOn(Api.prototype, "request").mockImplementation(async (path) => {
+    expect(sessionDone).toBe(true);
+    order.push(path);
+    if (path === "/profile")
+      return new Promise((resolve) => (profileArrives = resolve));
+    return cart;
+  });
+  render(createElement(Page));
+  await waitFor(() => expect(order).toEqual(["/session", "/cart", "/profile"]));
+  await act(async () => profileArrives(profile));
+  expect(await screen.findByLabelText("Message Genie")).toBeTruthy();
+  await waitFor(() => expect(screen.getByText(/Order cap/)).toBeTruthy());
+  expect(order.filter((p) => p === "/cart")).toHaveLength(1);
+});
+
+it("saves preferences in place and reads only the cart again", async () => {
+  HTMLDialogElement.prototype.showModal ??= () => {};
+  HTMLDialogElement.prototype.close ??= () => {};
+  mountPage();
+  const session = vi.mocked(Api.prototype.session);
+  const request = vi.mocked(Api.prototype.request);
+  fireEvent.click(await screen.findByRole("button", { name: /^Profile/ }));
+  await screen.findByText("Save preferences");
+  session.mockClear();
+  request.mockClear();
+  request.mockImplementation(async (path, method) =>
+    path === "/profile" && method === "PUT"
+      ? { ...profile, revision: 2, city: "Mumbai", address: null }
+      : path === "/profile"
+        ? profile
+        : cart,
+  );
+  await act(async () => {
+    fireEvent.click(screen.getByText("Save preferences"));
+  });
+  expect(await screen.findByText("Preferences saved.")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Profile, Mumbai" })).toBeTruthy();
+  expect(screen.queryByText("Save preferences")).toBeNull();
+  expect(session).not.toHaveBeenCalled();
+  expect(
+    request.mock.calls
+      .map((c) => (c[1] ?? "GET") + " " + c[0])
+      .filter((c) => !c.includes("/menu")),
+  ).toEqual(["PUT /profile", "GET /cart"]);
+});

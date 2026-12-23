@@ -6,10 +6,9 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 import httpx2
-from mcp import Client
-from mcp.client.streamable_http import streamable_http_client
 
 from app.connectors.llm import Completion, ToolCall, Usage
+from app.genie.tool_client import http_connect
 from tests.support.app import register, running_app
 from tests.support.commerce import Clock
 
@@ -99,19 +98,10 @@ async def chatting(database_url, owner_engine, profile=None):
         app.state.commerce.clock = Clock()
         llm = ScriptedLlm()
 
-        @asynccontextmanager
-        async def connect(token: str):
-            async with httpx2.AsyncClient(
-                transport=httpx2.ASGITransport(app=app),
-                base_url="http://localhost:8000",
-                headers={"authorization": f"Bearer {token}"},
-            ) as client:
-                transport = streamable_http_client("http://localhost:8000/mcp", http_client=client)
-                async with Client(transport, mode="auto") as mcp:
-                    yield mcp
-
         app.state.genie.llm = llm
-        app.state.genie.connect = connect
+        app.state.genie.connect = http_connect(
+            "http://localhost:8000/mcp", httpx2.ASGITransport(app=app)
+        )
         async with app.state.mcp.lifespan():
             headers = await register(app, http)
             saved = await http.put("/api/profile", json=profile or PROFILE, headers=headers)

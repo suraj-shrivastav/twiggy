@@ -7,6 +7,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, FastAPI, Request
 from pydantic import StringConstraints, model_validator
 from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.api.deps import Session, WritingSession
 from app.commerce.geo import haversine_km
@@ -19,6 +20,7 @@ from app.commerce.profile import (
     write_profile,
 )
 from app.core.contracts import Aliases, Allergen, City, Diet, ErrorCode, Paise, Strict
+from app.core.crypto import Secrets
 from app.core.errors import DomainError
 from app.core.tokens import gated, issue_external, list_external, revoke_external
 from app.db.session import Role
@@ -95,32 +97,38 @@ class Nothing(Strict):
 
 async def read_profile(app: FastAPI, actor: uuid.UUID) -> ProfileView | None:
     async with app.state.db.transaction(Role.ACTOR, actor) as tx:
-        row = (
-            await tx.execute(
-                text(
-                    "SELECT city, diet, allergens, default_budget_paise, version "
-                    "FROM twiggy.profiles "
-                    "WHERE actor_id = :a"
-                ),
-                {"a": actor},
-            )
-        ).first()
-        if row is None:
-            return None
-        address = (
-            await tx.execute(
-                text(
-                    "SELECT a.label, a.city, a.address_detail, a.lat, a.lng, a.version, "
-                    "c.anchor_lat, c.anchor_lng FROM twiggy.addresses a "
-                    "JOIN twiggy.cities c ON c.name = a.city "
-                    "WHERE a.actor_id = :a AND a.is_default AND a.archived_at IS NULL"
-                ),
-                {"a": actor},
-            )
-        ).first()
+        return await profile_view(tx, app.state.secrets, actor)
+
+
+async def profile_view(
+    tx: AsyncConnection, secrets: Secrets, actor: uuid.UUID
+) -> ProfileView | None:
+    row = (
+        await tx.execute(
+            text(
+                "SELECT city, diet, allergens, default_budget_paise, version "
+                "FROM twiggy.profiles "
+                "WHERE actor_id = :a"
+            ),
+            {"a": actor},
+        )
+    ).first()
+    if row is None:
+        return None
+    address = (
+        await tx.execute(
+            text(
+                "SELECT a.label, a.city, a.address_detail, a.lat, a.lng, a.version, "
+                "c.anchor_lat, c.anchor_lng FROM twiggy.addresses a "
+                "JOIN twiggy.cities c ON c.name = a.city "
+                "WHERE a.actor_id = :a AND a.is_default AND a.archived_at IS NULL"
+            ),
+            {"a": actor},
+        )
+    ).first()
     view = None
     if address:
-        street, locality = read_street(app.state.secrets, address.address_detail)
+        street, locality = read_street(secrets, address.address_detail)
         distance = haversine_km(address.lat, address.lng, address.anchor_lat, address.anchor_lng)
         view = AddressView(
             label=address.label,
@@ -166,7 +174,7 @@ async def put_profile(body: ProfileInput, request: Request, session: WritingSess
                 body.address.locality,
             )
         await ensure_personal_cart(tx, actor)
-    profile = await read_profile(request.app, actor)
+        profile = await profile_view(tx, request.app.state.secrets, actor)
     assert profile
     return profile
 

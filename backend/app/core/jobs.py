@@ -30,16 +30,16 @@ async def advance_due_orders(
     async with db.transaction(Role.WORKER) as tx:
         found = await tx.execute(
             text(
-                f"SELECT id FROM twiggy.orders WHERE {due} "  # noqa: S608
+                f"SELECT id, owner_id FROM twiggy.orders WHERE {due} "  # noqa: S608
                 "ORDER BY next_action_at, id LIMIT :n"
             ),
             {"now": now, "n": BATCH},
         )
-        order_ids = [row.id for row in found]
+        targets = [(row.id, row.owner_id) for row in found]
     advanced = 0
-    for order_id in order_ids:
+    for order_id, owner_id in targets:
         async with db.transaction(Role.WORKER) as tx:
-            await gate(tx)
+            await gate(tx, owner_id)
             row = (
                 await tx.execute(
                     text(f"SELECT * FROM twiggy.orders WHERE id = :o AND {due}"),  # noqa: S608

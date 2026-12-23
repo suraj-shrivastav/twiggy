@@ -122,3 +122,18 @@ it("does not claim the history is empty while a refresh is running", async () =>
   expect(screen.getByRole("status")).toBeTruthy();
   expect(screen.queryByText("No orders yet.")).toBeNull();
 });
+
+it("shows the last history at once when reopened, while it is read again", async () => {
+  const { request, show } = start();
+  request
+    .mockResolvedValueOnce({ ...historyPage, next_cursor: null })
+    .mockReturnValueOnce(new Promise(() => {}));
+  const first = show();
+  const label = "View order " + historyPage.orders[0].order_id;
+  await screen.findByRole("button", { name: label });
+  first.unmount();
+  show();
+  expect(screen.getByRole("button", { name: label })).toBeTruthy();
+  await screen.findByRole("status");
+  expect(request).toHaveBeenCalledTimes(2);
+});
