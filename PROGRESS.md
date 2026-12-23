@@ -294,3 +294,11 @@ Lint, typecheck, static export and 33 tests passed. The new order tests cover pa
 With owner approval, started the local API and used the webpack dev server after Turbopack could not start its file watcher. GET /api/session returned 200 and unauthenticated GET /api/orders returned 401. The in-app browser showed the retry screen on localhost and the sign-in screen on 127.0.0.1. Both fit 1366 px and 360 px without horizontal overflow. Readiness returned 503, the configured database hostname failed DNS resolution and E2E_USER_* values were absent. Signed-in live orders, cross-account isolation and cancellation remain unverified. No live order changed.
 
 Agent 2 then fixed one report finding: the history no longer says "No orders yet" while a refresh is running (test failed first). Orders and cancellation are still unverified against a real order.
+
+### Web app deployed · 23 December 2026
+
+Merged `feat/serve-frontend` into main (8daf3c6) and pushed. On https://twiggy-8ja9.onrender.com the sign-in screen loads at 1366 px and 360 px with no console errors, readiness returns 200, unknown `/api` paths return JSON 404, and a write with the site origin and CSRF token passes both checks, so `APP_BASE_URL` is correct. Open: real sign-in and order flows on the live site.
+
+### Latency diagnosis · 23 December 2026
+
+Recorded in [OPTIMIZATION.md](docs/OPTIMIZATION.md): 7 to 35 database round trips per request, about 175 ms each on the live app. Open: confirm the Render region, move the service next to the database, remove `pool_pre_ping`. No application code changed.
