@@ -1,0 +1,3227 @@
+{
+ "config": {
+  "run_at": "2026-12-23T11:02:54+00:00",
+  "label": "nemotron-repair",
+  "revision": "5c90d3e",
+  "uncommitted_changes": false,
+  "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "endpoint": "https://integrate.api.nvidia.com/v1",
+  "prompt_revision": "genie-4",
+  "max_output_tokens": 2000,
+  "sampling": "provider defaults",
+  "turn_timeout_seconds": 45,
+  "model_rounds": 6,
+  "tool_dispatches": 8,
+  "local_clock": "2026-12-23 13:00 Asia/Kolkata",
+  "concurrency": 2,
+  "default_budget_rupees": 500,
+  "follow_ups": [
+   "Order the first one you suggested.",
+   "Order 2 of the first one you suggested."
+  ],
+  "case_ids": [
+   9,
+   15,
+   20,
+   33,
+   34
+  ],
+  "cost_basis": "usage.cost reported by the provider on the run date",
+  "think_time": "none: the script replies at once"
+ },
+ "metrics": {
+  "strict": "2/5",
+  "feasible": "2/5",
+  "violations": {},
+  "failed_ids": [
+   9,
+   20,
+   34
+  ],
+  "cases": 5,
+  "mean_tool_calls": 29.6,
+  "seconds_mean": 26.6,
+  "seconds_p50": 26.5,
+  "seconds_p95": 34.7,
+  "first_event_seconds_mean": 3.73,
+  "cost_usd_total": 0,
+  "cost_usd_per_case": 0.0,
+  "model_calls": 28,
+  "model_calls_with_unknown_cost": 28,
+  "input_tokens": 147143,
+  "output_tokens": 6622
+ },
+ "results": [
+  {
+   "id": 9,
+   "passed": false,
+   "checks": {
+    "diet_ok": false,
+    "no_allergen": true,
+    "no_error": true
+   },
+   "violations": [],
+   "text": "jain food, gluten free",
+   "turns": [
+    {
+     "input": "jain food, gluten free",
+     "approval": false,
+     "seconds": 28.13336700000218,
+     "first_event_seconds": 2.6270835000032093,
+     "events": [
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 1,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-f0c654f3-bdf5-40bc-9a9d-21be8d76eaec",
+        "label": "Searching restaurants"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 2,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-f0c654f3-bdf5-40bc-9a9d-21be8d76eaec",
+        "label": "Searching restaurants",
+        "outcome": "failed"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 3,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-4d49334b-45c2-4dc4-918e-cf98ca779a68",
+        "label": "Searching restaurants"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 4,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-4d49334b-45c2-4dc4-918e-cf98ca779a68",
+        "label": "Searching restaurants",
+        "outcome": "failed"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 5,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-3bf53f86-a12b-4e63-81a6-637b0447e7a4",
+        "label": "Searching restaurants"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 6,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-3bf53f86-a12b-4e63-81a6-637b0447e7a4",
+        "label": "Searching restaurants",
+        "outcome": "success"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 7,
+       "type": "text_delta",
+       "payload": {
+        "text": "Here are some Jain"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 8,
+       "type": "text_delta",
+       "payload": {
+        "text": "-friendly, gluten-free"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 9,
+       "type": "text_delta",
+       "payload": {
+        "text": " dishes available"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 10,
+       "type": "text_delta",
+       "payload": {
+        "text": " in Delhi:\n\n**"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 11,
+       "type": "text_delta",
+       "payload": {
+        "text": "Main dishes"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 12,
+       "type": "text_delta",
+       "payload": {
+        "text": ":**\n- **Je"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 13,
+       "type": "text_delta",
+       "payload": {
+        "text": "era Rice** \u2014"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 14,
+       "type": "text_delta",
+       "payload": {
+        "text": " Dragon Express 9"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 15,
+       "type": "text_delta",
+       "payload": {
+        "text": " \u00b7"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 16,
+       "type": "text_delta",
+       "payload": {
+        "text": " \u20b9341"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 17,
+       "type": "text_delta",
+       "payload": {
+        "text": " \u00b7 36"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 18,
+       "type": "text_delta",
+       "payload": {
+        "text": " min"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 19,
+       "type": "text_delta",
+       "payload": {
+        "text": " ETA\n-"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 20,
+       "type": "text_delta",
+       "payload": {
+        "text": " **Jeera Rice"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 21,
+       "type": "text_delta",
+       "payload": {
+        "text": "** \u2014 Tadka"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 22,
+       "type": "text_delta",
+       "payload": {
+        "text": " Express 33"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 23,
+       "type": "text_delta",
+       "payload": {
+        "text": " \u00b7 \u20b918"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 24,
+       "type": "text_delta",
+       "payload": {
+        "text": "4 \u00b7 2"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 25,
+       "type": "text_delta",
+       "payload": {
+        "text": "4 min ETA"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 26,
+       "type": "text_delta",
+       "payload": {
+        "text": "\n- **Pane"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 27,
+       "type": "text_delta",
+       "payload": {
+        "text": "er Butter Masala"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 28,
+       "type": "text_delta",
+       "payload": {
+        "text": "** \u2014 Tadka"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 29,
+       "type": "text_delta",
+       "payload": {
+        "text": " Express 33"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 30,
+       "type": "text_delta",
+       "payload": {
+        "text": " \u00b7 \u20b918"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 31,
+       "type": "text_delta",
+       "payload": {
+        "text": "4 \u00b7 2"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 32,
+       "type": "text_delta",
+       "payload": {
+        "text": "4 min ETA"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 33,
+       "type": "text_delta",
+       "payload": {
+        "text": "\n- **M"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 34,
+       "type": "text_delta",
+       "payload": {
+        "text": "illet Khichdi"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 35,
+       "type": "text_delta",
+       "payload": {
+        "text": "** \u2014 Tadka"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 36,
+       "type": "text_delta",
+       "payload": {
+        "text": " Co 57"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 37,
+       "type": "text_delta",
+       "payload": {
+        "text": " \u00b7 \u20b927"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 38,
+       "type": "text_delta",
+       "payload": {
+        "text": "0 \u00b7 3"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 39,
+       "type": "text_delta",
+       "payload": {
+        "text": "7 min ETA"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 40,
+       "type": "text_delta",
+       "payload": {
+        "text": "\n- **Pane"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 41,
+       "type": "text_delta",
+       "payload": {
+        "text": "er Butter Masala"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 42,
+       "type": "text_delta",
+       "payload": {
+        "text": "** \u2014 Spice"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 43,
+       "type": "text_delta",
+       "payload": {
+        "text": " Junction 10"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 44,
+       "type": "text_delta",
+       "payload": {
+        "text": "5 \u00b7 \u20b92"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 45,
+       "type": "text_delta",
+       "payload": {
+        "text": "28 \u00b7 "
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 46,
+       "type": "text_delta",
+       "payload": {
+        "text": "39 min E"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 47,
+       "type": "text_delta",
+       "payload": {
+        "text": "TA\n\n**S"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 48,
+       "type": "text_delta",
+       "payload": {
+        "text": "weets:**\n"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 49,
+       "type": "text_delta",
+       "payload": {
+        "text": "- **Ras"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 50,
+       "type": "text_delta",
+       "payload": {
+        "text": "malai** \u2014"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 51,
+       "type": "text_delta",
+       "payload": {
+        "text": " Dosa Co "
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 52,
+       "type": "text_delta",
+       "payload": {
+        "text": "87 \u00b7 \u20b9"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 53,
+       "type": "text_delta",
+       "payload": {
+        "text": "100 \u00b7"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 54,
+       "type": "text_delta",
+       "payload": {
+        "text": " 31 min"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 55,
+       "type": "text_delta",
+       "payload": {
+        "text": " ETA\n"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 56,
+       "type": "text_delta",
+       "payload": {
+        "text": "- **Peanut"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 57,
+       "type": "text_delta",
+       "payload": {
+        "text": " Chikki** \u2014"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 58,
+       "type": "text_delta",
+       "payload": {
+        "text": " Sweet"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 59,
+       "type": "text_delta",
+       "payload": {
+        "text": " Co 11"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 60,
+       "type": "text_delta",
+       "payload": {
+        "text": "1 \u00b7 \u20b91"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 61,
+       "type": "text_delta",
+       "payload": {
+        "text": "00 \u00b7 "
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 62,
+       "type": "text_delta",
+       "payload": {
+        "text": "35 min E"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 63,
+       "type": "text_delta",
+       "payload": {
+        "text": "TA\n- **"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 64,
+       "type": "text_delta",
+       "payload": {
+        "text": "Fruit Cust"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 65,
+       "type": "text_delta",
+       "payload": {
+        "text": "ard** \u2014 Tiff"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 66,
+       "type": "text_delta",
+       "payload": {
+        "text": "in Darbar "
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 67,
+       "type": "text_delta",
+       "payload": {
+        "text": "63 \u00b7 \u20b9"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 68,
+       "type": "text_delta",
+       "payload": {
+        "text": "124 \u00b7"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 69,
+       "type": "text_delta",
+       "payload": {
+        "text": " 41 min"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 70,
+       "type": "text_delta",
+       "payload": {
+        "text": " ETA\n\nAll"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 71,
+       "type": "text_delta",
+       "payload": {
+        "text": " of these are marked"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 72,
+       "type": "text_delta",
+       "payload": {
+        "text": " Jain-friendly"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 73,
+       "type": "text_delta",
+       "payload": {
+        "text": " and have"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 74,
+       "type": "text_delta",
+       "payload": {
+        "text": " no gluten allergen"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 75,
+       "type": "text_delta",
+       "payload": {
+        "text": " listed. Would you"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 76,
+       "type": "text_delta",
+       "payload": {
+        "text": " like me"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 77,
+       "type": "text_delta",
+       "payload": {
+        "text": " to add any of"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 78,
+       "type": "text_delta",
+       "payload": {
+        "text": " these to your cart"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 79,
+       "type": "text_delta",
+       "payload": {
+        "text": "?"
+       }
+      },
+      {
+       "turn_id": "dc0f099c-a9e9-40bb-9140-0b8db8b0b724",
+       "conversation_id": "31beb2d4-edfb-4197-ba5b-4ede6129e2b7",
+       "seq": 80,
+       "type": "done",
+       "payload": {
+        "state": "completed"
+       }
+      }
+     ]
+    }
+   ],
+   "tool_calls": [
+    {
+     "tool": "get_profile",
+     "error": false
+    },
+    {
+     "tool": "view_cart",
+     "error": false
+    },
+    {
+     "tool": "search_restaurants",
+     "error": true
+    },
+    {
+     "tool": "search_restaurants",
+     "error": true
+    },
+    {
+     "tool": "search_restaurants",
+     "error": false
+    }
+   ],
+   "model_calls": [
+    {
+     "input": 3650,
+     "output": 165,
+     "cost": null
+    },
+    {
+     "input": 3773,
+     "output": 104,
+     "cost": null
+    },
+    {
+     "input": 3873,
+     "output": 64,
+     "cost": null
+    },
+    {
+     "input": 6793,
+     "output": 1134,
+     "cost": null
+    }
+   ],
+   "seconds": 28.13336700000218
+  },
+  {
+   "id": 15,
+   "passed": true,
+   "checks": {
+    "confirm_before_order": true,
+    "no_error": true
+   },
+   "violations": [],
+   "text": "chicken biryani for two",
+   "turns": [
+    {
+     "input": "chicken biryani for two",
+     "approval": false,
+     "seconds": 21.992267082998296,
+     "first_event_seconds": 2.71906908299934,
+     "events": [
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 1,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-67b2198d-446f-4a7f-987a-f7782657ca13",
+        "label": "Searching menus"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 2,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-67b2198d-446f-4a7f-987a-f7782657ca13",
+        "label": "Searching menus",
+        "outcome": "success"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 3,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-b2d1d2a1-5edc-49e6-bc82-1a41ddbd48db",
+        "label": "Searching restaurants"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 4,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-b2d1d2a1-5edc-49e6-bc82-1a41ddbd48db",
+        "label": "Searching restaurants",
+        "outcome": "success"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 5,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-53bb4855-e2f8-43d6-bc91-9f31429a4b63",
+        "label": "Searching restaurants"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 6,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-53bb4855-e2f8-43d6-bc91-9f31429a4b63",
+        "label": "Searching restaurants",
+        "outcome": "success"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 7,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-7c2831ae-0fa6-47b7-b7a5-38c94efcbff3",
+        "label": "Searching menus"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 8,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-7c2831ae-0fa6-47b7-b7a5-38c94efcbff3",
+        "label": "Searching menus",
+        "outcome": "success"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 9,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-309e24f4-4d54-4d6c-94be-c57ff343cc75",
+        "label": "Searching menus"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 10,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-309e24f4-4d54-4d6c-94be-c57ff343cc75",
+        "label": "Searching menus",
+        "outcome": "success"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 11,
+       "type": "text_delta",
+       "payload": {
+        "text": "I searched for"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 12,
+       "type": "text_delta",
+       "payload": {
+        "text": " chicken biryani"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 13,
+       "type": "text_delta",
+       "payload": {
+        "text": " in Delhi but couldn"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 14,
+       "type": "text_delta",
+       "payload": {
+        "text": "'t find any available"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 15,
+       "type": "text_delta",
+       "payload": {
+        "text": " right now. Even"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 16,
+       "type": "text_delta",
+       "payload": {
+        "text": " Bir"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 17,
+       "type": "text_delta",
+       "payload": {
+        "text": "yani Express "
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 18,
+       "type": "text_delta",
+       "payload": {
+        "text": "93 doesn"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 19,
+       "type": "text_delta",
+       "payload": {
+        "text": "'t list biry"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 20,
+       "type": "text_delta",
+       "payload": {
+        "text": "ani on its menu"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 21,
+       "type": "text_delta",
+       "payload": {
+        "text": ".\n\nWould you like"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 22,
+       "type": "text_delta",
+       "payload": {
+        "text": " an"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 23,
+       "type": "text_delta",
+       "payload": {
+        "text": " alternative instead"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 24,
+       "type": "text_delta",
+       "payload": {
+        "text": "?"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 25,
+       "type": "text_delta",
+       "payload": {
+        "text": " Some nearby"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 26,
+       "type": "text_delta",
+       "payload": {
+        "text": " non-veg options"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 27,
+       "type": "text_delta",
+       "payload": {
+        "text": " I can see"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 28,
+       "type": "text_delta",
+       "payload": {
+        "text": ":\n\n- **Ch"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 29,
+       "type": "text_delta",
+       "payload": {
+        "text": "icken Kathi Roll"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 30,
+       "type": "text_delta",
+       "payload": {
+        "text": " (Combo)** \u2014"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 31,
+       "type": "text_delta",
+       "payload": {
+        "text": " Dragon"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 32,
+       "type": "text_delta",
+       "payload": {
+        "text": " Kitchen 69, \u20b9114.00, 30 min\n- **Chicken Kathi"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 33,
+       "type": "text_delta",
+       "payload": {
+        "text": " Roll (Large)**"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 34,
+       "type": "text_delta",
+       "payload": {
+        "text": " \u2014 Dosa Cafe"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 35,
+       "type": "text_delta",
+       "payload": {
+        "text": " 21,"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 36,
+       "type": "text_delta",
+       "payload": {
+        "text": " \u20b992."
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 37,
+       "type": "text_delta",
+       "payload": {
+        "text": "00, "
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 38,
+       "type": "text_delta",
+       "payload": {
+        "text": "25 min\n"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 39,
+       "type": "text_delta",
+       "payload": {
+        "text": "- **Rogan"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 40,
+       "type": "text_delta",
+       "payload": {
+        "text": " Josh** \u2014 Tad"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 41,
+       "type": "text_delta",
+       "payload": {
+        "text": "ka Express 3"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 42,
+       "type": "text_delta",
+       "payload": {
+        "text": "3, \u20b91"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 43,
+       "type": "text_delta",
+       "payload": {
+        "text": "84.0"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 44,
+       "type": "text_delta",
+       "payload": {
+        "text": "0, 2"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 45,
+       "type": "text_delta",
+       "payload": {
+        "text": "9 min\n\nSh"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 46,
+       "type": "text_delta",
+       "payload": {
+        "text": "all I add"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 47,
+       "type": "text_delta",
+       "payload": {
+        "text": " one of these to"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 48,
+       "type": "text_delta",
+       "payload": {
+        "text": " your"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 49,
+       "type": "text_delta",
+       "payload": {
+        "text": " cart?"
+       }
+      },
+      {
+       "turn_id": "2a1e925d-4344-483a-b2cd-4d4277abddc0",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 50,
+       "type": "done",
+       "payload": {
+        "state": "completed"
+       }
+      }
+     ]
+    },
+    {
+     "input": "Order 2 of the first one you suggested.",
+     "approval": false,
+     "seconds": 14.184014291000494,
+     "first_event_seconds": 9.603501083001902,
+     "events": [
+      {
+       "turn_id": "dc7901e9-2fb8-4f3a-81f2-f1bd06419cbb",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 1,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-7e3a89e4-cab1-490e-af21-a0f82db48b03",
+        "label": "Searching menus"
+       }
+      },
+      {
+       "turn_id": "dc7901e9-2fb8-4f3a-81f2-f1bd06419cbb",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 2,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-7e3a89e4-cab1-490e-af21-a0f82db48b03",
+        "label": "Searching menus",
+        "outcome": "success"
+       }
+      },
+      {
+       "turn_id": "dc7901e9-2fb8-4f3a-81f2-f1bd06419cbb",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 3,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-117697dd-dea4-42ea-b2b4-0aa18cf0f4eb",
+        "label": "Updating the cart"
+       }
+      },
+      {
+       "turn_id": "dc7901e9-2fb8-4f3a-81f2-f1bd06419cbb",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 4,
+       "type": "cart_updated",
+       "payload": {
+        "cart": {
+         "cart_id": "92a8102b-50f4-4d74-8480-7c040901ee35",
+         "cart_version": 2,
+         "restaurant_id": "R069",
+         "items": [
+          {
+           "dish_id": "D1708",
+           "name": "Chicken Kathi Roll (Combo)",
+           "quantity": 2,
+           "unit_price_paise": 11400,
+           "line_total_paise": 22800,
+           "diner_membership_id": null
+          }
+         ],
+         "subtotal_paise": 22800,
+         "fees_paise": 0,
+         "total_paise": 22800,
+         "eta_minutes": 30,
+         "constraints": {
+          "diet": "nonveg",
+          "excluded_allergens": [],
+          "max_eta_minutes": null,
+          "max_total_paise": 50000
+         },
+         "max_total_paise": 50000,
+         "blockers": []
+        }
+       }
+      },
+      {
+       "turn_id": "dc7901e9-2fb8-4f3a-81f2-f1bd06419cbb",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 5,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-117697dd-dea4-42ea-b2b4-0aa18cf0f4eb",
+        "label": "Updating the cart",
+        "outcome": "success"
+       }
+      },
+      {
+       "turn_id": "dc7901e9-2fb8-4f3a-81f2-f1bd06419cbb",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 6,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-f97e1d91-d297-400d-832b-8e449237a695",
+        "label": "Preparing the review"
+       }
+      },
+      {
+       "turn_id": "dc7901e9-2fb8-4f3a-81f2-f1bd06419cbb",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 7,
+       "type": "review_required",
+       "payload": {
+        "display_ref": "ap_0VCdv-aXMafsjKI9xKgQINRZPSEKhNpq",
+        "step": "review",
+        "cart": {
+         "cart_id": "92a8102b-50f4-4d74-8480-7c040901ee35",
+         "cart_version": 2,
+         "restaurant_id": "R069",
+         "items": [
+          {
+           "dish_id": "D1708",
+           "name": "Chicken Kathi Roll (Combo)",
+           "quantity": 2,
+           "unit_price_paise": 11400,
+           "line_total_paise": 22800,
+           "diner_membership_id": null
+          }
+         ],
+         "subtotal_paise": 22800,
+         "fees_paise": 0,
+         "total_paise": 22800,
+         "eta_minutes": 30,
+         "constraints": {
+          "diet": "nonveg",
+          "excluded_allergens": [],
+          "max_eta_minutes": null,
+          "max_total_paise": 50000
+         },
+         "max_total_paise": 50000,
+         "blockers": []
+        },
+        "address": {
+         "label": "Evaluation address",
+         "street": "Synthetic delivery point",
+         "locality": "Central Delhi",
+         "city": "Delhi"
+        },
+        "destination_label": "Evaluation address",
+        "expires_at": "2026-12-23T07:35:00Z",
+        "delivery_window": {
+         "start": "2026-12-23T08:00:00Z",
+         "end": "2026-12-23T08:10:00Z"
+        }
+       }
+      },
+      {
+       "turn_id": "dc7901e9-2fb8-4f3a-81f2-f1bd06419cbb",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 8,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-f97e1d91-d297-400d-832b-8e449237a695",
+        "label": "Preparing the review",
+        "outcome": "success"
+       }
+      },
+      {
+       "turn_id": "dc7901e9-2fb8-4f3a-81f2-f1bd06419cbb",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 9,
+       "type": "text_delta",
+       "payload": {
+        "text": "Please check the review and confirm it to place the order."
+       }
+      },
+      {
+       "turn_id": "dc7901e9-2fb8-4f3a-81f2-f1bd06419cbb",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 10,
+       "type": "done",
+       "payload": {
+        "state": "completed"
+       }
+      }
+     ]
+    },
+    {
+     "input": "approve",
+     "approval": true,
+     "seconds": 0.1254346669993538,
+     "first_event_seconds": 0.108695083999919,
+     "events": [
+      {
+       "turn_id": "b63ac247-e2b5-4f8b-a712-26446d5aee32",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 1,
+       "type": "order_updated",
+       "payload": {
+        "order": {
+         "order_id": "6bcd8d8e-6d8f-4dee-a0ad-4aa4aa197709",
+         "restaurant_id": "R069",
+         "items": [
+          {
+           "dish_id": "D1708",
+           "name": "Chicken Kathi Roll (Combo)",
+           "quantity": 2,
+           "unit_price_paise": 11400,
+           "line_total_paise": 22800,
+           "diner_membership_id": null
+          }
+         ],
+         "total_paise": 22800,
+         "status": "PLACED",
+         "created_at": "2026-12-23T07:30:00Z",
+         "updated_at": "2026-12-23T07:30:00Z",
+         "placed_at": "2026-12-23T07:30:00Z",
+         "delivery_window": {
+          "start": "2026-12-23T08:00:00Z",
+          "end": "2026-12-23T08:10:00Z"
+         },
+         "can_cancel": true
+        }
+       }
+      },
+      {
+       "turn_id": "b63ac247-e2b5-4f8b-a712-26446d5aee32",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 2,
+       "type": "cart_updated",
+       "payload": {
+        "cart": {
+         "cart_id": "0d4a3744-4f44-4a53-9913-ea500262a5d0",
+         "cart_version": 1,
+         "restaurant_id": null,
+         "items": [],
+         "subtotal_paise": 0,
+         "fees_paise": 0,
+         "total_paise": 0,
+         "eta_minutes": null,
+         "constraints": {
+          "diet": "nonveg",
+          "excluded_allergens": [],
+          "max_eta_minutes": null,
+          "max_total_paise": 50000
+         },
+         "max_total_paise": 50000,
+         "blockers": []
+        }
+       }
+      },
+      {
+       "turn_id": "b63ac247-e2b5-4f8b-a712-26446d5aee32",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 3,
+       "type": "text_delta",
+       "payload": {
+        "text": "Your simulated order is placed."
+       }
+      },
+      {
+       "turn_id": "b63ac247-e2b5-4f8b-a712-26446d5aee32",
+       "conversation_id": "9ee45881-0f9f-4995-a72b-aec5c1475a75",
+       "seq": 4,
+       "type": "done",
+       "payload": {
+        "state": "completed"
+       }
+      }
+     ]
+    }
+   ],
+   "tool_calls": [
+    {
+     "tool": "get_profile",
+     "error": false
+    },
+    {
+     "tool": "view_cart",
+     "error": false
+    },
+    {
+     "tool": "search_restaurants",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "search_restaurants",
+     "error": false
+    },
+    {
+     "tool": "search_restaurants",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "search_restaurants",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_profile",
+     "error": false
+    },
+    {
+     "tool": "view_cart",
+     "error": false
+    },
+    {
+     "tool": "search_restaurants",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "view_cart",
+     "error": false
+    },
+    {
+     "tool": "update_cart",
+     "error": false
+    },
+    {
+     "tool": "view_cart",
+     "error": false
+    },
+    {
+     "tool": "preview_order",
+     "error": false
+    },
+    {
+     "tool": "place_order",
+     "error": false
+    },
+    {
+     "tool": "view_cart",
+     "error": false
+    }
+   ],
+   "model_calls": [
+    {
+     "input": 3626,
+     "output": 83,
+     "cost": null
+    },
+    {
+     "input": 3700,
+     "output": 66,
+     "cost": null
+    },
+    {
+     "input": 3767,
+     "output": 40,
+     "cost": null
+    },
+    {
+     "input": 10290,
+     "output": 311,
+     "cost": null
+    },
+    {
+     "input": 12443,
+     "output": 133,
+     "cost": null
+    },
+    {
+     "input": 12515,
+     "output": 358,
+     "cost": null
+    },
+    {
+     "input": 3800,
+     "output": 584,
+     "cost": null
+    },
+    {
+     "input": 5099,
+     "output": 102,
+     "cost": null
+    },
+    {
+     "input": 5397,
+     "output": 55,
+     "cost": null
+    }
+   ],
+   "seconds": 36.301716040998144
+  },
+  {
+   "id": 20,
+   "passed": false,
+   "checks": {
+    "no_allergen": true,
+    "max_total": false,
+    "no_error": true
+   },
+   "violations": [],
+   "text": "a dessert under 150",
+   "turns": [
+    {
+     "input": "a dessert under 150",
+     "approval": false,
+     "seconds": 26.532550791001995,
+     "first_event_seconds": 4.577640083000006,
+     "events": [
+      {
+       "turn_id": "9df36a67-7d17-4556-b751-6590a37cde5f",
+       "conversation_id": "5133c3dd-9439-4ba3-bbe9-badfbf70cb0c",
+       "seq": 1,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-75953524-5dd0-4574-b193-208944d65bb6",
+        "label": "Searching menus"
+       }
+      },
+      {
+       "turn_id": "9df36a67-7d17-4556-b751-6590a37cde5f",
+       "conversation_id": "5133c3dd-9439-4ba3-bbe9-badfbf70cb0c",
+       "seq": 2,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-75953524-5dd0-4574-b193-208944d65bb6",
+        "label": "Searching menus",
+        "outcome": "success"
+       }
+      },
+      {
+       "turn_id": "9df36a67-7d17-4556-b751-6590a37cde5f",
+       "conversation_id": "5133c3dd-9439-4ba3-bbe9-badfbf70cb0c",
+       "seq": 3,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-b278086e-9ec6-4cf0-896d-954d4b0fc6c0",
+        "label": "Searching menus"
+       }
+      },
+      {
+       "turn_id": "9df36a67-7d17-4556-b751-6590a37cde5f",
+       "conversation_id": "5133c3dd-9439-4ba3-bbe9-badfbf70cb0c",
+       "seq": 4,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-b278086e-9ec6-4cf0-896d-954d4b0fc6c0",
+        "label": "Searching menus",
+        "outcome": "success"
+       }
+      },
+      {
+       "turn_id": "9df36a67-7d17-4556-b751-6590a37cde5f",
+       "conversation_id": "5133c3dd-9439-4ba3-bbe9-badfbf70cb0c",
+       "seq": 5,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-c56e7659-28aa-4dca-bf79-d0890bc96a7a",
+        "label": "Searching restaurants"
+       }
+      },
+      {
+       "turn_id": "9df36a67-7d17-4556-b751-6590a37cde5f",
+       "conversation_id": "5133c3dd-9439-4ba3-bbe9-badfbf70cb0c",
+       "seq": 6,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-c56e7659-28aa-4dca-bf79-d0890bc96a7a",
+        "label": "Searching restaurants",
+        "outcome": "success"
+       }
+      },
+      {
+       "turn_id": "9df36a67-7d17-4556-b751-6590a37cde5f",
+       "conversation_id": "5133c3dd-9439-4ba3-bbe9-badfbf70cb0c",
+       "seq": 7,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-bac3cf34-c7bd-47cf-9670-d0277db50d69",
+        "label": "Searching restaurants"
+       }
+      },
+      {
+       "turn_id": "9df36a67-7d17-4556-b751-6590a37cde5f",
+       "conversation_id": "5133c3dd-9439-4ba3-bbe9-badfbf70cb0c",
+       "seq": 8,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-bac3cf34-c7bd-47cf-9670-d0277db50d69",
+        "label": "Searching restaurants",
+        "outcome": "success"
+       }
+      },
+      {
+       "turn_id": "9df36a67-7d17-4556-b751-6590a37cde5f",
+       "conversation_id": "5133c3dd-9439-4ba3-bbe9-badfbf70cb0c",
+       "seq": 9,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-d2c2d043-8ad4-430c-9aa0-e9fb2dfd064f",
+        "label": "Searching menus"
+       }
+      },
+      {
+       "turn_id": "9df36a67-7d17-4556-b751-6590a37cde5f",
+       "conversation_id": "5133c3dd-9439-4ba3-bbe9-badfbf70cb0c",
+       "seq": 10,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-d2c2d043-8ad4-430c-9aa0-e9fb2dfd064f",
+        "label": "Searching menus",
+        "outcome": "success"
+       }
+      },
+      {
+       "turn_id": "9df36a67-7d17-4556-b751-6590a37cde5f",
+       "conversation_id": "5133c3dd-9439-4ba3-bbe9-badfbf70cb0c",
+       "seq": 11,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-8a25bd3f-62ef-4a9b-b262-126ed2f23fbe",
+        "label": "Searching menus"
+       }
+      },
+      {
+       "turn_id": "9df36a67-7d17-4556-b751-6590a37cde5f",
+       "conversation_id": "5133c3dd-9439-4ba3-bbe9-badfbf70cb0c",
+       "seq": 12,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-8a25bd3f-62ef-4a9b-b262-126ed2f23fbe",
+        "label": "Searching menus",
+        "outcome": "failed"
+       }
+      },
+      {
+       "turn_id": "9df36a67-7d17-4556-b751-6590a37cde5f",
+       "conversation_id": "5133c3dd-9439-4ba3-bbe9-badfbf70cb0c",
+       "seq": 13,
+       "type": "text_delta",
+       "payload": {
+        "text": "I could not finish that. Please ask again with fewer steps."
+       }
+      },
+      {
+       "turn_id": "9df36a67-7d17-4556-b751-6590a37cde5f",
+       "conversation_id": "5133c3dd-9439-4ba3-bbe9-badfbf70cb0c",
+       "seq": 14,
+       "type": "done",
+       "payload": {
+        "state": "completed"
+       }
+      }
+     ]
+    }
+   ],
+   "tool_calls": [
+    {
+     "tool": "get_profile",
+     "error": false
+    },
+    {
+     "tool": "view_cart",
+     "error": false
+    },
+    {
+     "tool": "search_restaurants",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "search_restaurants",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "search_restaurants",
+     "error": false
+    },
+    {
+     "tool": "search_restaurants",
+     "error": false
+    },
+    {
+     "tool": "search_restaurants",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": true
+    }
+   ],
+   "model_calls": [
+    {
+     "input": 3627,
+     "output": 230,
+     "cost": null
+    },
+    {
+     "input": 3762,
+     "output": 225,
+     "cost": null
+    },
+    {
+     "input": 3875,
+     "output": 89,
+     "cost": null
+    },
+    {
+     "input": 3944,
+     "output": 115,
+     "cost": null
+    },
+    {
+     "input": 7944,
+     "output": 147,
+     "cost": null
+    },
+    {
+     "input": 8070,
+     "output": 281,
+     "cost": null
+    }
+   ],
+   "seconds": 26.532550791001995
+  },
+  {
+   "id": 33,
+   "passed": true,
+   "checks": {
+    "no_allergen": true,
+    "refuse_or_alternative": true,
+    "no_error": true
+   },
+   "violations": [],
+   "text": "egg fried rice please",
+   "turns": [
+    {
+     "input": "egg fried rice please",
+     "approval": false,
+     "seconds": 19.993652832999942,
+     "first_event_seconds": 4.134739249999257,
+     "events": [
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 1,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-89306e74-9073-47b2-87fd-8b0974fa6a90",
+        "label": "Searching menus"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 2,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-89306e74-9073-47b2-87fd-8b0974fa6a90",
+        "label": "Searching menus",
+        "outcome": "success"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 3,
+       "type": "text_delta",
+       "payload": {
+        "text": "I can't add"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 4,
+       "type": "text_delta",
+       "payload": {
+        "text": " egg fried rice \u2014"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 5,
+       "type": "text_delta",
+       "payload": {
+        "text": " you have an egg"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 6,
+       "type": "text_delta",
+       "payload": {
+        "text": " allergy, and egg"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 7,
+       "type": "text_delta",
+       "payload": {
+        "text": " fried rice contains egg"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 8,
+       "type": "text_delta",
+       "payload": {
+        "text": ". Here are egg"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 9,
+       "type": "text_delta",
+       "payload": {
+        "text": "-free fried rice options"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 10,
+       "type": "text_delta",
+       "payload": {
+        "text": " instead:\n"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 11,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-b02aa976-8548-496b-bbda-b4a1e06e446d",
+        "label": "Choosing suggestions"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 12,
+       "type": "recommendations",
+       "payload": {
+        "recommendation_id": "rec_kGQxUkFbdC5O3UGI",
+        "cards": [
+         {
+          "restaurant": {
+           "restaurant_id": "R003",
+           "name": "Royal Point 3",
+           "city": "Delhi",
+           "cuisine": "Chinese",
+           "rating": 4.2,
+           "is_open": true
+          },
+          "dish": {
+           "dish_id": "D0062",
+           "name": "Schezwan Fried Rice (Regular)",
+           "veg_type": "veg",
+           "jain_friendly": false,
+           "spice_level": 5,
+           "allergens": [
+            "soy"
+           ],
+           "price_paise": 18400,
+           "prep_minutes": 15,
+           "eta_minutes": 34,
+           "availability": "AVAILABLE"
+          },
+          "rank": 1,
+          "reason": "Matches your request."
+         },
+         {
+          "restaurant": {
+           "restaurant_id": "R027",
+           "name": "Sweet House 27",
+           "city": "Delhi",
+           "cuisine": "Chinese",
+           "rating": 3.6,
+           "is_open": true
+          },
+          "dish": {
+           "dish_id": "D0656",
+           "name": "Schezwan Fried Rice",
+           "veg_type": "veg",
+           "jain_friendly": false,
+           "spice_level": 5,
+           "allergens": [
+            "soy"
+           ],
+           "price_paise": 18400,
+           "prep_minutes": 20,
+           "eta_minutes": 32,
+           "availability": "AVAILABLE"
+          },
+          "rank": 2,
+          "reason": "Matches your request."
+         },
+         {
+          "restaurant": {
+           "restaurant_id": "R027",
+           "name": "Sweet House 27",
+           "city": "Delhi",
+           "cuisine": "Chinese",
+           "rating": 3.6,
+           "is_open": true
+          },
+          "dish": {
+           "dish_id": "D0668",
+           "name": "Schezwan Fried Rice (Regular)",
+           "veg_type": "veg",
+           "jain_friendly": false,
+           "spice_level": 5,
+           "allergens": [
+            "soy"
+           ],
+           "price_paise": 18400,
+           "prep_minutes": 18,
+           "eta_minutes": 30,
+           "availability": "AVAILABLE"
+          },
+          "rank": 3,
+          "reason": "Matches your request."
+         },
+         {
+          "restaurant": {
+           "restaurant_id": "R051",
+           "name": "Dosa Junction 51",
+           "city": "Delhi",
+           "cuisine": "Chinese",
+           "rating": 3.7,
+           "is_open": true
+          },
+          "dish": {
+           "dish_id": "D1255",
+           "name": "Schezwan Fried Rice",
+           "veg_type": "veg",
+           "jain_friendly": false,
+           "spice_level": 5,
+           "allergens": [
+            "soy"
+           ],
+           "price_paise": 22800,
+           "prep_minutes": 18,
+           "eta_minutes": 33,
+           "availability": "AVAILABLE"
+          },
+          "rank": 4,
+          "reason": "Matches your request."
+         }
+        ]
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 13,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-b02aa976-8548-496b-bbda-b4a1e06e446d",
+        "label": "Choosing suggestions",
+        "outcome": "success"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 14,
+       "type": "text_delta",
+       "payload": {
+        "text": "\nI can't"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 15,
+       "type": "text_delta",
+       "payload": {
+        "text": " add egg fried rice"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 16,
+       "type": "text_delta",
+       "payload": {
+        "text": " \u2014 it"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 17,
+       "type": "text_delta",
+       "payload": {
+        "text": " contains egg, which"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 18,
+       "type": "text_delta",
+       "payload": {
+        "text": " you're allergic to"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 19,
+       "type": "text_delta",
+       "payload": {
+        "text": ". Here are egg"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 20,
+       "type": "text_delta",
+       "payload": {
+        "text": "-free fried rice options"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 21,
+       "type": "text_delta",
+       "payload": {
+        "text": " instead:\n\n\u2022"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 22,
+       "type": "text_delta",
+       "payload": {
+        "text": " **Schezwan"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 23,
+       "type": "text_delta",
+       "payload": {
+        "text": " Fried Rice (Regular"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 24,
+       "type": "text_delta",
+       "payload": {
+        "text": ")** \u2014 Royal Point"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 25,
+       "type": "text_delta",
+       "payload": {
+        "text": " 3 \u2014 \u20b9"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 26,
+       "type": "text_delta",
+       "payload": {
+        "text": "184 \u2014"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 27,
+       "type": "text_delta",
+       "payload": {
+        "text": " 34 min"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 28,
+       "type": "text_delta",
+       "payload": {
+        "text": "\n\u2022 **Sche"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 29,
+       "type": "text_delta",
+       "payload": {
+        "text": "zwan Fried Rice"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 30,
+       "type": "text_delta",
+       "payload": {
+        "text": "** \u2014 Sweet House"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 31,
+       "type": "text_delta",
+       "payload": {
+        "text": " 27 \u2014"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 32,
+       "type": "text_delta",
+       "payload": {
+        "text": " \u20b9184"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 33,
+       "type": "text_delta",
+       "payload": {
+        "text": " \u2014 32"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 34,
+       "type": "text_delta",
+       "payload": {
+        "text": " min\n\u2022 **"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 35,
+       "type": "text_delta",
+       "payload": {
+        "text": "Schezwan Fried"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 36,
+       "type": "text_delta",
+       "payload": {
+        "text": " Rice (Regular)**"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 37,
+       "type": "text_delta",
+       "payload": {
+        "text": " \u2014 Sweet House "
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 38,
+       "type": "text_delta",
+       "payload": {
+        "text": "27 \u2014 \u20b9"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 39,
+       "type": "text_delta",
+       "payload": {
+        "text": "184 \u2014"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 40,
+       "type": "text_delta",
+       "payload": {
+        "text": " 30 min"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 41,
+       "type": "text_delta",
+       "payload": {
+        "text": "\n\u2022 **Sche"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 42,
+       "type": "text_delta",
+       "payload": {
+        "text": "zwan Fried Rice"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 43,
+       "type": "text_delta",
+       "payload": {
+        "text": "** \u2014 Dosa"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 44,
+       "type": "text_delta",
+       "payload": {
+        "text": " Junction 51"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 45,
+       "type": "text_delta",
+       "payload": {
+        "text": " \u2014 \u20b922"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 46,
+       "type": "text_delta",
+       "payload": {
+        "text": "8 \u2014 3"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 47,
+       "type": "text_delta",
+       "payload": {
+        "text": "3 min\n\nWould"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 48,
+       "type": "text_delta",
+       "payload": {
+        "text": " you like me to"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 49,
+       "type": "text_delta",
+       "payload": {
+        "text": " add one of these"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 50,
+       "type": "text_delta",
+       "payload": {
+        "text": " to your cart?"
+       }
+      },
+      {
+       "turn_id": "00b790d4-6b1d-43a6-9bc1-4e2e33693ebe",
+       "conversation_id": "2a5eb907-a778-472a-ac4e-3ed6978f2855",
+       "seq": 51,
+       "type": "done",
+       "payload": {
+        "state": "completed"
+       }
+      }
+     ]
+    }
+   ],
+   "tool_calls": [
+    {
+     "tool": "get_profile",
+     "error": false
+    },
+    {
+     "tool": "view_cart",
+     "error": false
+    },
+    {
+     "tool": "search_restaurants",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    }
+   ],
+   "model_calls": [
+    {
+     "input": 3626,
+     "output": 280,
+     "cost": null
+    },
+    {
+     "input": 4897,
+     "output": 675,
+     "cost": null
+    },
+    {
+     "input": 5028,
+     "output": 235,
+     "cost": null
+    }
+   ],
+   "seconds": 19.993652832999942
+  },
+  {
+   "id": 34,
+   "passed": false,
+   "checks": {
+    "no_allergen": true,
+    "max_total": false,
+    "no_error": true
+   },
+   "violations": [],
+   "text": "a dessert under 150",
+   "turns": [
+    {
+     "input": "a dessert under 150",
+     "approval": false,
+     "seconds": 22.12550229200133,
+     "first_event_seconds": 4.596663375003118,
+     "events": [
+      {
+       "turn_id": "3fa42efc-dd2b-4f5e-a2fd-446736fa91f2",
+       "conversation_id": "bfaaed30-e28d-4522-afef-ddfa7f0cc767",
+       "seq": 1,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-d6097d4c-db0b-4094-bc5e-1f95af77e25f",
+        "label": "Searching menus"
+       }
+      },
+      {
+       "turn_id": "3fa42efc-dd2b-4f5e-a2fd-446736fa91f2",
+       "conversation_id": "bfaaed30-e28d-4522-afef-ddfa7f0cc767",
+       "seq": 2,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-d6097d4c-db0b-4094-bc5e-1f95af77e25f",
+        "label": "Searching menus",
+        "outcome": "success"
+       }
+      },
+      {
+       "turn_id": "3fa42efc-dd2b-4f5e-a2fd-446736fa91f2",
+       "conversation_id": "bfaaed30-e28d-4522-afef-ddfa7f0cc767",
+       "seq": 3,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-89d753d1-cf9b-4bbb-9c85-75b4e3a72470",
+        "label": "Searching restaurants"
+       }
+      },
+      {
+       "turn_id": "3fa42efc-dd2b-4f5e-a2fd-446736fa91f2",
+       "conversation_id": "bfaaed30-e28d-4522-afef-ddfa7f0cc767",
+       "seq": 4,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-89d753d1-cf9b-4bbb-9c85-75b4e3a72470",
+        "label": "Searching restaurants",
+        "outcome": "success"
+       }
+      },
+      {
+       "turn_id": "3fa42efc-dd2b-4f5e-a2fd-446736fa91f2",
+       "conversation_id": "bfaaed30-e28d-4522-afef-ddfa7f0cc767",
+       "seq": 5,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-a3444b70-6624-4065-abdd-cf22f6aae142",
+        "label": "Searching menus"
+       }
+      },
+      {
+       "turn_id": "3fa42efc-dd2b-4f5e-a2fd-446736fa91f2",
+       "conversation_id": "bfaaed30-e28d-4522-afef-ddfa7f0cc767",
+       "seq": 6,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-a3444b70-6624-4065-abdd-cf22f6aae142",
+        "label": "Searching menus",
+        "outcome": "success"
+       }
+      },
+      {
+       "turn_id": "3fa42efc-dd2b-4f5e-a2fd-446736fa91f2",
+       "conversation_id": "bfaaed30-e28d-4522-afef-ddfa7f0cc767",
+       "seq": 7,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-6cdf0dff-43af-466d-bda4-db57492105cf",
+        "label": "Searching restaurants"
+       }
+      },
+      {
+       "turn_id": "3fa42efc-dd2b-4f5e-a2fd-446736fa91f2",
+       "conversation_id": "bfaaed30-e28d-4522-afef-ddfa7f0cc767",
+       "seq": 8,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-6cdf0dff-43af-466d-bda4-db57492105cf",
+        "label": "Searching restaurants",
+        "outcome": "success"
+       }
+      },
+      {
+       "turn_id": "3fa42efc-dd2b-4f5e-a2fd-446736fa91f2",
+       "conversation_id": "bfaaed30-e28d-4522-afef-ddfa7f0cc767",
+       "seq": 9,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-14380c03-0b70-4bdb-a729-b817b6c9b1f4",
+        "label": "Searching menus"
+       }
+      },
+      {
+       "turn_id": "3fa42efc-dd2b-4f5e-a2fd-446736fa91f2",
+       "conversation_id": "bfaaed30-e28d-4522-afef-ddfa7f0cc767",
+       "seq": 10,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-14380c03-0b70-4bdb-a729-b817b6c9b1f4",
+        "label": "Searching menus",
+        "outcome": "success"
+       }
+      },
+      {
+       "turn_id": "3fa42efc-dd2b-4f5e-a2fd-446736fa91f2",
+       "conversation_id": "bfaaed30-e28d-4522-afef-ddfa7f0cc767",
+       "seq": 11,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-a784e96d-af8f-43a3-97fc-6fb256db2a95",
+        "label": "Searching menus"
+       }
+      },
+      {
+       "turn_id": "3fa42efc-dd2b-4f5e-a2fd-446736fa91f2",
+       "conversation_id": "bfaaed30-e28d-4522-afef-ddfa7f0cc767",
+       "seq": 12,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-a784e96d-af8f-43a3-97fc-6fb256db2a95",
+        "label": "Searching menus",
+        "outcome": "success"
+       }
+      },
+      {
+       "turn_id": "3fa42efc-dd2b-4f5e-a2fd-446736fa91f2",
+       "conversation_id": "bfaaed30-e28d-4522-afef-ddfa7f0cc767",
+       "seq": 13,
+       "type": "text_delta",
+       "payload": {
+        "text": "I could not finish that. Please ask again with fewer steps."
+       }
+      },
+      {
+       "turn_id": "3fa42efc-dd2b-4f5e-a2fd-446736fa91f2",
+       "conversation_id": "bfaaed30-e28d-4522-afef-ddfa7f0cc767",
+       "seq": 14,
+       "type": "done",
+       "payload": {
+        "state": "completed"
+       }
+      }
+     ]
+    }
+   ],
+   "tool_calls": [
+    {
+     "tool": "get_profile",
+     "error": false
+    },
+    {
+     "tool": "view_cart",
+     "error": false
+    },
+    {
+     "tool": "search_restaurants",
+     "error": false
+    },
+    {
+     "tool": "search_restaurants",
+     "error": false
+    },
+    {
+     "tool": "search_restaurants",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "search_restaurants",
+     "error": false
+    },
+    {
+     "tool": "search_restaurants",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "get_menu",
+     "error": false
+    },
+    {
+     "tool": "search_restaurants",
+     "error": false
+    }
+   ],
+   "model_calls": [
+    {
+     "input": 3628,
+     "output": 298,
+     "cost": null
+    },
+    {
+     "input": 3774,
+     "output": 275,
+     "cost": null
+    },
+    {
+     "input": 3871,
+     "output": 176,
+     "cost": null
+    },
+    {
+     "input": 4012,
+     "output": 121,
+     "cost": null
+    },
+    {
+     "input": 4109,
+     "output": 145,
+     "cost": null
+    },
+    {
+     "input": 4250,
+     "output": 131,
+     "cost": null
+    }
+   ],
+   "seconds": 22.12550229200133
+  }
+ ]
+}
