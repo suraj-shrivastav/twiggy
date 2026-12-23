@@ -373,3 +373,15 @@ For Agent 2:
 - `backend/contracts/openapi.json` does not list the two chat routes yet.
 
 For Agent 1: the stream and status routes are ready for F4 and F5. Send `display_ref` and `step` with an approval or a typed reply to the visible review.
+
+### Agent 3 · I6, evaluation · 23 December 2026 · blocked on provider credit
+
+Built: `evals/run.py` (real app over HTTP, real MCP, real model, throwaway local database), `evals/score.py` (frozen rubric) and `evals/tests/test_score.py`. Run with `cd backend && uv run python ../evals/run.py`.
+
+A two-case smoke run passed (`evals/reports/20261223T103619-smoke.md`).
+
+The two full runs of 40 cases (`…-initial.md`, `…-initial-2.md`) are **not results**: most model calls were refused, so the cases ended with `TEMPORARILY_UNAVAILABLE`. A direct probe returned HTTP 402 `in_flight_budget_exhausted`, and the provider reports 0 purchased credits with about US$0.12 used. No success rate can be quoted from these runs.
+
+Blocker for the owner: add credit on the OpenRouter account. The live app uses the same kind of key, so chat there fails in the same way once the allowance is used up or two calls run at once.
+
+Open after credit is added: the full run, one observed failure with a verified rerun, and the ranking comparison (still needs an embedding key).
