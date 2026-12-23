@@ -98,7 +98,7 @@ it("exits reset even when a normal session opens the recovery URL", async () => 
   mountPage();
   fireEvent.click(await screen.findByRole("button", { name: "Cancel reset" }));
   expect(location.search).toBe("?keep=1");
-  expect(await screen.findByText("Find dishes")).toBeTruthy();
+  expect(await screen.findByLabelText("Message Genie")).toBeTruthy();
 });
 
 it.each([401, 403])(
@@ -148,7 +148,11 @@ it.each([401, 403])(
 );
 
 it("preserves typed filters through a failed tab check and clears the warning after recovery", async () => {
+  // jsdom has no modal dialogs.
+  HTMLDialogElement.prototype.showModal ??= () => {};
+  HTMLDialogElement.prototype.close ??= () => {};
   mountPage();
+  fireEvent.click(await screen.findByRole("button", { name: "Menus" }));
   const cuisine = await screen.findByLabelText("Cuisine");
   fireEvent.change(cuisine, { target: { value: "Italian" } });
   vi.mocked(Api.prototype.session).mockRejectedValueOnce(
@@ -319,7 +323,7 @@ it("removes the reset parameter after a rejected reset without looping", async (
     target: { value: "example-only" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Set new password" }));
-  expect(await screen.findByText("Find dishes")).toBeTruthy();
+  expect(await screen.findByLabelText("Message Genie")).toBeTruthy();
   expect(location.search).toBe("?keep=1");
   expect(screen.queryByLabelText("New password")).toBeNull();
   expect(screen.queryByText(/your session expired/i)).toBeNull();

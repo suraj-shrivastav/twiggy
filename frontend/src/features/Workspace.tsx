@@ -1,4 +1,3 @@
-import { chatAvailable } from "@/lib/generated/routes";
 import { Orders } from "./orders/Orders";
 import { Conversation } from "./chat/Conversation";
 import { useRef, useState, useEffect } from "react";
@@ -129,14 +128,10 @@ export function Workspace({
             if (restaurant && dish) setChoice({ cart, restaurant, dish });
           }}
           clearSwap={() => setTarget(undefined)}
-          review={
-            chatAvailable
-              ? () => {
-                  if (!profile.address?.serviceable) setEdit(true);
-                  else reviewControl.current?.();
-                }
-              : undefined
-          }
+          review={() => {
+            if (!profile.address?.serviceable) setEdit(true);
+            else reviewControl.current?.();
+          }}
         />
       )}
     </>
@@ -152,15 +147,13 @@ export function Workspace({
           >
             Orders
           </Button>
-          {chatAvailable && (
-            <Button
-              variant="ghost"
-              disabled={locked}
-              onClick={() => setBrowse(true)}
-            >
-              Menus
-            </Button>
-          )}
+          <Button
+            variant="ghost"
+            disabled={locked}
+            onClick={() => setBrowse(true)}
+          >
+            Menus
+          </Button>
           <Button
             disabled={locked}
             variant="ghost"
@@ -184,68 +177,45 @@ export function Workspace({
           : "Syncing"
       }
     >
-      {chatAvailable && cart ? (
-        <>
-          <div className="only-mobile">{feedback}</div>
-          <Conversation
-            api={api}
-            cart={cart}
-            profile={profile}
-            name={name}
-            disabled={syncing}
-            refresh={refresh}
-            lock={lock}
-            choose={choose}
-            reviewControl={reviewControl}
-          />
-          {(browse || outgoing) && (
-            <Sheet
-              title={outgoing ? "Swap a dish" : "Browse menus"}
-              close={() => {
-                setBrowse(false);
-                setTarget(undefined);
-              }}
-            >
-              <Results
-                api={api}
-                profile={profile}
-                cart={cart}
-                disabled={disabled}
-                choose={choose}
-                outgoing={outgoing}
-              />
-            </Sheet>
-          )}
-        </>
-      ) : (
-        <div className="scroll stack">
-          <div className="only-mobile">{feedback}</div>
-          {notice && <p role="status">{notice}</p>}
+      <div className="only-mobile">{feedback}</div>
+      {notice && <p role="status">{notice}</p>}
+      {cart && (
+        <Conversation
+          api={api}
+          cart={cart}
+          profile={profile}
+          name={name}
+          disabled={syncing}
+          refresh={refresh}
+          lock={lock}
+          choose={choose}
+          reviewControl={reviewControl}
+        />
+      )}
+      {cart && (browse || outgoing) && (
+        <Sheet
+          title={outgoing ? "Swap a dish" : "Browse menus"}
+          close={() => {
+            setBrowse(false);
+            setTarget(undefined);
+          }}
+        >
+          {feedback}
           {status && !error && <p role="status">{status}</p>}
-          {cart && (
-            <>
-              <h1>What are you craving today?</h1>
-              {outgoing && (
-                <Button variant="ghost" onClick={() => setTarget(undefined)}>
-                  Cancel swap
-                </Button>
-              )}
-              <Results
-                key={
-                  JSON.stringify(cart.constraints) +
-                  cart.cart_id +
-                  outgoing?.dish_id
-                }
-                api={api}
-                profile={profile}
-                cart={cart}
-                disabled={disabled}
-                choose={choose}
-                outgoing={outgoing}
-              />
-            </>
-          )}
-        </div>
+          <Results
+            key={
+              JSON.stringify(cart.constraints) +
+              cart.cart_id +
+              outgoing?.dish_id
+            }
+            api={api}
+            profile={profile}
+            cart={cart}
+            disabled={disabled}
+            choose={choose}
+            outgoing={outgoing}
+          />
+        </Sheet>
       )}
       {orders !== null && (
         <Sheet title="Your orders" close={closeOrders}>
