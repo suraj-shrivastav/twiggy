@@ -1,12 +1,10 @@
 """What the model is told and which tools it may ask for. Placement is not among them."""
 
-from typing import Annotated, Any
+from typing import Any
 
-from pydantic import Field
+from app.core.contracts import TOOL_SCHEMAS
 
-from app.core.contracts import TOOL_SCHEMAS, City, DishFilters, Strict
-
-PROMPT_REVISION = "genie-4"
+PROMPT_REVISION = "genie-3"
 
 SYSTEM = """You are Genie, the food ordering assistant of Twiggy. Delivery is simulated.
 
@@ -21,8 +19,6 @@ SYSTEM = """You are Genie, the food ordering assistant of Twiggy. Delivery is si
   Do not ask "shall I order?" first. You cannot place an order: the person approves the review
   in the app.
 - Say something was added, placed or cancelled only if a tool result says so.
-- For a named dish or a kind of dish, call find_dishes once. A restaurant search shows only
-  three dishes each.
 - When you suggest dishes, call show_recommendations with their IDs.
 - If nothing matches, say which limit blocks it and offer one alternative.
 - Money in tool results is in paise. Show rupees.
@@ -60,23 +56,10 @@ _ID = {"type": "string"}
 _LINE = _object({"dish_id": _ID, "quantity": {"type": "integer", "minimum": 1}},
                 "dish_id", "quantity")  # fmt: skip
 
-
-class FindDishes(Strict):
-    city: City
-    names: Annotated[list[str], Field(min_length=1, max_length=8)]
-    filters: DishFilters | None = None
-
-
 TOOL_DEFINITIONS: list[dict[str, Any]] = [
     *(
         _tool(name, description, TOOL_SCHEMAS[name][0].model_json_schema())
         for name, description in _READS.items()
-    ),
-    _tool(
-        "find_dishes",
-        "Dishes in one city whose name contains any of the words, cheapest first. It reads every "
-        "menu. For a kind of dish give likely names: gulab jamun and brownie for a dessert.",
-        FindDishes.model_json_schema(),
     ),
     _tool(
         "change_cart",
