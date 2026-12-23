@@ -10,7 +10,18 @@ export type FoodCategory =
   | "dessert"
   | "drink"
   | "unknown";
-export type Prop = Exclude<FoodCategory, "unknown"> | "spoon";
+export const PROPS = [
+  "burger",
+  "pizza",
+  "rice",
+  "southIndian",
+  "noodles",
+  "curry",
+  "dessert",
+  "drink",
+  "spoon",
+] as const;
+export type Prop = (typeof PROPS)[number];
 export type Course = "main" | "side" | "dessert";
 
 const words = (list: string) => new RegExp("\\b(?:" + list + ")\\b", "i");

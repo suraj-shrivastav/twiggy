@@ -582,3 +582,13 @@ Verification: lint, typecheck, 93 unit tests (two new: every mood has its own fa
 Skipped, because the app has no data for them:
 - Brain freeze on seed data (no ice cream or cold drink in the catalogue). The rule exists and is tested.
 - Listening (no voice feature).
+
+### Stage i · prop by dish
+
+Done:
+- When a dish is added Miso holds a matching prop between its paws: burger, pizza, rice bowl, dosa, noodles, curry with bread, dessert, drink, or a plain spoon for an unknown dish. Each prop is its own SVG layer over the same body (`ui/props.tsx`) and uses interface colours only.
+- The prop bobs a few times and stops. It is still during approval, errors, open sheets and reduced motion.
+
+Verification: lint, typecheck, 94 unit tests (one new: each prop has its own layer and the toque stays), static build and 8 browser tests passed with the flag off. With the flag on, a fixture run that raised a cart quantity showed the reaction, bubble and prop at 1440, 768 and 360 px. All nine props were checked together in a rendered gallery.
+
+Size: `out/_next/static` is 1,668 KB against 1,624 KB before the redesign, mascot chunk included. With the flag off the mascot chunk is not loaded.
