@@ -52,6 +52,8 @@ function MouthOf({ kind }: { kind: Mouth }) {
     return <ellipse className="miso-mouth" cx="100" cy="139" rx="5" ry="6" />;
   if (kind === "grin")
     return <path className="miso-mouth" d="M88 133q12 17 24 0Z" />;
+  if (kind === "wavy")
+    return <path className="miso-line" d="M90 139l5-4 5 4 5-4 5 4" />;
   if (kind === "chew")
     return <path className="miso-line" d="M92 137q4 4 8 0t8 0" />;
   return <path className="miso-mouth" d="M91 134q9 12 18 0Z" />;
@@ -180,7 +182,7 @@ function ArmsFront({ kind }: { kind: Arms }) {
 }
 
 export function Miso({ mood, prop }: { mood: Mood; prop?: Prop }) {
-  const face = faces[mood] ?? faces.idle;
+  const face = faces[mood];
   const arms = prop ? "hold" : face.arms;
   return (
     <svg

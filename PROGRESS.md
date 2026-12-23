@@ -570,3 +570,15 @@ Verification: lint, typecheck, 91 unit tests, static build and 8 browser tests p
 Open:
 - The browser tests run with the flag off only. Flag on is covered by unit tests and manual screenshots.
 - Live order journey still not run (Docker).
+
+### Stage h · food emotions
+
+Done:
+- A face for each food emotion: hungry, drooling, munching, fire mouth, brain freeze, food coma, proud chef, curious sniff, waiting and feast. Each is one line in `ui/faces.ts` on the same body, with a small mark (flame, ice crystals, drool, heart, question mark, steam).
+- The triggers and lines were built and tested in stage f. Motion is short: a few chews, one hop for feast, a brief shiver.
+
+Verification: lint, typecheck, 93 unit tests (two new: every mood has its own face and keeps the toque and neckerchief), static build and 8 browser tests passed. All 19 faces were checked together in a rendered gallery.
+
+Skipped, because the app has no data for them:
+- Brain freeze on seed data (no ice cream or cold drink in the catalogue). The rule exists and is tested.
+- Listening (no voice feature).
