@@ -516,3 +516,14 @@ Verification: lint, typecheck, 53 unit tests, static build and 8 browser tests p
 Open:
 - Live order journey still not run (Docker).
 - Not checked: 200% zoom, a screen reader, measured contrast in the browser.
+
+### Dish box and dropdowns · owner request
+
+Done:
+- Dish box: name, then price, then one row of small icon facts (diet, spice, time). An info button at the top right opens the details the server sent: allergens, estimated time, preparation time, Jain friendly.
+- "No listed allergens" moved into the details. "Contains …" and "Allergens unknown" stay on the face of the box as a warning chip with icon and text, so an allergen risk is never behind a button.
+- Dropdowns match the inputs and draw their own chevron. In browsers that support `appearance: base-select` (Chrome) the open list is styled too; elsewhere the list is the native one.
+
+Not done: ingredients. The dish data has no ingredients field, so none are shown.
+
+Verification: lint, typecheck, 53 unit tests, static build and 8 browser tests passed, with no test changed. Screenshots of the card with details open, the open dropdown and the menu list at 1440, 768 and 360 px.
