@@ -1,0 +1,1360 @@
+{
+  "components": {
+    "schemas": {
+      "StreamEvent": {
+        "description": "One server-sent event. The type decides the payload.",
+        "discriminator": {
+          "mapping": {
+            "cart_updated": "#/components/schemas/CartUpdatedEvent",
+            "done": "#/components/schemas/DoneEvent",
+            "error": "#/components/schemas/StreamErrorEvent",
+            "order_updated": "#/components/schemas/OrderUpdatedEvent",
+            "recommendations": "#/components/schemas/RecommendationsEvent",
+            "replacement_required": "#/components/schemas/ReplacementRequiredEvent",
+            "review_required": "#/components/schemas/ReviewRequiredEvent",
+            "text_delta": "#/components/schemas/TextDeltaEvent",
+            "tool_finished": "#/components/schemas/ToolFinishedEvent",
+            "tool_started": "#/components/schemas/ToolStartedEvent"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/TextDeltaEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ToolStartedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ToolFinishedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/RecommendationsEvent"
+          },
+          {
+            "$ref": "#/components/schemas/CartUpdatedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ReviewRequiredEvent"
+          },
+          {
+            "$ref": "#/components/schemas/OrderUpdatedEvent"
+          },
+          {
+            "$ref": "#/components/schemas/ReplacementRequiredEvent"
+          },
+          {
+            "$ref": "#/components/schemas/StreamErrorEvent"
+          },
+          {
+            "$ref": "#/components/schemas/DoneEvent"
+          }
+        ],
+        "title": "StreamEvent"
+      },
+      "CartUpdatedEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "conversation_id": {
+            "format": "uuid",
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/CartUpdated"
+          },
+          "seq": {
+            "minimum": 1,
+            "title": "Seq",
+            "type": "integer"
+          },
+          "turn_id": {
+            "format": "uuid",
+            "title": "Turn Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "cart_updated",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn_id",
+          "conversation_id",
+          "seq",
+          "type",
+          "payload"
+        ],
+        "title": "CartUpdatedEvent",
+        "type": "object"
+      },
+      "CartUpdated": {
+        "additionalProperties": false,
+        "properties": {
+          "cart": {
+            "$ref": "#/components/schemas/Cart"
+          }
+        },
+        "required": [
+          "cart"
+        ],
+        "title": "CartUpdated",
+        "type": "object"
+      },
+      "Cart": {
+        "additionalProperties": false,
+        "properties": {
+          "blockers": {
+            "items": {
+              "$ref": "#/components/schemas/ErrorCode"
+            },
+            "title": "Blockers",
+            "type": "array"
+          },
+          "cart_id": {
+            "title": "Cart Id",
+            "type": "string"
+          },
+          "cart_version": {
+            "title": "Cart Version",
+            "type": "integer"
+          },
+          "constraints": {
+            "$ref": "#/components/schemas/Constraints"
+          },
+          "eta_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eta Minutes"
+          },
+          "fees_paise": {
+            "title": "Fees Paise",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CartLine"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "max_total_paise": {
+            "title": "Max Total Paise",
+            "type": "integer"
+          },
+          "restaurant_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restaurant Id"
+          },
+          "subtotal_paise": {
+            "title": "Subtotal Paise",
+            "type": "integer"
+          },
+          "total_paise": {
+            "title": "Total Paise",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cart_id",
+          "cart_version",
+          "restaurant_id",
+          "items",
+          "subtotal_paise",
+          "fees_paise",
+          "total_paise",
+          "eta_minutes",
+          "constraints",
+          "max_total_paise",
+          "blockers"
+        ],
+        "title": "Cart",
+        "type": "object"
+      },
+      "ErrorCode": {
+        "enum": [
+          "INVALID_ARGUMENT",
+          "NOT_FOUND",
+          "UNKNOWN_ALLERGEN",
+          "UNAUTHENTICATED",
+          "CSRF_FAILED",
+          "RATE_LIMITED",
+          "TEMPORARILY_UNAVAILABLE",
+          "ALLERGEN_BLOCKED",
+          "DIET_BLOCKED",
+          "CONSTRAINT_WEAKENING",
+          "BUDGET_EXCEEDED",
+          "ETA_EXCEEDED",
+          "RESTAURANT_CLOSED",
+          "DISH_UNAVAILABLE",
+          "CART_CONFLICT",
+          "CART_RESTAURANT_CONFLICT",
+          "EMPTY_CART",
+          "STALE_PREVIEW",
+          "EXPIRED_CONFIRMATION",
+          "CONFIRMATION_CONSUMED",
+          "INVALID_HIGH_VALUE_CHALLENGE",
+          "CANCELLATION_NOT_ALLOWED",
+          "IDEMPOTENCY_CONFLICT",
+          "IDEMPOTENCY_EXPIRED",
+          "SHARED_ITEM_BLOCKED"
+        ],
+        "title": "ErrorCode",
+        "type": "string"
+      },
+      "Constraints": {
+        "additionalProperties": false,
+        "properties": {
+          "diet": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Diet"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "excluded_allergens": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                "maxItems": 32,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excluded Allergens"
+          },
+          "max_eta_minutes": {
+            "anyOf": [
+              {
+                "maximum": 2147483647,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Eta Minutes"
+          },
+          "max_total_paise": {
+            "anyOf": [
+              {
+                "maximum": 1000000000000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Total Paise"
+          }
+        },
+        "title": "Constraints",
+        "type": "object"
+      },
+      "Diet": {
+        "enum": [
+          "veg",
+          "jain",
+          "eggetarian",
+          "nonveg"
+        ],
+        "title": "Diet",
+        "type": "string"
+      },
+      "CartLine": {
+        "additionalProperties": false,
+        "properties": {
+          "diner_membership_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diner Membership Id"
+          },
+          "dish_id": {
+            "title": "Dish Id",
+            "type": "string"
+          },
+          "line_total_paise": {
+            "title": "Line Total Paise",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "unit_price_paise": {
+            "title": "Unit Price Paise",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dish_id",
+          "name",
+          "quantity",
+          "unit_price_paise",
+          "line_total_paise"
+        ],
+        "title": "CartLine",
+        "type": "object"
+      },
+      "DoneEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "conversation_id": {
+            "format": "uuid",
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/Done"
+          },
+          "seq": {
+            "minimum": 1,
+            "title": "Seq",
+            "type": "integer"
+          },
+          "turn_id": {
+            "format": "uuid",
+            "title": "Turn Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "done",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn_id",
+          "conversation_id",
+          "seq",
+          "type",
+          "payload"
+        ],
+        "title": "DoneEvent",
+        "type": "object"
+      },
+      "Done": {
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "enum": [
+              "completed",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "Done",
+        "type": "object"
+      },
+      "StreamErrorEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "conversation_id": {
+            "format": "uuid",
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/StreamError"
+          },
+          "seq": {
+            "minimum": 1,
+            "title": "Seq",
+            "type": "integer"
+          },
+          "turn_id": {
+            "format": "uuid",
+            "title": "Turn Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "error",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn_id",
+          "conversation_id",
+          "seq",
+          "type",
+          "payload"
+        ],
+        "title": "StreamErrorEvent",
+        "type": "object"
+      },
+      "StreamError": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorBody"
+          },
+          "recoverable": {
+            "title": "Recoverable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "error",
+          "recoverable"
+        ],
+        "title": "StreamError",
+        "type": "object"
+      },
+      "ErrorBody": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorBody",
+        "type": "object"
+      },
+      "OrderUpdatedEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "conversation_id": {
+            "format": "uuid",
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/OrderUpdated"
+          },
+          "seq": {
+            "minimum": 1,
+            "title": "Seq",
+            "type": "integer"
+          },
+          "turn_id": {
+            "format": "uuid",
+            "title": "Turn Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "order_updated",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn_id",
+          "conversation_id",
+          "seq",
+          "type",
+          "payload"
+        ],
+        "title": "OrderUpdatedEvent",
+        "type": "object"
+      },
+      "OrderUpdated": {
+        "additionalProperties": false,
+        "properties": {
+          "order": {
+            "$ref": "#/components/schemas/Order"
+          }
+        },
+        "required": [
+          "order"
+        ],
+        "title": "OrderUpdated",
+        "type": "object"
+      },
+      "Order": {
+        "additionalProperties": false,
+        "properties": {
+          "can_cancel": {
+            "title": "Can Cancel",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "delivery_window": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Window"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CartLine"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "order_id": {
+            "title": "Order Id",
+            "type": "string"
+          },
+          "placed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placed At"
+          },
+          "restaurant_id": {
+            "title": "Restaurant Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OrderStatus"
+          },
+          "total_paise": {
+            "title": "Total Paise",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id",
+          "restaurant_id",
+          "items",
+          "total_paise",
+          "status",
+          "created_at",
+          "updated_at",
+          "placed_at",
+          "delivery_window",
+          "can_cancel"
+        ],
+        "title": "Order",
+        "type": "object"
+      },
+      "Window": {
+        "additionalProperties": false,
+        "properties": {
+          "end": {
+            "format": "date-time",
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "Window",
+        "type": "object"
+      },
+      "OrderStatus": {
+        "enum": [
+          "PLACED",
+          "ACCEPTED",
+          "PREPARING",
+          "OUT_FOR_DELIVERY",
+          "DELIVERED",
+          "CANCELLED",
+          "SCHEDULED",
+          "ACTION_REQUIRED"
+        ],
+        "title": "OrderStatus",
+        "type": "string"
+      },
+      "RecommendationsEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "conversation_id": {
+            "format": "uuid",
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/Recommendations"
+          },
+          "seq": {
+            "minimum": 1,
+            "title": "Seq",
+            "type": "integer"
+          },
+          "turn_id": {
+            "format": "uuid",
+            "title": "Turn Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "recommendations",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn_id",
+          "conversation_id",
+          "seq",
+          "type",
+          "payload"
+        ],
+        "title": "RecommendationsEvent",
+        "type": "object"
+      },
+      "Recommendations": {
+        "additionalProperties": false,
+        "properties": {
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/Recommendation"
+            },
+            "title": "Cards",
+            "type": "array"
+          },
+          "recommendation_id": {
+            "title": "Recommendation Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "recommendation_id",
+          "cards"
+        ],
+        "title": "Recommendations",
+        "type": "object"
+      },
+      "Recommendation": {
+        "additionalProperties": false,
+        "properties": {
+          "dish": {
+            "$ref": "#/components/schemas/Dish"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "restaurant": {
+            "$ref": "#/components/schemas/Restaurant"
+          }
+        },
+        "required": [
+          "restaurant",
+          "dish",
+          "rank",
+          "reason"
+        ],
+        "title": "Recommendation",
+        "type": "object"
+      },
+      "Dish": {
+        "additionalProperties": false,
+        "properties": {
+          "allergens": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Allergen"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allergens"
+          },
+          "availability": {
+            "$ref": "#/components/schemas/Availability"
+          },
+          "dish_id": {
+            "title": "Dish Id",
+            "type": "string"
+          },
+          "eta_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eta Minutes"
+          },
+          "jain_friendly": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jain Friendly"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "prep_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prep Minutes"
+          },
+          "price_paise": {
+            "title": "Price Paise",
+            "type": "integer"
+          },
+          "spice_level": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spice Level"
+          },
+          "veg_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VegType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "dish_id",
+          "name",
+          "veg_type",
+          "jain_friendly",
+          "spice_level",
+          "allergens",
+          "price_paise",
+          "prep_minutes",
+          "eta_minutes",
+          "availability"
+        ],
+        "title": "Dish",
+        "type": "object"
+      },
+      "Allergen": {
+        "enum": [
+          "dairy",
+          "egg",
+          "gluten",
+          "peanut",
+          "shellfish",
+          "soy",
+          "tree_nut"
+        ],
+        "title": "Allergen",
+        "type": "string"
+      },
+      "Availability": {
+        "enum": [
+          "AVAILABLE",
+          "UNAVAILABLE",
+          "RESTRICTED"
+        ],
+        "title": "Availability",
+        "type": "string"
+      },
+      "VegType": {
+        "enum": [
+          "veg",
+          "egg",
+          "nonveg"
+        ],
+        "title": "VegType",
+        "type": "string"
+      },
+      "Restaurant": {
+        "additionalProperties": false,
+        "properties": {
+          "city": {
+            "$ref": "#/components/schemas/City"
+          },
+          "cuisine": {
+            "title": "Cuisine",
+            "type": "string"
+          },
+          "is_open": {
+            "title": "Is Open",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "rating": {
+            "title": "Rating",
+            "type": "number"
+          },
+          "restaurant_id": {
+            "title": "Restaurant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "restaurant_id",
+          "name",
+          "city",
+          "cuisine",
+          "rating",
+          "is_open"
+        ],
+        "title": "Restaurant",
+        "type": "object"
+      },
+      "City": {
+        "enum": [
+          "Bengaluru",
+          "Mumbai",
+          "Delhi",
+          "Hyderabad",
+          "Chennai",
+          "Pune"
+        ],
+        "title": "City",
+        "type": "string"
+      },
+      "ReplacementRequiredEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "conversation_id": {
+            "format": "uuid",
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ReplacementRequired"
+          },
+          "seq": {
+            "minimum": 1,
+            "title": "Seq",
+            "type": "integer"
+          },
+          "turn_id": {
+            "format": "uuid",
+            "title": "Turn Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "replacement_required",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn_id",
+          "conversation_id",
+          "seq",
+          "type",
+          "payload"
+        ],
+        "title": "ReplacementRequiredEvent",
+        "type": "object"
+      },
+      "ReplacementRequired": {
+        "additionalProperties": false,
+        "properties": {
+          "cart_id": {
+            "title": "Cart Id",
+            "type": "string"
+          },
+          "expected_cart_version": {
+            "title": "Expected Cart Version",
+            "type": "integer"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "offer_ref": {
+            "title": "Offer Ref",
+            "type": "string"
+          },
+          "restaurant_id": {
+            "title": "Restaurant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "offer_ref",
+          "cart_id",
+          "expected_cart_version",
+          "restaurant_id",
+          "expires_at"
+        ],
+        "title": "ReplacementRequired",
+        "type": "object"
+      },
+      "ReviewRequiredEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "conversation_id": {
+            "format": "uuid",
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ReviewRequired"
+          },
+          "seq": {
+            "minimum": 1,
+            "title": "Seq",
+            "type": "integer"
+          },
+          "turn_id": {
+            "format": "uuid",
+            "title": "Turn Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "review_required",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn_id",
+          "conversation_id",
+          "seq",
+          "type",
+          "payload"
+        ],
+        "title": "ReviewRequiredEvent",
+        "type": "object"
+      },
+      "ReviewRequired": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "$ref": "#/components/schemas/ReviewAddress"
+          },
+          "cart": {
+            "$ref": "#/components/schemas/Cart"
+          },
+          "delivery_window": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Window"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "destination_label": {
+            "title": "Destination Label",
+            "type": "string"
+          },
+          "display_ref": {
+            "title": "Display Ref",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "step": {
+            "enum": [
+              "review",
+              "high_value"
+            ],
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "display_ref",
+          "step",
+          "cart",
+          "address",
+          "destination_label",
+          "expires_at",
+          "delivery_window"
+        ],
+        "title": "ReviewRequired",
+        "type": "object"
+      },
+      "ReviewAddress": {
+        "additionalProperties": false,
+        "properties": {
+          "city": {
+            "title": "City",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "locality": {
+            "title": "Locality",
+            "type": "string"
+          },
+          "street": {
+            "title": "Street",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "street",
+          "locality",
+          "city"
+        ],
+        "title": "ReviewAddress",
+        "type": "object"
+      },
+      "TextDeltaEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "conversation_id": {
+            "format": "uuid",
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/TextDelta"
+          },
+          "seq": {
+            "minimum": 1,
+            "title": "Seq",
+            "type": "integer"
+          },
+          "turn_id": {
+            "format": "uuid",
+            "title": "Turn Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "text_delta",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn_id",
+          "conversation_id",
+          "seq",
+          "type",
+          "payload"
+        ],
+        "title": "TextDeltaEvent",
+        "type": "object"
+      },
+      "TextDelta": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "TextDelta",
+        "type": "object"
+      },
+      "ToolFinishedEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "conversation_id": {
+            "format": "uuid",
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ToolFinished"
+          },
+          "seq": {
+            "minimum": 1,
+            "title": "Seq",
+            "type": "integer"
+          },
+          "turn_id": {
+            "format": "uuid",
+            "title": "Turn Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "tool_finished",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn_id",
+          "conversation_id",
+          "seq",
+          "type",
+          "payload"
+        ],
+        "title": "ToolFinishedEvent",
+        "type": "object"
+      },
+      "ToolFinished": {
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "title": "Call Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "success",
+              "failed"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "call_id",
+          "label",
+          "outcome"
+        ],
+        "title": "ToolFinished",
+        "type": "object"
+      },
+      "ToolStartedEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "conversation_id": {
+            "format": "uuid",
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ToolStarted"
+          },
+          "seq": {
+            "minimum": 1,
+            "title": "Seq",
+            "type": "integer"
+          },
+          "turn_id": {
+            "format": "uuid",
+            "title": "Turn Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "tool_started",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn_id",
+          "conversation_id",
+          "seq",
+          "type",
+          "payload"
+        ],
+        "title": "ToolStartedEvent",
+        "type": "object"
+      },
+      "ToolStarted": {
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "title": "Call Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "call_id",
+          "label"
+        ],
+        "title": "ToolStarted",
+        "type": "object"
+      },
+      "TurnStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "cart": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Cart"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "conversation_id": {
+            "format": "uuid",
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorBody"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_seq": {
+            "title": "Last Seq",
+            "type": "integer"
+          },
+          "order": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Order"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recovery": {
+            "enum": [
+              "pending",
+              "resolved",
+              "fresh_review_required"
+            ],
+            "title": "Recovery",
+            "type": "string"
+          },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewRequired"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "completed",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "turn_id": {
+            "format": "uuid",
+            "title": "Turn Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn_id",
+          "conversation_id",
+          "state",
+          "last_seq",
+          "cart",
+          "order",
+          "review",
+          "error",
+          "recovery"
+        ],
+        "title": "TurnStatus",
+        "type": "object"
+      }
+    }
+  }
+}

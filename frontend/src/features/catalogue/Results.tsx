@@ -1,0 +1,238 @@
+import { useState, useRef, useEffect } from "react";
+import { Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Api, message } from "@/lib/api";
+import type {
+  Cart,
+  ProfileView,
+  Restaurant,
+  Dish,
+  SearchRestaurantsResult,
+  GetMenuResult,
+} from "@/lib/generated/contracts";
+import { inr, paise } from "@/lib/money";
+import { canChoose } from "../cart/state";
+type Props = {
+  cart: Cart;
+  disabled: boolean;
+  choose: (r: Restaurant, d: Dish) => void;
+  outgoing?: Cart["items"][number];
+};
+export function DishCard({
+  restaurant: r,
+  dish: d,
+  cart,
+  disabled,
+  choose,
+  outgoing,
+}: Props & { restaurant: Restaurant; dish: Dish }) {
+  const replace =
+    !!cart.restaurant_id && cart.restaurant_id !== r.restaurant_id;
+  const allowed =
+    r.is_open &&
+    canChoose(cart, d, outgoing, replace) &&
+    (!outgoing || (!replace && d.dish_id !== outgoing.dish_id));
+  return (
+    <article className="dish">
+      <div className="stack">
+        <h3>
+          {d.name} · {inr(d.price_paise)}
+        </h3>
+        <p className="meta">
+          {d.veg_type ?? "Diet unknown"} ·{" "}
+          {d.spice_level == null
+            ? "Spice unknown"
+            : "Spice " + d.spice_level + "/5"}{" "}
+          ·{" "}
+          {d.eta_minutes == null
+            ? "ETA unavailable"
+            : d.eta_minutes + " min estimate"}
+        </p>
+        <small>
+          {d.allergens === null
+            ? "Allergens unknown"
+            : d.allergens.length
+              ? "Contains " + d.allergens.join(", ").replaceAll("_", " ")
+              : "No listed allergens"}
+        </small>
+      </div>
+      {allowed ? (
+        <Button
+          disabled={disabled}
+          variant="outline"
+          onClick={() => choose(r, d)}
+        >
+          {outgoing ? "Preview swap" : replace ? "Change restaurant" : "Add"}
+        </Button>
+      ) : (
+        <small>
+          {d.availability === "AVAILABLE"
+            ? "Check cart requirements"
+            : d.availability.toLowerCase()}
+        </small>
+      )}
+    </article>
+  );
+}
+export function Results({
+  api,
+  profile,
+  ...props
+}: Props & { api: Api; profile: ProfileView }) {
+  const [result, setResult] = useState<SearchRestaurantsResult>(),
+    [loading, setLoading] = useState(false),
+    [error, setError] = useState("");
+  const [menu, setMenu] = useState<GetMenuResult>();
+  const seq = useRef(0);
+  const { cart, outgoing } = props;
+  function filters() {
+    const params = new URLSearchParams({
+      city: profile.city,
+      limit: "50",
+      diet: cart.constraints.diet ?? profile.diet,
+    });
+    for (const a of new Set([
+      ...profile.allergens,
+      ...(cart.constraints.excluded_allergens ?? []),
+    ]))
+      params.append("excluded_allergens", a);
+    if (cart.constraints.max_eta_minutes != null)
+      params.set("max_eta_minutes", String(cart.constraints.max_eta_minutes));
+    return params;
+  }
+  async function open(id: string) {
+    const n = ++seq.current;
+    setLoading(true);
+    setError("");
+    setMenu(undefined);
+    try {
+      const next = await api.request<GetMenuResult>(
+        "/restaurants/" + encodeURIComponent(id) + "/menu?" + filters(),
+      );
+      if (n === seq.current) setMenu(next);
+    } catch (e) {
+      if (n === seq.current) setError(message(e));
+    } finally {
+      if (n === seq.current) setLoading(false);
+    }
+  }
+  async function search(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget),
+      params = filters();
+    const price = String(form.get("price"));
+    if (price && paise(price) === null) {
+      setError("Check the per-dish price.");
+      return;
+    }
+    if (price) params.set("max_price_paise", String(paise(price)));
+    const cuisine = String(form.get("cuisine")).trim();
+    if (cuisine) params.set("cuisine", cuisine);
+    if (form.has("spicy")) params.set("min_spice_level", "4");
+    const n = ++seq.current;
+    setLoading(true);
+    setError("");
+    setMenu(undefined);
+    setResult(undefined);
+    try {
+      const data = await api.request<SearchRestaurantsResult>(
+        "/restaurants?" + params,
+      );
+      if (n === seq.current) setResult(data);
+    } catch (e) {
+      if (n === seq.current) setError(message(e));
+    } finally {
+      if (n === seq.current) setLoading(false);
+    }
+  }
+  useEffect(() => {
+    const active = seq;
+    return () => {
+      active.current++;
+    };
+  }, []);
+  return (
+    <section className="stack">
+      {outgoing ? (
+        <>
+          <h2>Replace {outgoing.name}</h2>
+          <Button disabled={loading} onClick={() => open(cart.restaurant_id!)}>
+            See this restaurant’s menu
+          </Button>
+        </>
+      ) : (
+        <>
+          <h2>Explore menus in {profile.city}</h2>
+          <form onSubmit={search}>
+            <div className="fields">
+              <label>
+                Cuisine
+                <input name="cuisine" placeholder="Any cuisine" />
+              </label>
+              <label>
+                Per dish, up to ₹
+                <input
+                  name="price"
+                  inputMode="decimal"
+                  placeholder="Any price"
+                />
+              </label>
+            </div>
+            <div className="row">
+              <label className="check">
+                <input type="checkbox" name="spicy" />
+                Spicy · 4–5
+              </label>
+              <Button type="submit" disabled={loading || props.disabled}>
+                <Search />
+                Find dishes
+              </Button>
+            </div>
+          </form>
+        </>
+      )}
+      {loading && <p role="status">Checking menus…</p>}
+      {error && <p role="alert">{error}</p>}
+      {menu && !outgoing && (
+        <Button variant="ghost" onClick={() => setMenu(undefined)}>
+          Back to matches
+        </Button>
+      )}
+      {!loading &&
+        !error &&
+        (menu
+          ? menu.dishes.length === 0
+          : result?.restaurants.length === 0) && (
+          <p role="status">No matches. Try another filter.</p>
+        )}
+      {(menu
+        ? [{ restaurant: menu.restaurant, matching_dishes: menu.dishes }]
+        : result?.restaurants
+      )?.map(({ restaurant: r, matching_dishes }) => (
+        <section key={r.restaurant_id} className="restaurant">
+          <div className="row">
+            <h2>{r.name}</h2>
+            <span>
+              {r.rating} ★ · {r.is_open ? r.cuisine : "Closed"}
+            </span>
+          </div>
+          {matching_dishes.map((d) => (
+            <DishCard key={d.dish_id} restaurant={r} dish={d} {...props} />
+          ))}
+          {!menu && (
+            <Button
+              disabled={loading}
+              variant="ghost"
+              onClick={() => open(r.restaurant_id)}
+            >
+              Full menu →
+            </Button>
+          )}
+        </section>
+      ))}
+      {(menu ? menu.next_cursor : result?.next_cursor) && (
+        <p>Partial results. Narrow your search to see more.</p>
+      )}
+    </section>
+  );
+}
