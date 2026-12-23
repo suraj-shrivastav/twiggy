@@ -1,26 +1,28 @@
 import type { Prop } from "./food";
 
 // Every face Miso can make.
-export type Mood =
-  | "idle"
-  | "thinking"
-  | "searching"
-  | "attentive"
-  | "concerned"
-  | "offline"
-  | "sleep"
-  | "success"
-  | "nod"
-  | "hungry"
-  | "drooling"
-  | "munching"
-  | "fireMouth"
-  | "brainFreeze"
-  | "foodComa"
-  | "proudChef"
-  | "curious"
-  | "waiting"
-  | "feast";
+export const MOODS = [
+  "idle",
+  "thinking",
+  "searching",
+  "attentive",
+  "concerned",
+  "offline",
+  "sleep",
+  "success",
+  "nod",
+  "hungry",
+  "drooling",
+  "munching",
+  "fireMouth",
+  "brainFreeze",
+  "foodComa",
+  "proudChef",
+  "curious",
+  "waiting",
+  "feast",
+] as const;
+export type Mood = (typeof MOODS)[number];
 
 // What is going on around Miso right now. The first four ask for stillness.
 export type Situation =

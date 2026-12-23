@@ -1174,6 +1174,20 @@
     stroke-width: 2;
     stroke-linejoin: round;
   }
+  .miso-ice {
+    fill: var(--info-surface);
+    stroke: var(--info);
+    stroke-width: 1.6;
+  }
+  .miso-ice-line {
+    fill: none;
+    stroke: var(--info);
+    stroke-width: 2.4;
+    stroke-linecap: round;
+  }
+  .miso-flame-core {
+    fill: var(--warning-surface);
+  }
   .miso-shadow {
     fill: var(--input);
     opacity: 0.18;
@@ -1205,8 +1219,32 @@
     transform-origin: 50% 68%;
     animation: nod 0.5s ease-in-out 1;
   }
-  .mascot:is([data-mood="sleep"], [data-mood="nod"]) .miso-eyes {
+  .mascot:is(
+      [data-mood="sleep"],
+      [data-mood="nod"],
+      [data-mood="foodComa"],
+      [data-mood="munching"],
+      [data-mood="fireMouth"],
+      [data-mood="brainFreeze"],
+      [data-mood="proudChef"],
+      [data-mood="feast"]
+    )
+    .miso-eyes {
     animation: none;
+  }
+  .mascot[data-mood="munching"] .miso-head {
+    transform-origin: 50% 68%;
+    animation: chew 0.6s ease-in-out 4;
+  }
+  .mascot[data-mood="feast"] .miso-body {
+    animation: hop 0.8s ease-out 1;
+  }
+  .mascot[data-mood="curious"] .miso-head {
+    transform-origin: 50% 68%;
+    transform: rotate(5deg);
+  }
+  .mascot[data-mood="brainFreeze"] .miso-body {
+    animation: shiver 0.4s ease-in-out 3;
   }
   /* Approval, trouble, offline, and any open sheet: perfectly still and silent. */
   .mascot[data-still="true"]
@@ -1256,6 +1294,19 @@
   @keyframes nod {
     50% {
       transform: rotate(5deg) translateY(3px);
+    }
+  }
+  @keyframes chew {
+    50% {
+      transform: translateY(2px) scale(1.02, 0.98);
+    }
+  }
+  @keyframes shiver {
+    25% {
+      transform: translateX(-1.5px);
+    }
+    75% {
+      transform: translateX(1.5px);
     }
   }
   @keyframes pop {
