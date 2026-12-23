@@ -330,3 +330,21 @@ On `feat/b7-turns`, not pushed. No migration change. 301 tests, ruff and mypy pa
 ### Frontend redesign proposal · 23 December 2026
 
 Owner selected Tangerine Club and the Miso chef mascot. [Detailed redesign plan](docs/Twiggy-Tangerine-Club-Redesign-Plan.md) defines the proposed visual system, original plush chef with mandatory hat, agent-driven interaction design, responsive screens, accessibility, asset budgets, phased rollout and acceptance tests. Planning only. Implementation, asset generation, visual validation and integration remain pending separate owner authorization. No application changes.
+
+### Agent 3 · I1–I3, MCP · 23 December 2026
+
+`/mcp` serves stateless Streamable HTTP with SDK `mcp` 2.4.1 in both modes (2025-11-25 `initialize` and 2026-07-28 discovery), with a bearer check on every request and an Origin check. Eleven tools use the canonical schemas: the eight required ones, `get_profile`, `list_orders` and `update_cart`. `app/genie/events.py` encodes the chat stream; the wire sample for the browser is `backend/tests/genie/fixtures/wire.sse`.
+
+Verification: the backend tests, ruff and mypy passed on a local database. `evals/smoke.py` and `evals/protocol.py` passed both modes against a local server, including preview, scripted approval, placement, tracking and cancellation.
+
+Edits outside Agent 3 paths: `backend/pyproject.toml` and `uv.lock` (added `mcp>=2,<3`); `backend/app/main.py` (the `/mcp` route above the web mount, and its lifespan).
+
+For Agent 2:
+
+- README: an external client must show the preview and get the person's approval before `place_order`, get a second approval above ₹2,000, and ask before it sends `replace_cart`. MCP enforces the two calls, not that a person agreed.
+- `MCP_ALLOWED_ORIGINS` is needed on Render only for a browser client other than the web app; `APP_BASE_URL` is already allowed.
+- Needed for I4 and I5: a durable spend reservation (not in B7 yet) and recommendation storage.
+
+Open: the deployed smoke and protocol runs, Inspector, and I4 to I6. The chat router comes with I5.
+
+Note: `LLM_API_KEY` in the local `.env` is not empty. No live model call was made; the owner confirms before the first one.
