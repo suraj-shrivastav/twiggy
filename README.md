@@ -2,7 +2,7 @@
 
 AI food ordering through web chat and authenticated MCP, with simulated delivery.
 
-The commerce backend is built. The web app (`frontend/`), the chat assistant and the MCP server are not.
+The commerce backend and the web app (`frontend/`) are built, apart from the screens that depend on chat. The chat assistant and the MCP server are not.
 
 - Behaviour and public contract: [prd.md](prd.md)
 - Plans, gates and handoff status: [master plan](docs/superpowers/plans/2026-12-22-twiggy-master.md)
@@ -20,6 +20,8 @@ uv run python -m app.db.admin provision   # writes DATABASE_URL for the restrict
 uv run python -m app.db.admin import      # loads twiggy_genie_v1
 uv run uvicorn app.main:create_app --factory --port 8000
 ```
+
+To run the web app during development, start the backend and then run `npm ci` and `npm run dev` in `frontend/`. It listens on port 3000 and forwards `/api` to port 8000.
 
 API documentation is served at `/api/docs`. The exported schema is [openapi.json](backend/contracts/openapi.json).
 
@@ -56,7 +58,7 @@ curl -X POST http://localhost:8000/api/eval/token \
 
 ## Deploy
 
-Render, free web service, built from the root Dockerfile:
+Render, free web service, built from the root Dockerfile. The image also builds the web app and serves it from the same origin as the API, so `APP_BASE_URL` is the service's own URL.
 
 1. New Web Service, connect this repository, language Docker, region Frankfurt, instance type Free.
 2. Health check path `/api/health/live`.

@@ -271,6 +271,14 @@ The owner approved a draft PR. The baseline in `b669793` matches all 44 original
 
 Both review patches and an npm audit fix were committed on the PR branch, and PR #1 was merged into main (935cf31). Lint, typecheck, 29 tests, build, 4 browser tests and a clean full npm audit passed before the merge. The earlier local frontend folder was moved to ../twiggy-frontend-backup-20261223. Open: serve the static export from the API image, and live checks.
 
+### Status check · 23 December 2026
+
+Agent 2 reviewed the uncommitted F6 work in worktrees/f6-orders in a scratch copy: lint, typecheck, build, 33 unit tests, 6 browser tests (fixtures, both widths) and npm audit passed. No blocking finding. Open: hide "No orders yet" while history is loading (Orders.tsx), verify orders and cancellation with a real test order, commit F6. Backend on main: 273 tests, ruff and mypy passed. Live readiness returned 200. Still open: serve the static export from the API image, and Agent 3 has not started.
+
+### Web app served by the API image · 23 December 2026
+
+On branch `feat/serve-frontend`: the Dockerfile builds the static export and FastAPI serves it from `WEB_DIR`. Unknown `/api` and `/mcp` paths stay JSON 404. Hashed assets are cached; pages are revalidated. The image excludes `frontend/tests` and `frontend/e2e`, because Next type-checks them and they read backend fixtures. 278 backend tests, ruff and mypy passed. The image built and ran. The sign-in screen loaded at 1366 px and 360 px with no console errors, using the exported files on a local server against the hosted database. Open: owner approval to push and deploy, then check the live site and `APP_BASE_URL` on Render.
+
 ### F6 · 23 December 2026 · Reset recovery
 
 A rejected password reset now reports the unchanged password and suggests requesting a new link. The regression test failed on the previous session-expiry message and passed after the fix.

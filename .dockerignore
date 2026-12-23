@@ -2,4 +2,12 @@
 !backend/pyproject.toml
 !backend/uv.lock
 !backend/app/**
+!frontend/**
+frontend/node_modules
+frontend/.next
+frontend/out
+# Tests read backend fixtures, which the web stage does not have, and Next type-checks them.
+frontend/tests
+frontend/e2e
+frontend/.env*
 **/__pycache__
