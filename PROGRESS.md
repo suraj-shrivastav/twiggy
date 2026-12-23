@@ -13,7 +13,7 @@ Last updated: 23 December 2026.
 | Gate G1 | **PASS** on 23 December; recovery mail test waived |
 | Agent 2, B7 | Partial: turn and approval storage on main. Open: recommendation storage, spend reservation, expired prompt cleanup, chat routes in `openapi.json` |
 | Agent 2, B8–B9 | Not started |
-| Agent 1, frontend | Web app with account, preferences, search, cart and order screens deployed. Open: live chat (F4), conversational approval (F5), signed-in live checks, F7, F8 |
+| Agent 1, frontend | Account, search, cart and order screens deployed. Live chat (F4) and approval (F5) built on branch `feat/f4-f5-live-chat`, not deployed. Open: signed-in checks on the live app, F7, F8 |
 | Agent 3, I1–I3 (MCP) | Deployed and checked live |
 | Agent 3, I4–I5 (chat) | Core deployed. A live chat turn has not been exercised |
 | Agent 3, I6 (evaluation) | Best full run 33/40, zero safety violations; target 34/40 not met |
@@ -413,3 +413,30 @@ Open after credit is added: the full run, one observed failure with a verified r
 - Live check with the owner's test account: "suggest dinner under 300" returned five suggestions, with no cart or order change. Whole turn about 52 s as measured from the client.
 - Open: named dishes can still hit the 45 s turn limit. Request to Agent 2: search dishes by name in one query.
 
+
+## Agent 1 · F4 and F5, live chat · 23 December 2026
+
+On branch `feat/f4-f5-live-chat`, not merged or deployed.
+
+Done:
+- The chat is the signed-in home. Menu filters moved to **Menus**. The route flag generated from `openapi.json` is removed.
+- A failed turn offers **Try again** only when repeating it cannot repeat a cart or order change. An approval is never repeated: the app asks to check Orders and offers a fresh review.
+- A refused request shows at once and keeps the visible review or offer. A dropped stream restores the current review. A request the server never received is resent unchanged.
+- Progress text, cart refresh during a turn, and the replacement prompt now says it clears the cart, which is what the server does.
+
+Verification: 53 unit tests, 8 browser tests with fixtures at 1366 px and 360 px, lint, typecheck and static build passed. In Chromium against the local API, a throwaway database and the real model, suggest, add, review and approve placed one order in 6 of 7 runs. One 360 px run showed no confirm button; the cause was not captured and three repeats passed. A dropped review stream recovered, and an order of ₹2,100 needed two approvals (button, then typed `yes`). An independent read-only review found five retry and recovery defects, all fixed with tests that failed first.
+
+Open:
+- Not checked on the live app. Crash and server-restart recovery, cross-account streams, a second tab and a screen reader are not tested.
+- A page reload forgets the conversation and a pending turn. The cart and orders are reloaded from the server.
+- Recommendation impressions are not recorded: there is no route.
+- Markdown bold markers are removed; other markdown shows as typed.
+
+For Agent 2:
+- Add `POST /api/chat/turns` and `GET /api/chat/turns/{turn_id}` to `openapi.json`.
+
+For Agent 3:
+- A recovered turn that placed an order returns no `order` in its status. Please include it.
+- A repeat of a running turn answers `error` and `done`. A distinct error code would let the app wait without guessing.
+- The model writes markdown in replies. Please ask for plain text in the prompt.
+- Every recommendation card has the reason "Matches your request."

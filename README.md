@@ -2,7 +2,7 @@
 
 AI food ordering through web chat and authenticated MCP, with simulated delivery.
 
-The commerce backend and the web app (`frontend/`) are built, apart from the screens that depend on chat. The chat assistant and the MCP server are not.
+The commerce backend, the MCP server, the chat assistant and the web app (`frontend/`) are built.
 
 - Behaviour and public contract: [prd.md](prd.md)
 - Plans, gates and handoff status: [master plan](docs/superpowers/plans/2026-12-22-twiggy-master.md)
