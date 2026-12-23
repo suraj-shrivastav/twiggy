@@ -603,3 +603,9 @@ Open for the owner:
 - Run the full live journey once Docker is stable, at 1440 and 360 px, with the flag off and on.
 - Decide whether Agent 2 adds the `NEXT_PUBLIC_FEATURE_MASCOT` build argument to the `Dockerfile` (stage f).
 - Not checked: 200% zoom, a screen reader, measured contrast in the browser, the waiting state in a screenshot.
+
+### Owner request: Miso takes no layout room
+
+Done: Miso is now an overlay on the composer's right corner at every width. Before, it held a full-width row above the composer on desktop, which cut the result cards off above it. The conversation now runs behind Miso and its last message can scroll clear. Lint, typecheck, 94 unit tests and the static build pass. The 8 browser tests pass against a dev server with the flag on, run with `WEB_ORIGIN=http://localhost:3000`.
+
+Obstacle: a dev server started without `--hostname 127.0.0.1` does not hydrate when opened at `127.0.0.1` (Next.js blocks its dev resources for that host), so the browser tests fail against it unless `WEB_ORIGIN` names `localhost`.
