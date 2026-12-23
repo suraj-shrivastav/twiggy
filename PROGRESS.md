@@ -326,3 +326,7 @@ On `feat/b7-turns`, not pushed. No migration change. 301 tests, ruff and mypy pa
 - A delegated (chat) token can add, update, preview, place or cancel only what a running turn of the same web session recorded: same operation, retry key and input. Otherwise `CART_CONFLICT`. Browser, external and evaluator callers are unchanged. The first slice did not enforce this, although its note said delegated writes stayed denied.
 - A turn whose lease lapsed is `completed` if any recorded write committed, with result `{"recovered": true, "committed": [...]}`, and `failed` if none did. The committed record is the idempotency row, which is saved in the same transaction as the change.
 
+
+### Frontend redesign proposal · 23 December 2026
+
+Owner selected Tangerine Club and the Miso chef mascot. [Detailed redesign plan](docs/Twiggy-Tangerine-Club-Redesign-Plan.md) defines the proposed visual system, original plush chef with mandatory hat, agent-driven interaction design, responsive screens, accessibility, asset budgets, phased rollout and acceptance tests. Planning only. Implementation, asset generation, visual validation and integration remain pending separate owner authorization. No application changes.
