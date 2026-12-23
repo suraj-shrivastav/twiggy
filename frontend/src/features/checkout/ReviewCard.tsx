@@ -1,0 +1,30 @@
+import {Clock,MapPin} from 'lucide-react'
+import type {ProfileView,ReviewRequired,Order} from '@/lib/generated/contracts'
+import {Button} from '@/components/ui/button'
+import {inr} from '@/lib/money'
+import {Constraints} from '../cart/CartPanel'
+export const localTime=(s:string)=>new Date(s).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',timeStyle:'medium',dateStyle:'medium'})+' IST'
+export function Receipt({order}:{order:Order}){
+ return <section className="quote stack" role="status"><h2>Simulated order · {order.status.replaceAll('_',' ')}</h2><p>Order {order.order_id} · {inr(order.total_paise)}</p><small>{localTime(order.updated_at)}</small></section>
+}
+export function ReviewCard({review:r,profile,name,disabled,approve,decline,edit}:{review:ReviewRequired,profile:ProfileView,name?:string,disabled:boolean,approve:()=>void,decline:()=>void,edit:()=>void}){
+ const {address:a,cart:c,delivery_window:w}=r
+ const high=r.step==='high_value'
+ return <section className="quote stack" aria-label="Order review">
+ <h2>{high?'Confirm '+inr(c.total_paise)+' again':'Review order'}</h2>
+ <p className="cluster text-brand-accent"><Clock/>Expires {localTime(r.expires_at)}</p>
+ <strong className="simulation">Simulated order · No payment required</strong>
+ <h3>{name??c.restaurant_id}</h3>
+ {c.items.map(i=><div className="row" key={i.dish_id}><span>{i.quantity} × {i.name}</span><b>{inr(i.line_total_paise)}</b></div>)}
+ <div className="row">Subtotal<b>{inr(c.subtotal_paise)}</b></div>
+ <div className="row">Fees<b>{inr(c.fees_paise)}</b></div>
+ <div className="row"><h3>Total</h3><b>{inr(c.total_paise)}</b></div>
+ <div><strong className="cluster"><MapPin/>Deliver to {a.label}</strong><p>{a.street}, {a.locality}, {a.city}</p></div>
+ <p>{c.eta_minutes==null?'ETA unavailable':c.eta_minutes+' min estimate'}</p>
+ {w&&<p>{localTime(w.start)} – {localTime(w.end)}</p>}
+ <Constraints cart={c} profile={profile}/>
+ {high&&<p role="status">This order exceeds ₹2,000. It has not been placed. Confirm the full amount again to proceed.</p>}
+ <Button disabled={disabled} onClick={approve}>{high?'Confirm again':'Confirm order'} · {inr(c.total_paise)}</Button>
+ <div className="row"><Button disabled={disabled} variant="ghost" onClick={edit}>Edit cart</Button><Button disabled={disabled} variant="ghost" onClick={decline}>Decline</Button></div>
+ </section>
+}
