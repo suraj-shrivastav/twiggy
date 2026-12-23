@@ -592,3 +592,14 @@ Done:
 Verification: lint, typecheck, 94 unit tests (one new: each prop has its own layer and the toque stays), static build and 8 browser tests passed with the flag off. With the flag on, a fixture run that raised a cart quantity showed the reaction, bubble and prop at 1440, 768 and 360 px. All nine props were checked together in a rendered gallery.
 
 Size: `out/_next/static` is 1,668 KB against 1,624 KB before the redesign, mascot chunk included. With the flag off the mascot chunk is not loaded.
+
+### Live check and state of the branch
+
+- Live, in Chromium at 1440 px against a local API, a throwaway database and the real model: the app opened signed in, a chat turn ran (four tool steps and a text reply) and rendered in the new layout with no console error. The model returned no dish cards for "chicken biryani under 400" (the named-dish limit Agent 3 recorded).
+- Not completed live: add, change quantity, review, approve, track and cancel. The database container stopped before the second run and Docker stopped answering. These steps pass with fixtures in the browser tests.
+- Final state: nine stages plus one owner request, eleven commits on `feat/tangerine-ui`, not pushed. Lint, typecheck, 94 unit tests, static build and 8 browser tests pass. No existing test was deleted, skipped or weakened; three were updated for the palette, as noted in stages a and g.
+
+Open for the owner:
+- Run the full live journey once Docker is stable, at 1440 and 360 px, with the flag off and on.
+- Decide whether Agent 2 adds the `NEXT_PUBLIC_FEATURE_MASCOT` build argument to the `Dockerfile` (stage f).
+- Not checked: 200% zoom, a screen reader, measured contrast in the browser, the waiting state in a screenshot.
