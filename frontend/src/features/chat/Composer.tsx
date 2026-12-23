@@ -15,7 +15,7 @@ export function Composer({
   return (
     <div className="composer stack">
       {starters && (
-        <div className="cluster">
+        <div className="cluster starters">
           {[
             "Something spicy under ₹300",
             "Lunch within 30 minutes",
@@ -24,6 +24,7 @@ export function Composer({
             <Button
               key={s}
               variant="outline"
+              className="pill"
               onClick={() => {
                 setText(s);
                 field.current?.focus();

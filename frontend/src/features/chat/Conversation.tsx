@@ -284,7 +284,12 @@ export function Conversation({
             el.scrollHeight - el.scrollTop - el.clientHeight < 64;
         }}
       >
-        {!history.length && <h1>What are you craving today?</h1>}
+        {!history.length && (
+          <div className="hero">
+            <h1>What are you craving today?</h1>
+            <p>Tell Genie what you feel like. Orders here are simulated.</p>
+          </div>
+        )}
         <Transcript
           history={history}
           active={phase === "submitting" || phase === "streaming"}
@@ -292,7 +297,14 @@ export function Conversation({
         />
         {error && <p role="alert">{error}</p>}
         {(phase === "submitting" || phase === "streaming") && (
-          <p role="status">Genie is working. This can take up to a minute…</p>
+          <p role="status" className="working">
+            <span className="dots" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+            Genie is working. This can take up to a minute…
+          </p>
         )}
         {retry && (
           <Button

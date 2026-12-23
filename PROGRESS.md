@@ -477,3 +477,18 @@ Verification: lint, typecheck, 53 unit tests, static build and 8 browser tests p
 Open:
 - Live order journey still not run: Docker does not answer `docker version`.
 - The cart rail is one tile until stage d splits it into cart, requirements and total.
+
+### Stage c · chat and results
+
+Done:
+- Welcome: heading, one line that says orders are simulated, and the three existing suggestions as pills. A suggestion still only fills the input.
+- Composer: white pill docked at the bottom of the stage with a round send button. The focus ring surrounds the whole pill. At phone width the cart entry sits between the suggestions and the input.
+- Waiting: a calm three-dot pulse beside the existing sentence. No percentage, no timer. The pulse stops under reduced motion.
+- Tool activity shows as small pills. Recommendations show as cards in a grid. No photo, rating or time is invented; cards show only fields the server sent.
+- Alerts have a tinted background as well as the red text.
+
+Verification: lint, typecheck, 53 unit tests, static build and 8 browser tests passed, with no test changed. Fixture screenshots at 1440, 768 and 360 px showed no horizontal overflow.
+
+Open:
+- Live order journey still not run (Docker).
+- The waiting state was not captured in a screenshot: fixture replies arrive at once.
