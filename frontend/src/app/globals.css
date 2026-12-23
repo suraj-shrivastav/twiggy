@@ -1,44 +1,74 @@
 @import "tailwindcss" source(none);
 @source "../";
 :root {
-  --forest: #123d30;
-  --botanical: #1d5945;
-  --ivory: #faf8f3;
+  /* Tangerine Club: the five brand colours. */
+  --ink: #22201f;
+  --cream: #faf4e8;
+  --tangerine: #ff7849;
+  --peach: #ffc9a5;
+  --sand: #f0ddb5;
+  /* Supporting values. */
   --paper: #ffffff;
-  --sage: #e6efe8;
-  --saffron: #b94b1f;
-  --ink: #202621;
-  --olive: #606a62;
-  --stone: #e5e5dc;
+  --ember: #ec6538;
+  --rust: #a53b1b;
+  --taupe: #665a53;
+  --clay: #8f786b;
+  --green: #1f684d;
+  --mint: #e7f3ea;
+  --amber: #834700;
+  --butter: #fff1d5;
   --red: #b42318;
-  --background: var(--ivory);
+  --blush: #fff0ed;
+  --blue: #2e5c85;
+  --sky: #eaf2fa;
+  --background: var(--cream);
   --foreground: var(--ink);
+  --surface: color-mix(in srgb, var(--cream) 86%, var(--sand));
   --card: var(--paper);
   --card-foreground: var(--foreground);
   --popover: var(--card);
   --popover-foreground: var(--foreground);
-  --primary: var(--forest);
-  --primary-foreground: var(--paper);
-  --primary-hover: var(--botanical);
-  --ring: var(--botanical);
-  --accent: var(--sage);
-  --accent-foreground: var(--primary);
-  --secondary: var(--accent);
-  --secondary-foreground: var(--primary);
-  --brand-accent: var(--saffron);
-  --message-user: var(--sage);
-  --muted: var(--ivory);
-  --muted-foreground: var(--olive);
-  --input: var(--olive);
-  --divider: var(--stone);
+  --primary: var(--tangerine);
+  --primary-foreground: var(--ink);
+  --primary-hover: var(--ember);
+  --ring: var(--ink);
+  --accent: var(--peach);
+  --accent-foreground: var(--ink);
+  --secondary: var(--sand);
+  --secondary-foreground: var(--ink);
+  --brand-accent: var(--tangerine);
+  --action-text: var(--rust);
+  --message-user: var(--peach);
+  --muted: var(--cream);
+  --muted-foreground: var(--taupe);
+  --input: var(--clay);
+  --divider: var(--sand);
   --border: var(--divider);
+  --success: var(--green);
+  --success-surface: var(--mint);
+  --warning: var(--amber);
+  --warning-surface: var(--butter);
   --destructive: var(--red);
+  --destructive-surface: var(--blush);
   --destructive-foreground: var(--paper);
+  --info: var(--blue);
+  --info-surface: var(--sky);
+  --dark-surface: var(--ink);
+  --dark-foreground: var(--cream);
   --overlay: color-mix(in srgb, var(--foreground) 38%, transparent);
-  --shadow: 0 8px 32px color-mix(in srgb, var(--primary) 10%, transparent);
-  --radius: 1rem;
-  --control: 0.8125rem;
-  --small: 0.625rem;
+  /* Soft surfaces. Decoration only: a control never relies on a shadow to be seen. */
+  --lift: color-mix(in srgb, var(--paper) 92%, transparent);
+  --shade: color-mix(in srgb, var(--input) 30%, transparent);
+  --raised: -6px -6px 16px var(--lift), 8px 10px 24px var(--shade);
+  --raised-sm: -3px -3px 8px var(--lift), 4px 5px 12px var(--shade);
+  --inset: inset 4px 5px 12px var(--shade), inset -4px -4px 10px var(--lift);
+  --shadow: 0 12px 40px color-mix(in srgb, var(--foreground) 16%, transparent);
+  --radius: 1.25rem;
+  --panel: 1.75rem;
+  --frame: 2.5rem;
+  --control: 0.875rem;
+  --small: 0.75rem;
+  --pill: 62rem;
   --round: 100%;
   --unit: 0.25rem;
   --xs: calc(2 * var(--unit));
@@ -48,15 +78,15 @@
   --xl: calc(8 * var(--unit));
   --edge: clamp(var(--md), 3vw, var(--xl));
   --tap: 2.75rem;
-  --motion: 180ms ease;
+  --motion: 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
   --display: "Fraunces", Georgia, serif;
   --body: "DM Sans", system-ui, sans-serif;
   --meta: 0.875rem;
   --reading: 1rem;
   --dish: 1.0625rem;
   --section: clamp(1.25rem, 2vw, 1.5rem);
-  --headline: clamp(2rem, 4vw, 3rem);
-  --rule: 1px solid var(--divider);
+  --headline: clamp(1.875rem, 4vw, 2.875rem);
+  --rule: 1px solid color-mix(in srgb, var(--divider) 80%, var(--input));
   --stroke: 1px solid var(--input);
 }
 @theme inline {
@@ -76,6 +106,15 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-message-user: var(--message-user);
   --color-brand-accent: var(--brand-accent);
+  --color-action: var(--action-text);
+  --color-surface: var(--surface);
+  --color-success: var(--success);
+  --color-success-surface: var(--success-surface);
+  --color-warning: var(--warning);
+  --color-warning-surface: var(--warning-surface);
+  --color-destructive-surface: var(--destructive-surface);
+  --color-info: var(--info);
+  --color-info-surface: var(--info-surface);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-input: var(--input);
@@ -103,7 +142,7 @@
   h1,
   h2,
   .brand {
-    color: var(--primary);
+    color: var(--foreground);
     font: 600 var(--section)/1.16 var(--display);
     letter-spacing: -0.03em;
   }
@@ -159,7 +198,7 @@
     gap: var(--unit);
   }
   input[type="checkbox"] {
-    accent-color: var(--primary);
+    accent-color: var(--foreground);
     min-height: auto;
     width: 1em;
     height: 1em;
@@ -176,7 +215,8 @@
     margin: auto;
     background: var(--popover);
     color: var(--popover-foreground);
-    border-radius: var(--radius);
+    border: var(--rule);
+    border-radius: var(--panel);
     width: min(32rem, 96vw);
     max-height: 92dvh;
     padding: var(--edge);
@@ -210,6 +250,7 @@
     font-weight: 700;
     color: var(--primary-foreground);
     background: var(--primary);
+    border: 1px solid var(--foreground);
     transition:
       background var(--motion),
       color var(--motion);
@@ -218,23 +259,36 @@
     background: var(--primary-hover);
   }
   .button:is([data-variant="outline"], [data-variant="ghost"]) {
-    color: var(--primary);
+    color: var(--foreground);
     background: transparent;
+    font-weight: 500;
   }
   .button[data-variant="outline"] {
-    border: 1px solid var(--primary);
+    border: var(--stroke);
   }
+  /* A text action reads as a link. One that is only an icon keeps an outline. */
   .button[data-variant="ghost"] {
     padding-inline: var(--xs);
+    border-color: transparent;
+    color: var(--action-text);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .button[data-variant="ghost"]:has(> svg:only-child) {
+    border: var(--stroke);
+    border-radius: var(--round);
+    color: var(--foreground);
   }
   .button:is([data-variant="outline"], [data-variant="ghost"]):hover:not(
       :disabled
     ) {
     background: var(--accent);
+    color: var(--accent-foreground);
   }
   .button[data-variant="destructive"] {
     background: var(--destructive);
     color: var(--destructive-foreground);
+    border-color: var(--destructive);
   }
   .button[data-variant="destructive"]:hover:not(:disabled) {
     background: var(--destructive);
@@ -244,6 +298,8 @@
   .check:has(:checked) {
     background: var(--primary);
     color: var(--primary-foreground);
+    border-color: var(--foreground);
+    text-decoration: none;
   }
   .stack,
   form {
@@ -375,7 +431,7 @@
     margin-bottom: var(--lg);
   }
   .welcome em {
-    color: var(--brand-accent);
+    color: var(--action-text);
   }
   .welcome p {
     max-width: 36ch;
@@ -462,16 +518,19 @@
     gap: var(--xs);
   }
   .requirements svg {
-    color: var(--primary);
+    color: var(--success);
   }
   .stepper {
     border: var(--stroke);
-    border-radius: var(--small);
+    border-radius: var(--pill);
+  }
+  .stepper .button[data-variant="ghost"]:has(> svg:only-child) {
+    border-color: transparent;
   }
   summary {
     min-height: var(--tap);
     cursor: pointer;
-    color: var(--primary);
+    color: var(--action-text);
     font-weight: 500;
   }
   .dish {

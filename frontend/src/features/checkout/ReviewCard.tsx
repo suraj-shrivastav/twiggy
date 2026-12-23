@@ -48,7 +48,7 @@ export function ReviewCard({
       <h2>
         {high ? "Confirm " + inr(c.total_paise) + " again" : "Review order"}
       </h2>
-      <p className="cluster text-brand-accent">
+      <p className="cluster text-warning">
         <Clock />
         Expires {localTime(r.expires_at)}
       </p>
