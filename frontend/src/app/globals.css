@@ -21,6 +21,12 @@
   --blush: #fff0ed;
   --blue: #2e5c85;
   --sky: #eaf2fa;
+  /* Miso's plush. Used by the mascot only. */
+  --plush-light: #fffdf6;
+  --plush: #f7ebd3;
+  --plush-shade: #e6d2ac;
+  --plush-seam: #d9c39a;
+  --plush-face: #fff9ec;
   --background: var(--cream);
   --foreground: var(--ink);
   --surface: color-mix(in srgb, var(--cream) 86%, var(--sand));
@@ -428,7 +434,10 @@
   }
   /* The stage is the one dominant panel, pressed into the frame. */
   .workspace main {
-    padding: clamp(var(--sm), 2.4vw, var(--xl));
+    --pad: clamp(var(--sm), 2.4vw, var(--xl));
+    --composer: calc(3rem + 2 * var(--xs) + 2px);
+    position: relative;
+    padding: var(--pad);
     border: var(--rule);
     border-radius: var(--panel);
     background: var(--background);
@@ -989,7 +998,8 @@
       padding: 0 0 0 var(--xs);
     }
     .workspace main {
-      padding: var(--sm);
+      --pad: var(--sm);
+      --composer: calc(var(--tap) + 2 * var(--unit) + 2px);
       gap: var(--sm);
       box-shadow: none;
     }
@@ -1034,6 +1044,257 @@
     .account {
       padding: var(--md);
       box-shadow: none;
+    }
+  }
+}
+@layer components {
+  /* Miso. Decoration only: the page is complete and usable without it. */
+  .composer form {
+    order: 3;
+  }
+  .mascot {
+    order: 2;
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+    gap: var(--xs);
+    /* Feet rest on the composer's top edge, above the send button. */
+    margin-bottom: calc(-1 * var(--md) - 0.4rem);
+    pointer-events: none;
+  }
+  .mascot-figure {
+    position: relative;
+    display: block;
+    border-radius: var(--radius);
+    pointer-events: auto;
+  }
+  .miso {
+    display: block;
+    width: 5.5rem;
+    height: auto;
+    overflow: visible;
+  }
+  .mascot[data-welcome="true"] .miso {
+    width: 7.5rem;
+  }
+  .mascot-badge {
+    position: absolute;
+    right: 0;
+    top: 38%;
+    display: grid;
+    place-items: center;
+    width: 1.375rem;
+    height: 1.375rem;
+    border: var(--stroke);
+    border-radius: var(--round);
+    background: var(--card);
+    font-size: 0.6875rem;
+    opacity: 0;
+    transition: opacity var(--motion);
+  }
+  .mascot-figure:is(:hover, :focus-visible, [aria-pressed="true"])
+    .mascot-badge {
+    opacity: 1;
+  }
+  .mascot-bubble {
+    position: relative;
+    max-width: 15rem;
+    margin-bottom: 42%;
+    margin-bottom: clamp(2.5rem, 5vw, 4.5rem);
+    padding: var(--xs) var(--sm);
+    border: var(--stroke);
+    border-radius: var(--radius) var(--radius) var(--unit) var(--radius);
+    background: var(--card);
+    font-size: var(--meta);
+    font-weight: 500;
+    animation: pop var(--motion);
+  }
+  .miso-plush {
+    fill: url("#miso-plush");
+    stroke: var(--plush-seam);
+    stroke-width: 1.2;
+  }
+  .miso-hat {
+    fill: url("#miso-hat");
+    stroke: var(--plush-seam);
+    stroke-width: 1.2;
+  }
+  .miso-hat-fill {
+    fill: url("#miso-hat");
+  }
+  .miso-stop-white {
+    stop-color: var(--paper);
+  }
+  .miso-stop-light {
+    stop-color: var(--plush-light);
+  }
+  .miso-stop-mid {
+    stop-color: var(--plush);
+  }
+  .miso-stop-shade {
+    stop-color: var(--plush-shade);
+  }
+  .miso-face {
+    fill: var(--plush-face);
+  }
+  .miso-seam {
+    fill: none;
+    stroke: var(--plush-seam);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+  }
+  .miso-ink {
+    fill: var(--foreground);
+  }
+  .miso-glint {
+    fill: var(--paper);
+  }
+  .miso-blush {
+    fill: var(--peach);
+    opacity: 0.75;
+  }
+  .miso-scarf {
+    fill: var(--tangerine);
+  }
+  .miso-scarf-fold {
+    fill: var(--ember);
+  }
+  .miso-line {
+    fill: none;
+    stroke: var(--foreground);
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .miso-mouth {
+    fill: var(--rust);
+    stroke: var(--foreground);
+    stroke-width: 2;
+    stroke-linejoin: round;
+  }
+  .miso-shadow {
+    fill: var(--input);
+    opacity: 0.18;
+  }
+  /* Motion is small and slow. A waiting pose loops gently and claims no progress. */
+  .miso-body {
+    transform-origin: 50% 96%;
+    animation: breathe 4.5s ease-in-out infinite;
+  }
+  .miso-eyes {
+    transform-origin: 50% 49%;
+    animation: blink 6s infinite;
+  }
+  .miso-float {
+    animation: float 2.4s ease-in-out infinite;
+  }
+  .miso-sway {
+    transform-origin: 84% 80%;
+    animation: sway 2.4s ease-in-out infinite;
+  }
+  .mascot[data-mood="thinking"] .miso-head {
+    transform-origin: 50% 68%;
+    transform: rotate(-4deg);
+  }
+  .mascot[data-mood="success"] .miso-body {
+    animation: hop 0.8s ease-out 1;
+  }
+  .mascot[data-mood="nod"] .miso-head {
+    transform-origin: 50% 68%;
+    animation: nod 0.5s ease-in-out 1;
+  }
+  .mascot:is([data-mood="sleep"], [data-mood="nod"]) .miso-eyes {
+    animation: none;
+  }
+  /* Approval, trouble, offline, and any open sheet: perfectly still and silent. */
+  .mascot[data-still="true"]
+    :is(.miso-body, .miso-eyes, .miso-float, .miso-sway),
+  body:has(dialog[open])
+    .mascot
+    :is(.miso-body, .miso-eyes, .miso-float, .miso-sway, .miso-head) {
+    animation: none;
+  }
+  body:has(dialog[open]) .mascot-bubble {
+    display: none;
+  }
+  @keyframes breathe {
+    50% {
+      transform: scale(1.012, 0.988);
+    }
+  }
+  @keyframes blink {
+    0%,
+    46%,
+    50%,
+    100% {
+      transform: scaleY(1);
+    }
+    48% {
+      transform: scaleY(0.1);
+    }
+  }
+  @keyframes float {
+    50% {
+      transform: translateY(-4px);
+    }
+  }
+  @keyframes sway {
+    50% {
+      transform: rotate(8deg);
+    }
+  }
+  @keyframes hop {
+    30% {
+      transform: translateY(-14px);
+    }
+    60% {
+      transform: translateY(0) scale(1.03, 0.97);
+    }
+  }
+  @keyframes nod {
+    50% {
+      transform: rotate(5deg) translateY(3px);
+    }
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mascot *,
+    .mascot-bubble {
+      animation: none !important;
+    }
+  }
+  /* Where the cart entry shares the stage, Miso stands on the composer beside it. */
+  @media (max-width: 56rem) {
+    .mascot {
+      position: absolute;
+      right: var(--pad);
+      bottom: calc(var(--pad) + var(--composer) - 0.4rem);
+      margin: 0;
+    }
+    .mascot .miso,
+    .mascot[data-welcome="true"] .miso {
+      width: 4rem;
+    }
+    .workspace main:has(.mascot) > .mobile {
+      margin-right: 4.75rem;
+    }
+    .workspace main:has(.mascot) .scroll:not(:has(.hero)) {
+      padding-bottom: var(--xl);
+    }
+    .mascot-bubble {
+      position: absolute;
+      right: calc(100% - var(--xs));
+      bottom: 3.75rem;
+      margin: 0;
+      width: max-content;
+      max-width: 11rem;
     }
   }
 }

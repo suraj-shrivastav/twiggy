@@ -270,3 +270,24 @@ it("hears about an order seen elsewhere in the app", () => {
   orderSeen(order("PREPARING"));
   expect(mind.state.mood).toBe("feast");
 });
+it("holds a reaction while a sheet covers the page, then shows it", () => {
+  const sheet = document.createElement("dialog");
+  sheet.setAttribute("open", "");
+  document.body.append(sheet);
+  const mind = new Mind();
+  mind.observe(scene());
+  mind.observe(withDish);
+  expect(mind.state).toMatchObject({ mood: "attentive", still: true });
+  expect(mind.state.line).toBeUndefined();
+  vi.advanceTimersByTime(10000);
+  expect(mind.state.mood).toBe("attentive");
+  sheet.remove();
+  vi.advanceTimersByTime(500);
+  expect(mind.state).toMatchObject({
+    mood: "munching",
+    line: "Quality check!",
+  });
+  vi.advanceTimersByTime(5000);
+  expect(mind.state.mood).toBe("idle");
+  mind.close();
+});

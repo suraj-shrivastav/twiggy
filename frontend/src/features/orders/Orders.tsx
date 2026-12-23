@@ -9,6 +9,7 @@ import type {
   TrackOrderResult,
 } from "@/lib/generated/contracts";
 import { inr } from "@/lib/money";
+import { reportOrder } from "../mascot";
 
 const labels: Record<OrderStatus, string> = {
   PLACED: "Placed",
@@ -171,6 +172,7 @@ function OrderDetail({
         if (run !== seq.current) return;
         if (next.order.order_id !== id) throw new Error("Order mismatch");
         setSnapshot(next);
+        reportOrder(next.order);
         setStale(false);
         setWarning(next.order.status === "CANCELLED" ? "" : problem);
       } catch (e) {
@@ -230,6 +232,7 @@ function OrderDetail({
           { status: "CANCELLED", at: result.order.updated_at },
         ],
       });
+      reportOrder(result.order);
       setStale(false);
       setBusy(false);
       return;
