@@ -26,6 +26,7 @@ from app.core.supabase import SupabaseAuth
 from app.core.telemetry import TraceMiddleware, configure_logging, event
 from app.db import SCHEMA_REVISION
 from app.db.session import Database, Role
+from app.genie import routes as genie_routes
 from app.mcp_server.app import McpEndpoint
 
 
@@ -91,7 +92,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.db = app.state.secrets = app.state.auth_provider = app.state.readiness = None
-    app.state.commerce = app.state.mcp = None
+    app.state.commerce = app.state.mcp = app.state.genie = None
     if settings.database_url:
         app.state.db = Database(settings.database_url.get_secret_value())
         app.state.secrets = Secrets.from_settings(settings)
@@ -127,6 +128,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.mcp = McpEndpoint(app.state, settings)
         # A route, not a mount: /mcp answers as written, with no redirect to /mcp/.
         app.router.routes.append(Route("/mcp", app.state.mcp))
+        app.state.genie = genie_routes.build(app, settings)
+        app.include_router(genie_routes.router)
     if settings.enable_sse_smoke:
         app.include_router(health.smoke_router)
     if settings.web_dir:
