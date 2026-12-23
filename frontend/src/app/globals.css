@@ -1052,17 +1052,22 @@
   .composer form {
     order: 3;
   }
+  /* Miso takes no room in the layout: the conversation runs behind it. */
   .mascot {
-    order: 2;
-    position: relative;
+    position: absolute;
     z-index: 1;
+    right: var(--pad);
+    /* Feet rest on the composer's top edge, above the send button. */
+    bottom: calc(var(--pad) + var(--composer) - 0.4rem);
     display: flex;
     align-items: flex-end;
     justify-content: flex-end;
     gap: var(--xs);
-    /* Feet rest on the composer's top edge, above the send button. */
-    margin-bottom: calc(-1 * var(--md) - 0.4rem);
     pointer-events: none;
+  }
+  /* The last message can scroll clear of Miso. */
+  .workspace main:has(.mascot) .scroll:not(:has(.hero)) {
+    padding-bottom: 5rem;
   }
   .mascot-figure {
     position: relative;
@@ -1376,21 +1381,12 @@
   }
   /* Where the cart entry shares the stage, Miso stands on the composer beside it. */
   @media (max-width: 56rem) {
-    .mascot {
-      position: absolute;
-      right: var(--pad);
-      bottom: calc(var(--pad) + var(--composer) - 0.4rem);
-      margin: 0;
-    }
     .mascot .miso,
     .mascot[data-welcome="true"] .miso {
       width: 4rem;
     }
     .workspace main:has(.mascot) > .mobile {
       margin-right: 4.75rem;
-    }
-    .workspace main:has(.mascot) .scroll:not(:has(.hero)) {
-      padding-bottom: var(--xl);
     }
     .mascot-bubble {
       position: absolute;
