@@ -119,6 +119,21 @@ async def test_the_next_turn_still_knows_which_dishes_were_shown(chat, owner_eng
         assert shown["cards"][0]["dish"]["dish_id"] in str(c.llm.seen[-1])
 
 
+async def test_an_answer_already_written_beside_its_cards_is_not_written_twice(chat):
+    async with chat() as c:
+
+        def cards(messages):
+            dish = told(messages)[0]["restaurants"][0]["matching_dishes"][0]["dish_id"]
+            return "Here is one idea.", [("show_recommendations", {"dish_ids": [dish]})]
+
+        c.llm.then([("search_restaurants", {})], cards, "Here it is again.")
+        events = await c.send("suggest dinner")
+
+        said = "".join(p["text"] for p in payloads(events, "text_delta"))
+        assert said == "Here is one idea."
+        assert len(payloads(events, "recommendations")) == 1
+
+
 async def test_the_reply_after_a_review_is_written_by_code(chat, owner_engine):
     dish = await cheap(owner_engine)
     async with chat() as c:
