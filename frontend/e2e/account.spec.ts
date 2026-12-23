@@ -18,5 +18,5 @@ test('anonymous session, keyboard focus and global theme',async({page},info)=>{
  await r.fulfill({status:401,json:{error:{message:'Invalid',code:'UNAUTHENTICATED'}}})
  })
  await submit.click()
- await expect(page.getByRole('alert')).toContainText('sign in')
+ await expect(page.getByRole('main').getByRole('alert')).toContainText('sign in')
 })
