@@ -34,6 +34,10 @@ export default function Page() {
       if (currentUrl.searchParams.get("auth") === "reset") {
         currentUrl.searchParams.delete("auth");
         history.replaceState(null, "", currentUrl);
+        reload(
+          "Your password was not changed. Request a new reset link to try again.",
+        );
+        return;
       }
       reload("Your session expired. Please sign in again.");
     });

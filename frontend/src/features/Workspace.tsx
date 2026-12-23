@@ -1,4 +1,5 @@
 import { chatAvailable } from "@/lib/generated/routes";
+import { Orders } from "./orders/Orders";
 import { Conversation } from "./chat/Conversation";
 import { useRef, useState, useEffect } from "react";
 import { MapPin, UserRound, RefreshCw } from "lucide-react";
@@ -45,6 +46,15 @@ export function Workspace({
   const [locked, lock] = useState(false);
   const [browse, setBrowse] = useState(false);
   const disabled = syncing || locked;
+  const [orders, setOrders] = useState<string | null>(() =>
+    new URL(location.href).searchParams.get("order"),
+  );
+  function closeOrders() {
+    const url = new URL(location.href);
+    url.searchParams.delete("order");
+    history.replaceState(null, "", url);
+    setOrders(null);
+  }
   const [edit, setEdit] = useState(false);
   const [target, setTarget] = useState<{ cart: Cart; id: string }>();
   const [choice, setChoice] = useState<{
@@ -135,6 +145,13 @@ export function Workspace({
     <Shell
       nav={
         <div className="cluster">
+          <Button
+            variant="ghost"
+            disabled={locked}
+            onClick={() => setOrders("")}
+          >
+            Orders
+          </Button>
           {chatAvailable && (
             <Button
               variant="ghost"
@@ -229,6 +246,11 @@ export function Workspace({
             </>
           )}
         </div>
+      )}
+      {orders !== null && (
+        <Sheet title="Your orders" close={closeOrders}>
+          <Orders api={api} initialId={orders} />
+        </Sheet>
       )}
       {edit && (
         <Sheet title="Your preferences" close={() => setEdit(false)}>
