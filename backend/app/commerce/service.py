@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Any
 
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.commerce import cart as carts
@@ -40,7 +41,9 @@ from app.core.contracts import (
 )
 from app.core.crypto import Secrets
 from app.core.errors import DomainError
+from app.core.intents import intent
 from app.core.tokens import Principal, gated
+from app.core.turns import require_planned
 from app.db.session import Database, Role
 
 
@@ -74,6 +77,16 @@ class Commerce:
         """One gated transaction. Invalidating reviews needs the checkout role."""
         async with gated(self.db, principal, Role.CHECKOUT) as tx:
             yield tx
+
+    async def _replayed[Result: BaseModel](
+        self, tx: AsyncConnection, principal: Principal, retry: Retry[Result]
+    ) -> Result | None:
+        """The stored result of a repeated request. A new one from a chat token must have
+        been planned by a running turn."""
+        if stored := await retry.stored(tx):
+            return stored
+        await require_planned(tx, self.secrets, principal, retry.operation, retry.values)
+        return None
 
     async def get_profile(self, principal: Principal) -> ProfileSummary:
         async with self.db.transaction(Role.ACTOR, principal.actor_id) as tx:
@@ -125,16 +138,10 @@ class Commerce:
         expected_version: int | None = None,
     ) -> Cart:
         async with self._write(principal) as tx:
-            retry = Retry(
-                self.secrets,
-                principal.actor_id,
-                "add_to_cart",
-                write.idempotency_key,
-                write.model_dump(mode="json", exclude={"idempotency_key"})
-                | {"expected_cart_version": expected_version},
-                Cart,
-            )
-            if stored := await retry.stored(tx):
+            operation, key, request = intent(write)
+            request["expected_cart_version"] = expected_version
+            retry = Retry(self.secrets, principal.actor_id, operation, key, request, Cart)
+            if stored := await self._replayed(tx, principal, retry):
                 return stored
             customer = await data.load_customer(tx, principal.actor_id)
             draft = await carts.load_draft(tx, principal.actor_id, write.cart_id)
@@ -170,15 +177,8 @@ class Commerce:
         self, principal: Principal, write: UpdateCartInput, surface: str = "mcp"
     ) -> Cart:
         async with self._write(principal) as tx:
-            retry = Retry(
-                self.secrets,
-                principal.actor_id,
-                "update_cart",
-                write.idempotency_key,
-                write.model_dump(mode="json", exclude={"idempotency_key"}),
-                Cart,
-            )
-            if stored := await retry.stored(tx):
+            retry = Retry(self.secrets, principal.actor_id, *intent(write), Cart)
+            if stored := await self._replayed(tx, principal, retry):
                 return stored
             customer = await data.load_customer(tx, principal.actor_id)
             draft = await carts.load_draft(tx, principal.actor_id, write.cart_id)
@@ -243,7 +243,7 @@ class Commerce:
                 "cap": new_cap_paise,
             }
             retry = Retry(self.secrets, principal.actor_id, "approve_budget", key, request, Cart)
-            if stored := await retry.stored(tx):
+            if stored := await self._replayed(tx, principal, retry):
                 return stored
             customer = await data.load_customer(tx, principal.actor_id)
             draft = await carts.load_draft(tx, principal.actor_id, cart_id)
@@ -274,7 +274,7 @@ class Commerce:
         async with self._write(principal) as tx:
             request: dict[str, object] = {"cart_id": cart_id, "version": expected_version}
             retry = Retry(self.secrets, principal.actor_id, "discard_cart", key, request, Cart)
-            if stored := await retry.stored(tx):
+            if stored := await self._replayed(tx, principal, retry):
                 return stored
             customer = await data.load_customer(tx, principal.actor_id)
             draft = await carts.load_draft(tx, principal.actor_id, cart_id)
@@ -316,15 +316,8 @@ class Commerce:
         if request.requested_delivery_at is not None:
             raise DomainError(ErrorCode.INVALID_ARGUMENT, reason="scheduling_unavailable")
         async with self._write(principal) as tx:
-            retry = Retry(
-                self.secrets,
-                principal.actor_id,
-                "preview_order",
-                request.idempotency_key,
-                request.model_dump(mode="json", exclude={"idempotency_key"}),
-                PreviewOrderResult,
-            )
-            if stored := await retry.stored(tx):
+            retry = Retry(self.secrets, principal.actor_id, *intent(request), PreviewOrderResult)
+            if stored := await self._replayed(tx, principal, retry):
                 return stored
             customer = await data.load_customer(tx, principal.actor_id)
             draft = await carts.load_draft(tx, principal.actor_id, request.cart_id)
@@ -338,15 +331,8 @@ class Commerce:
         self, principal: Principal, request: PlaceOrderInput, surface: str = "mcp"
     ) -> PlaceOrderResult:
         async with self._write(principal) as tx:
-            retry = Retry(
-                self.secrets,
-                principal.actor_id,
-                "place_order",
-                request.idempotency_key,
-                request.model_dump(mode="json", exclude={"idempotency_key"}),
-                PlaceOrderResult,
-            )
-            if stored := await retry.stored(tx):
+            retry = Retry(self.secrets, principal.actor_id, *intent(request), PlaceOrderResult)
+            if stored := await self._replayed(tx, principal, retry):
                 return stored
             customer = await data.load_customer(tx, principal.actor_id)
             result = await checkout.place(
@@ -379,15 +365,8 @@ class Commerce:
         self, principal: Principal, request: CancelOrderInput, surface: str = "mcp"
     ) -> CancelOrderResult:
         async with self._write(principal) as tx:
-            retry = Retry(
-                self.secrets,
-                principal.actor_id,
-                "cancel_order",
-                request.idempotency_key,
-                {"order_id": request.order_id},
-                CancelOrderResult,
-            )
-            if stored := await retry.stored(tx):
+            retry = Retry(self.secrets, principal.actor_id, *intent(request), CancelOrderResult)
+            if stored := await self._replayed(tx, principal, retry):
                 return stored
             row = await self._current_order(tx, principal, request.order_id)
             await orders.cancel(tx, row, self.timeline, self.clock())

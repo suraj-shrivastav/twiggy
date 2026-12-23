@@ -310,11 +310,19 @@ On branch `feat/b7-turns`, not pushed. Migration `0005` adds `conversations`, `c
 For Agent 3, using a browser session principal:
 
 - `claim(principal, TurnRequest, trace_id)` returns a `Turn`. Run the turn only when `fresh` is true; otherwise return its stored state and result.
-- `record(principal, turn, operation)` before sending any write. `finish(principal, turn, state, result, last_seq)` at the end.
+- `record(principal, turn, write)` before sending any write. `write` is the tool input itself (`AddToCartInput` and so on) with an `idempotency_key`; send exactly that input with the delegated bearer. `finish(principal, turn, state, result, last_seq)` at the end.
 - `offer(principal, turn, confirmation_id, step, credentials)` returns the display reference. `answer(principal, turn, display_ref, step)` returns the credentials once, to a later turn only. `retire(principal, conversation_id)` after an edit or decline.
 - Errors: `CART_CONFLICT` for a second running turn or an expired lease, `STALE_PREVIEW` for a prompt that cannot be answered, `IDEMPOTENCY_CONFLICT` for a reused turn ID with other input.
 - Construct it with the commerce clock: `TurnStore(db, secrets, clock)`.
 
-Open in B7: refuse late delegated writes after a lease ends (MCP writes stay denied until then); check for a committed write before failing an expired turn; `GET /api/chat/turns/{turn_id}`; recommendation storage and the impression route; spend reservation; cleanup of expired prompts.
+Open in B7: `GET /api/chat/turns/{turn_id}`; recommendation storage and the impression route; spend reservation; cleanup of expired prompts. The private controller calls (`bind_constraints`, `approve_budget`) use the browser session and are not tied to a turn's lease.
 
 Before pushing: run migration `0005` on the hosted database, or readiness reports an outdated schema.
+
+### B7b · late writes and turn recovery · 23 December 2026
+
+On `feat/b7-turns`, not pushed. No migration change. 301 tests, ruff and mypy passed on a local database. Not independently reviewed.
+
+- A delegated (chat) token can add, update, preview, place or cancel only what a running turn of the same web session recorded: same operation, retry key and input. Otherwise `CART_CONFLICT`. Browser, external and evaluator callers are unchanged. The first slice did not enforce this, although its note said delegated writes stayed denied.
+- A turn whose lease lapsed is `completed` if any recorded write committed, with result `{"recovered": true, "committed": [...]}`, and `failed` if none did. The committed record is the idempotency row, which is saved in the same transaction as the change.
+

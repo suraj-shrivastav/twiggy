@@ -1,7 +1,8 @@
 """Durable chat turns and approval prompts (master plan C2).
 
-A turn runs once. A worker holds it for a short lease; after that the turn is failed and
-whatever the worker still tries to write is refused. A prompt is answered by one later turn
+A turn runs once. A worker holds it for a short lease. After that, whatever the worker still
+tries to write is refused, and the turn's outcome is read from the writes that did commit.
+A chat token writes only what a running turn planned. A prompt is answered by one later turn
 that names exactly what the customer saw.
 """
 
@@ -21,6 +22,7 @@ from app.core.chat_contracts import Step, TurnRequest
 from app.core.contracts import ErrorCode
 from app.core.crypto import Secrets, digest
 from app.core.errors import DomainError
+from app.core.intents import Write, fingerprint, intent
 from app.core.tokens import Principal, gated
 from app.db.session import Database, Role
 
@@ -42,6 +44,40 @@ class Turn:
 class Prompt:
     display_ref: str
     expires_at: datetime
+
+
+async def require_planned(
+    tx: AsyncConnection,
+    secrets: Secrets,
+    principal: Principal,
+    operation: str,
+    values: dict[str, object],
+) -> None:
+    """Refuse a chat token's write unless a running turn of its session planned exactly it.
+
+    Call under the commerce gate, which also orders turn expiry: a write either commits
+    before its turn expires, or finds the turn expired. Other principals pass.
+    """
+    if principal.token_id is None or principal.session_id is None:
+        return  # A browser session, or a bearer that no web session stands behind.
+    sealed = (
+        await tx.execute(
+            text(
+                "SELECT operation_refs FROM twiggy.chat_turns WHERE actor_id = :actor "
+                "AND state = 'pending' AND lease_until > clock_timestamp()"
+            ),
+            {"actor": principal.actor_id},
+        )
+    ).scalar_one_or_none()
+    planned = [] if sealed is None else json.loads(secrets.unseal(sealed))
+    wanted = {
+        "operation": operation,
+        "key": values.get("key"),
+        "request": values.get("request"),
+        "session": str(principal.session_id),
+    }
+    if wanted not in planned:
+        raise DomainError(ErrorCode.CART_CONFLICT)
 
 
 class TurnStore:
@@ -98,11 +134,22 @@ class TurnStore:
             raise DomainError(ErrorCode.NOT_FOUND)
         return self._turn(row)
 
-    async def record(self, principal: Principal, turn: Turn, operation: dict[str, Any]) -> None:
-        """Store a planned write before it is sent, so that recovery can look it up."""
+    async def record(self, principal: Principal, turn: Turn, write: Write) -> None:
+        """Plan a write before it is sent. A chat token can then make it, and recovery can
+        look it up."""
+        operation, key, request = intent(write)
+        if key is None:
+            raise DomainError(ErrorCode.INVALID_ARGUMENT, field="idempotency_key")
+        key_digest, request_digest = fingerprint(self.secrets, key, request)
+        entry = {
+            "operation": operation,
+            "key": key_digest,
+            "request": request_digest,
+            "session": str(principal.session_id),
+        }
         async with self._session(principal) as tx:
             row = await self._running(tx, principal, turn)
-            planned = [*self._turn(row).operations, operation]
+            planned = [*self._turn(row).operations, entry]
             await tx.execute(
                 text(
                     "UPDATE twiggy.chat_turns SET operation_refs = :sealed "
@@ -259,20 +306,58 @@ class TurnStore:
         return row
 
     async def _expire(self, tx: AsyncConnection, principal: Principal) -> None:
-        expired = await tx.execute(
+        """A lapsed turn is completed if any planned write committed, otherwise failed."""
+        lapsed = await tx.execute(
             text(
-                "UPDATE twiggy.chat_turns SET state = 'failed', finished_at = clock_timestamp() "
-                "WHERE actor_id = :actor AND state = 'pending' "
-                "AND lease_until <= clock_timestamp() RETURNING turn_id"
+                "SELECT turn_id, operation_refs FROM twiggy.chat_turns WHERE actor_id = :actor "
+                "AND state = 'pending' AND lease_until <= clock_timestamp()"
             ),
             {"actor": principal.actor_id},
         )
-        for row in expired.all():
+        for row in lapsed.all():
+            committed = await self._committed(tx, principal, row.operation_refs)
+            result = {"recovered": True, "committed": committed}
+            values = {"actor": principal.actor_id, "turn": row.turn_id}
+            await tx.execute(
+                text(
+                    "UPDATE twiggy.chat_turns SET state = :state, safe_result = :result, "
+                    "finished_at = clock_timestamp() WHERE actor_id = :actor AND turn_id = :turn"
+                ),
+                values
+                | {
+                    "state": "completed" if committed else "failed",
+                    "result": self._seal(result) if committed else None,
+                },
+            )
             await self._close_prompts(
                 tx,
                 "answered_turn_id = :turn AND state = 'processing'",
-                {"actor": principal.actor_id, "turn": row.turn_id},
+                values,
+                "answered" if "place_order" in committed else "retired",
             )
+
+    async def _committed(
+        self, tx: AsyncConnection, principal: Principal, sealed: bytes | None
+    ) -> list[str]:
+        """The planned writes whose result was stored together with their effect."""
+        committed: list[str] = []
+        for entry in [] if sealed is None else self._unseal(sealed):
+            found = await tx.execute(
+                text(
+                    "SELECT 1 FROM twiggy.idempotency_results WHERE actor_id = :actor "
+                    "AND operation = :operation AND key_digest = :key "
+                    "AND request_digest = :request"
+                ),
+                {
+                    "actor": principal.actor_id,
+                    "operation": entry["operation"],
+                    "key": entry["key"],
+                    "request": entry["request"],
+                },
+            )
+            if found.first():
+                committed.append(entry["operation"])
+        return committed
 
     async def _conversation(
         self, tx: AsyncConnection, principal: Principal, conversation_id: uuid.UUID | None
