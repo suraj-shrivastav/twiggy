@@ -33,14 +33,14 @@ export function Transcript({
     return (
       <section className="stack" key={id}>
         {text && <p className="bubble">{text}</p>}
-        <div role="status">
+        <div role="status" className="activity">
           {Array.from(tools, ([key, label]) => (
             <p key={key} className="meta">
               {label}
             </p>
           ))}
         </div>
-        <p className="whitespace-pre-wrap">
+        <p className="reply whitespace-pre-wrap">
           {events
             .map((e) => (e.type === "text_delta" ? e.payload.text : ""))
             .join("")
@@ -52,10 +52,11 @@ export function Transcript({
             return (
               <section
                 key={e.seq}
+                className="picks"
                 data-recommendation={e.payload.recommendation_id}
               >
                 {e.payload.cards.map((card) => (
-                  <div key={card.rank} data-rank={card.rank}>
+                  <div key={card.rank} className="pick" data-rank={card.rank}>
                     <strong>
                       {card.rank}. {card.restaurant.name} ·{" "}
                       {card.restaurant.rating} ★
