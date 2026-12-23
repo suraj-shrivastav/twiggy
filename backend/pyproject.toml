@@ -12,6 +12,7 @@ dependencies = [
   "alembic>=1.14",
   "httpx>=0.28",
   "cryptography>=43",
+  "mcp>=2,<3",
 ]
 
 [dependency-groups]

@@ -2,13 +2,14 @@
 
 import asyncio
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager, suppress
+from contextlib import asynccontextmanager, nullcontext, suppress
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
+from starlette.routing import Route
 
 from app.api import auth, cart, catalogue, health, orders, profile
 from app.api import eval as eval_api
@@ -25,6 +26,7 @@ from app.core.supabase import SupabaseAuth
 from app.core.telemetry import TraceMiddleware, configure_logging, event
 from app.db import SCHEMA_REVISION
 from app.db.session import Database, Role
+from app.mcp_server.app import McpEndpoint
 
 
 async def domain_error(_: Request, error: Exception) -> JSONResponse:
@@ -66,7 +68,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if app.state.commerce:
         commerce = app.state.commerce
         worker = asyncio.create_task(jobs.run(app.state.db, commerce.clock, commerce.timeline))
-    yield
+    async with app.state.mcp.lifespan() if app.state.mcp else nullcontext():
+        yield
     if worker:
         worker.cancel()
         with suppress(asyncio.CancelledError):
@@ -88,7 +91,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.db = app.state.secrets = app.state.auth_provider = app.state.readiness = None
-    app.state.commerce = None
+    app.state.commerce = app.state.mcp = None
     if settings.database_url:
         app.state.db = Database(settings.database_url.get_secret_value())
         app.state.secrets = Secrets.from_settings(settings)
@@ -120,6 +123,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(catalogue.router)
     app.include_router(cart.router)
     app.include_router(orders.router)
+    if app.state.commerce:
+        app.state.mcp = McpEndpoint(app.state, settings)
+        # A route, not a mount: /mcp answers as written, with no redirect to /mcp/.
+        app.router.routes.append(Route("/mcp", app.state.mcp))
     if settings.enable_sse_smoke:
         app.include_router(health.smoke_router)
     if settings.web_dir:
