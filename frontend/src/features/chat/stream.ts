@@ -86,11 +86,13 @@ export async function streamTurn(
   );
 }
 
+// Null means the server has no such turn, so sending the same request again is safe.
 export async function recover(
   api: Api,
   request: TurnRequest,
   signal: AbortSignal,
 ) {
+  let missing = 0;
   for (let attempt = 0; attempt < 24; attempt++) {
     signal.throwIfAborted();
     try {
@@ -117,6 +119,9 @@ export async function recover(
         (e instanceof Failure && e.status === 429)
       )
         throw e;
+      // The POST may still be on its way, so one "not found" is not an answer.
+      missing = e instanceof Failure && e.status === 404 ? missing + 1 : 0;
+      if (missing === 3) return null;
     }
     await new Promise((resolve) =>
       setTimeout(resolve, Math.min(500 * 2 ** attempt, 5000)),
