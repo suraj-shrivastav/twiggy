@@ -10,6 +10,7 @@ import secrets as random
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable
 from datetime import timedelta
+from time import monotonic
 from typing import Any
 
 from fastapi import FastAPI
@@ -91,6 +92,14 @@ _UNAVAILABLE = ErrorBody(
 )
 
 
+def approves(request: TurnRequest) -> bool:
+    """The person confirms what is on screen. Anything else ends that prompt's authority."""
+    action = request.action
+    if isinstance(action, ApprovalAction):
+        return action.kind == "approve"
+    return request.display_ref is not None and intent.is_affirmative(request.text or "")
+
+
 def _refusal(code: str, message: str) -> dict[str, Any]:
     return {"error": {"code": code, "message": message}}
 
@@ -140,6 +149,7 @@ class TurnRun:
         self.words = request.text or ""
         self.result: dict[str, Any] = {"text": "", "cart_changed": False}
         self.tools: Tools | None = None
+        self.cart: Cart | None = None  # The newest cart this turn has read or written.
         self.may_change = False
         self.limits = Constraints()
         self.seen: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {}
@@ -192,14 +202,11 @@ class TurnRun:
 
     async def _turn(self) -> None:
         action = self.request.action
-        approving = isinstance(action, ApprovalAction) and action.kind == "approve"
-        typed_yes = self.request.display_ref is not None and intent.is_affirmative(self.words)
-        if approving or typed_yes:
+        if approves(self.request):
             async with self._connected():
                 await self._approve()
             return
-        # Anything else ends the authority of what was shown before.
-        await self.store.retire(self.principal, self.turn.conversation_id)
+        # Admission already retired what was shown before (see `approves`).
         if isinstance(action, ApprovalAction):
             await self._say("Okay, I did not place the order.")
         elif isinstance(action, ReviewAction):
@@ -227,9 +234,15 @@ class TurnRun:
 
     async def _cart(self) -> Cart:
         assert self.tools
-        return Cart.model_validate(await self.tools.call("view_cart", {}))
+        self.cart = Cart.model_validate(await self.tools.call("view_cart", {}))
+        return self.cart
+
+    async def _known_cart(self) -> Cart:
+        """The cart this turn already holds. Every write still checks its version."""
+        return self.cart or await self._cart()
 
     async def _cart_changed(self, cart: Cart) -> None:
+        self.cart = cart
         self.result["cart_changed"] = True
         await self.emit("cart_updated", CartUpdated(cart=cart))
 
@@ -352,11 +365,12 @@ class TurnRun:
         self.limits = limits
         async with self._connected():
             assert self.tools
+            profile, cart = await asyncio.gather(self.tools.call("get_profile", {}), self._cart())
             if self.may_change:
-                await self._save_limits()
+                cart = await self._save_limits(cart)
             state = {
-                "profile": await self.tools.call("get_profile", {}),
-                "cart": (await self._cart()).model_dump(mode="json"),
+                "profile": profile,
+                "cart": cart.model_dump(mode="json"),
                 "limits_in_this_message": limits.model_dump(mode="json", exclude_none=True),
                 "may_change_cart": self.may_change,
             }
@@ -387,13 +401,12 @@ class TurnRun:
             return []
         return [{"role": "system", "content": "Dish cards shown, as data: " + "; ".join(cards)}]
 
-    async def _save_limits(self) -> None:
+    async def _save_limits(self, cart: Cart) -> Cart:
         """Verified limits persist first, so they survive a failed add."""
         cap = intent.budget_cap_paise(self.words)
         given = self.limits.model_dump(exclude_none=True)
         if cap is None and not given:
-            return
-        cart = await self._cart()
+            return cart
         if given:
             try:
                 cart = await self.commerce.bind_constraints(
@@ -407,10 +420,12 @@ class TurnRun:
                 self.principal, cart.cart_id, cart.cart_version, cap, source="typed"
             )
         await self._cart_changed(cart)
+        return cart
 
     async def _converse(self, llm: LlmClient, messages: list[Message]) -> None:
         dispatched = 0
         for _ in range(MODEL_ROUNDS):
+            started = monotonic()
             reply = await llm.complete(
                 messages, TOOL_DEFINITIONS, on_text=self._say, max_output_tokens=OUTPUT_TOKENS
             )
@@ -423,6 +438,7 @@ class TurnRun:
                 input_count=usage.input_tokens if usage else None,
                 output_count=usage.output_tokens if usage else None,
                 cost_usd=cost,
+                duration_ms=round((monotonic() - started) * 1000),
             )
             if not reply.tool_calls:
                 return
@@ -488,14 +504,16 @@ class TurnRun:
         assert self.tools
         if name in ("search_restaurants", "get_menu"):
             return await self._browse(name, arguments)
-        if name in ("view_cart", "list_orders", "track_order"):
+        if name == "view_cart":
+            return (await self._cart()).model_dump(mode="json")
+        if name in ("list_orders", "track_order"):
             return await self.tools.call(name, arguments)
         if name == "show_recommendations":
             return await self._recommend(arguments["dish_ids"])
         if not self.may_change:
             return _refusal("NOT_REQUESTED", "The person did not ask for this. Ask them first.")
         if name == "request_review":
-            return await self._review((await self._cart()).cart_id)
+            return await self._review((await self._known_cart()).cart_id)
         if name == "cancel_order":
             if "cancel" not in self.words.casefold():
                 return _refusal("NOT_REQUESTED", "The person did not ask to cancel.")
@@ -549,7 +567,7 @@ class TurnRun:
         return {"shown": self.shown}
 
     async def _change(self, wanted: list[dict[str, Any]], removed: list[str]) -> dict[str, Any]:
-        cart = await self._cart()
+        cart = await self._known_cart()
         lines = {item.dish_id: item.quantity for item in cart.items}
         typed = intent.stated_quantity(self.words)
         for line in wanted:
@@ -570,6 +588,7 @@ class TurnRun:
         try:
             updated = Cart.model_validate(await self._write("update_cart", write))
         except ToolError as error:
+            self.cart = None  # It may have changed elsewhere. Read it again before the next use.
             if error.code == ErrorCode.CART_RESTAURANT_CONFLICT:
                 await self._ask_to_replace(cart, wanted)
             raise
@@ -600,7 +619,8 @@ class _Connection:
 
     async def __aenter__(self) -> None:
         genie = self.run.genie
-        token = await issue_delegated(
+        # Admission issued the bearer together with the turn.
+        token = self.run.turn.token or await issue_delegated(
             genie.app.state.db,
             genie.app.state.secrets,
             self.run.principal,

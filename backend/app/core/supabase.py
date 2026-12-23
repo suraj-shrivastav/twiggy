@@ -49,6 +49,11 @@ class SupabaseAuth:
     def __init__(self, url: str, publishable_key: str) -> None:
         self.base = url.rstrip("/") + "/auth/v1"
         self.key = publishable_key
+        # One client for the app, so calls reuse the open TLS connection.
+        self.http = httpx.AsyncClient(timeout=10)
+
+    async def close(self) -> None:
+        await self.http.aclose()
 
     async def _call(
         self,
@@ -62,10 +67,9 @@ class SupabaseAuth:
         if access_token:
             headers["Authorization"] = f"Bearer {access_token}"
         try:
-            async with httpx.AsyncClient(timeout=10) as client:
-                response = await client.request(
-                    method, self.base + path, json=body, headers=headers, params=params
-                )
+            response = await self.http.request(
+                method, self.base + path, json=body, headers=headers, params=params
+            )
         except httpx.HTTPError as error:
             raise DomainError(ErrorCode.TEMPORARILY_UNAVAILABLE) from error
         if response.status_code == 429:

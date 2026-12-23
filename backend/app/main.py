@@ -75,6 +75,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         worker.cancel()
         with suppress(asyncio.CancelledError):
             await worker
+    if isinstance(app.state.auth_provider, SupabaseAuth):
+        await app.state.auth_provider.close()
     if app.state.db:
         await app.state.db.dispose()
 

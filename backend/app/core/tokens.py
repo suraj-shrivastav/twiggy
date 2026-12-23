@@ -20,6 +20,7 @@ from app.db.gate import gate
 from app.db.session import Database, Role, assume
 
 PREFIX = "tg_"
+DELEGATED_TTL_SECONDS = 600
 
 
 @dataclass(frozen=True)
@@ -124,7 +125,7 @@ async def require_live(tx: AsyncConnection, principal: Principal) -> None:
 async def gated(db: Database, principal: Principal, role: Role) -> AsyncIterator[AsyncConnection]:
     """One gated transaction in `role`, entered only if the credential is still live."""
     async with db.transaction(Role.IDENTITY) as tx:
-        await gate(tx)
+        await gate(tx, principal.actor_id)
         await require_live(tx, principal)
         await assume(tx, role, principal.actor_id)
         yield tx
@@ -156,7 +157,7 @@ async def issue_delegated(
             secrets,
             principal.actor_id,
             "delegated",
-            min(ttl_seconds, 600),
+            min(ttl_seconds, DELEGATED_TTL_SECONDS),
             principal.session_id,
         )
     return raw
