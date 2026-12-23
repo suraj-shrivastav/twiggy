@@ -119,6 +119,31 @@ async def test_the_next_turn_still_knows_which_dishes_were_shown(chat, owner_eng
         assert shown["cards"][0]["dish"]["dish_id"] in str(c.llm.seen[-1])
 
 
+async def test_a_kind_of_dish_is_found_across_menus_in_one_tool_call(chat):
+    async with chat() as c:
+        wanted = {"names": ["gulab jamun", "brownie"], "city": "Pune"}
+        c.llm.then(
+            [("find_dishes", wanted | {"filters": {"max_price_paise": 20000}})],
+            lambda messages: [
+                ("show_recommendations", {"dish_ids": [told(messages)[-1]["dishes"][0]["dish_id"]]})
+            ],
+            "One dessert.",
+        )
+        events = await c.send("suggest a dessert under 200")
+
+        found = told(c.llm.seen[-1])[0]
+        assert found["complete"] is True
+        assert found["dishes"]
+        for dish in found["dishes"]:
+            assert "gulab jamun" in dish["name"].lower() or "brownie" in dish["name"].lower()
+            assert dish["price_paise"] <= 20000
+            assert dish["restaurant_id"]
+        prices = [dish["price_paise"] for dish in found["dishes"]]
+        assert prices == sorted(prices)
+        (shown,) = payloads(events, "recommendations")
+        assert shown["cards"][0]["dish"]["dish_id"] == found["dishes"][0]["dish_id"]
+
+
 async def test_the_reply_after_a_review_is_written_by_code(chat, owner_engine):
     dish = await cheap(owner_engine)
     async with chat() as c:
