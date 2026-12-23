@@ -23,10 +23,7 @@ test("anonymous session, keyboard focus and global theme", async ({
     (el) => getComputedStyle(el).backgroundColor,
   );
   await page.evaluate(() =>
-    document.documentElement.style.setProperty(
-      "--primary",
-      "var(--brand-accent)",
-    ),
+    document.documentElement.style.setProperty("--primary", "var(--accent)"),
   );
   await expect(submit).not.toHaveCSS("background-color", before);
   await expect(page.locator(".brand")).not.toHaveCSS("color", before);

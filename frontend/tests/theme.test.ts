@@ -9,5 +9,5 @@ it("keeps presentation tokens and interface colours global", () => {
     );
   }
   const css = readFileSync("src/app/globals.css", "utf8");
-  expect(css.match(/#[a-f0-9]{6}/gi)).toHaveLength(10);
+  expect(css.match(/#[a-f0-9]{6}/gi)).toHaveLength(18);
 });

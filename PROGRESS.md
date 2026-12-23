@@ -440,3 +440,27 @@ For Agent 3:
 - A repeat of a running turn answers `error` and `done`. A distinct error code would let the app wait without guessing.
 - The model writes markdown in replies. Please ask for plain text in the prompt.
 - Every recommendation card has the reason "Matches your request."
+
+
+## Agent 1 · Tangerine Club redesign · 23 December 2026
+
+On branch `feat/tangerine-ui`, not pushed. Owner approved the layout study: one rounded app frame, pill header, stage with the conversation, cart rail of three tiles, Miso standing on the composer above the send button, no hero circle. Frontend only.
+
+Baseline before any change (commit `7200639`): lint, typecheck and static build passed, 53 unit tests and 8 browser tests passed.
+
+### Stage a · tokens and shared controls
+
+Done:
+- `globals.css` holds the Tangerine Club palette (five brand colours and thirteen supporting values), the plan's semantic mapping, and the raised and inset shadow tokens.
+- Primary buttons are tangerine with ink text and an ink border. Outlined buttons, inputs and icon-only buttons have a visible border. Text actions are underlined in the darker action colour. Focus ring is ink.
+- The review expiry line uses the warning colour: tangerine text on cream fails contrast.
+
+Tests changed, both because of the palette:
+- `tests/theme.test.ts` expects 18 raw colours instead of 10. The raw-colour scan is unchanged.
+- `e2e/account.spec.ts` swaps `--primary` for `--accent` instead of `--brand-accent`, because primary and brand accent are now the same colour. It still proves the button follows the token at run time.
+
+Verification: lint, typecheck, 53 unit tests, static build and 8 browser tests passed. Fixture screenshots at 1440, 768 and 360 px showed no horizontal overflow.
+
+Open:
+- The order journey was checked with fixtures only (browser tests: add, cart conflict, review, decline, orders, cancel). A journey against a local API with the real model is not done: Docker did not answer.
+- Layout is still the old one until stage b.
