@@ -7,6 +7,7 @@ from typing import Any
 import httpx2
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
+from mcp.types import DiscoverResult
 
 Connect = Callable[[str], AbstractAsyncContextManager[Client]]
 MAX_CALLS = 32  # Per turn, scans and writes included.
@@ -21,13 +22,27 @@ class ToolError(Exception):
         self.body = body
 
 
-def http_connect(url: str) -> Connect:
+def http_connect(url: str, transport: httpx2.AsyncBaseTransport | None = None) -> Connect:
+    """`transport` lets tests reach the app in process. Everything else is the same code."""
+    # The server is this same process, so what it answered once holds until a restart.
+    known: tuple[str, DiscoverResult] | None = None
+
     @asynccontextmanager
     async def connect(token: str) -> AsyncIterator[Client]:
+        nonlocal known
         headers = {"authorization": f"Bearer {token}"}
-        async with httpx2.AsyncClient(headers=headers, timeout=30) as http:
-            transport = streamable_http_client(url, http_client=http)
-            async with Client(transport, mode="auto") as client:
+        async with httpx2.AsyncClient(headers=headers, timeout=30, transport=transport) as http:
+            stream = streamable_http_client(url, http_client=http)
+            if known is None:
+                client = Client(stream, mode="auto", validate_tool_results=False)
+            else:
+                client = Client(
+                    stream, mode=known[0], prior_discover=known[1], validate_tool_results=False
+                )
+            async with client:
+                discovered = client.session.discover_result
+                if known is None and discovered is not None:
+                    known = (client.protocol_version, discovered)
                 yield client
 
     return connect

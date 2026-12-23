@@ -23,8 +23,8 @@ from app.core.contracts import ErrorCode
 from app.core.crypto import Secrets, digest
 from app.core.errors import DomainError
 from app.core.intents import Write, fingerprint, intent
-from app.core.tokens import Principal, gated
-from app.db.session import Database, Role
+from app.core.tokens import DELEGATED_TTL_SECONDS, Principal, gated, insert_token
+from app.db.session import Database, Role, assume
 
 LEASE_SECONDS = 90  # A turn is bounded to 45 seconds.
 
@@ -38,6 +38,7 @@ class Turn:
     result: dict[str, Any] | None = None
     operations: list[dict[str, Any]] = field(default_factory=list)
     fresh: bool = False  # True only for the caller that must now run the turn.
+    token: str | None = field(default=None, repr=False)  # Genie's bearer for a fresh turn.
 
 
 @dataclass(frozen=True)
@@ -89,8 +90,21 @@ class TurnStore:
         # Previews expire on the commerce clock. Leases use the database clock.
         self.clock = clock or (lambda: datetime.now(UTC))
 
-    async def claim(self, principal: Principal, request: TurnRequest, trace_id: str) -> Turn:
-        """Admit a new turn, or return the stored outcome of one already admitted."""
+    async def claim(
+        self,
+        principal: Principal,
+        request: TurnRequest,
+        trace_id: str,
+        *,
+        retire: bool = False,
+        token_ttl: int | None = None,
+    ) -> Turn:
+        """Admit a new turn, or return the stored outcome of one already admitted.
+
+        What a new turn needs before it starts happens in the same transaction: `retire`
+        ends the authority of earlier prompts, `token_ttl` issues Genie's bearer. A repeated
+        turn does neither.
+        """
         # A canonical form, so that the same input always has the same digest.
         canonical = json.dumps(request.model_dump(mode="json"), sort_keys=True)
         values = {
@@ -124,7 +138,20 @@ class TurnStore:
                 ),
                 values | {"conversation": conversation, "trace": trace_id, "lease": LEASE_SECONDS},
             )
-        return Turn(request.turn_id, conversation, "pending", 0, fresh=True)
+            if retire and request.conversation_id is not None:
+                await self._retire(tx, conversation)
+            token = None
+            if token_ttl is not None:  # The gate has just verified the session.
+                await assume(tx, Role.IDENTITY, principal.actor_id)
+                _, token, _ = await insert_token(
+                    tx,
+                    self.secrets,
+                    principal.actor_id,
+                    "delegated",
+                    min(token_ttl, DELEGATED_TTL_SECONDS),
+                    principal.session_id,
+                )
+        return Turn(request.turn_id, conversation, "pending", 0, fresh=True, token=token)
 
     async def status(self, principal: Principal, turn_id: uuid.UUID) -> Turn:
         async with self._session(principal) as tx:

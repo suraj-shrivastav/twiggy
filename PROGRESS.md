@@ -609,3 +609,38 @@ Open for the owner:
 Done: Miso is now an overlay on the composer's right corner at every width. Before, it held a full-width row above the composer on desktop, which cut the result cards off above it. The conversation now runs behind Miso and its last message can scroll clear. Lint, typecheck, 94 unit tests and the static build pass. The 8 browser tests pass against a dev server with the flag on, run with `WEB_ORIGIN=http://localhost:3000`.
 
 Obstacle: a dev server started without `--hostname 127.0.0.1` does not hydrate when opened at `127.0.0.1` (Next.js blocks its dev resources for that host), so the browser tests fail against it unless `WEB_ORIGIN` names `localhost`.
+
+## Performance work · 23 December 2026
+
+On branch `perf/optimization` (two commits), not pushed, not merged, not deployed. Plan: `optimization-final.md` in the owner's workspace.
+
+Done, backend:
+- Connection test only after 30 s idle. Before, every transaction paid three extra round trips.
+- Two-level write lock: shared catalogue lock plus one lock per customer. Master plan C01 has an amendment paragraph: owner approval needed at merge.
+- Chat turn: admission, retiring old prompts and Genie's bearer in one transaction; profile and cart read together; the cart is kept for the turn; MCP discovery reused; no tool list request.
+- Cart and checkout: each catalogue row read once per write, profile and address in one statement, cart lines and order lines in one batch.
+- One Supabase Auth client, fixed pool of ten, profile save in one transaction, `duration_ms` on `model_call`.
+- `backend/tests/genie/test_round_trips.py` holds a round-trip limit per action.
+
+Database round trips, same local database, main to branch (main also pays three uncounted per transaction for the connection test): chat "hello" 64 to 44, chat order up to review 167 to 117, approve 97 to 82, cart add 27 to 23, cart read 11 to 9, search 12 to 11.
+
+Done, web (C1 to C5, C7, C8, C10, part of C9): cart writes and `cart_updated` use the returned cart; input unlocks on `done`; profile and cart load together; tab return refreshes in the background; preferences save without a restart; orders and repair menus stay on screen while they refresh; Ajv no longer ships (JavaScript 342,948 to 311,802 bytes gzipped); fonts preload.
+
+Verification: backend 445 tests, ruff and mypy pass. Frontend lint, typecheck, 64 unit tests, build and generation check pass; 8 browser tests with fixtures passed in the web agent's run.
+
+Not done:
+- B5, smaller model input: tried with 10 restaurants per search. Eval scored 32/40 against the 33/40 baseline (two "chicken biryani for two" cases paged and ran out of time), so it was removed.
+- B6, dish search by name: not started. It changes the tool contract and an earlier version scored 27/40.
+- C6 (`restaurant_name` in the cart) needs a contract change. C2 per-button pending state and C9 memoization touch files the redesign branch rewrites.
+- Part D is the owner's: move the app and the database to Frankfurt, paid instance, edge caching.
+
+Open:
+- Not checked on the live app or against the hosted database. Times in seconds are not measured, only round trips.
+- A trial merge with `feat/tangerine-ui` has one conflict, in `frontend/src/features/orders/Orders.tsx`.
+- Edits outside Agent 3's paths: `backend/app/{api,core,commerce,db}`, `backend/app/main.py`, their tests, `frontend/`, and the master plan.
+
+## Agent 1 · Redesign brought up to date with main · 23 December 2026
+
+Done: merged `main` (performance work, `8e8152d`) into `feat/tangerine-ui`. Two conflicts, both kept from both sides: the imports in `frontend/src/features/orders/Orders.tsx` (order cache and Miso's order report) and this file. On the merged code lint, typecheck, 105 unit tests and the static build pass; the 8 browser tests pass with the mascot flag off and with it on.
+
+Open: the deployed image builds with the flag off, so Miso does not show until the `Dockerfile` passes `NEXT_PUBLIC_FEATURE_MASCOT`. The full order journey against a live API is still not verified in the new layout.
