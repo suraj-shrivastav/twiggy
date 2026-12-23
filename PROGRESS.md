@@ -385,3 +385,9 @@ The two full runs of 40 cases (`…-initial.md`, `…-initial-2.md`) are **not r
 Blocker for the owner: add credit on the OpenRouter account. The live app uses the same kind of key, so chat there fails in the same way once the allowance is used up or two calls run at once.
 
 Open after credit is added: the full run, one observed failure with a verified rerun, and the ranking comparison (still needs an embedding key).
+
+## Agent 3 · Nemotron trial · 23 December 2026
+
+- Done: `LLM_MODEL=nvidia/nemotron-3.5-super-vl:free` through OpenRouter with the existing key needs no code change. Smoke cases 1 and 4 passed (2/2), cost US$0, mean 26.4 s per case against about 16 s for `openai/gpt-5-mini`. Report: `evals/reports/20261223T104602-nemotron-smoke.md`.
+- Open: the full 40-case run needs about 200 model calls. OpenRouter limits free models to 50 requests a day without a US$10 purchase (figure from third-party sources, not checked against the official page). A direct NVIDIA key (build.nvidia.com) avoids that limit; `integrate.api.nvidia.com/v1` is OpenAI-compatible, also untested with our client.
+- Open: the live app keeps its current model until the owner changes `LLM_MODEL` on Render.

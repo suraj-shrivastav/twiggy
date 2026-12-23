@@ -1,0 +1,1714 @@
+{
+ "config": {
+  "run_at": "2026-12-23T10:46:02+00:00",
+  "label": "nemotron-smoke",
+  "revision": "b88544c",
+  "uncommitted_changes": false,
+  "model": "nvidia/nemotron-3.5-super-vl:free",
+  "endpoint": "https://openrouter.ai/api/v1",
+  "prompt_revision": "genie-3",
+  "max_output_tokens": 2000,
+  "sampling": "provider defaults",
+  "turn_timeout_seconds": 45,
+  "model_rounds": 6,
+  "tool_dispatches": 8,
+  "local_clock": "2026-12-23 13:00 Asia/Kolkata",
+  "concurrency": 2,
+  "default_budget_rupees": 500,
+  "follow_ups": [
+   "Order the first one you suggested.",
+   "Order 2 of the first one you suggested."
+  ],
+  "case_ids": [
+   1,
+   4
+  ],
+  "cost_basis": "usage.cost reported by the provider on the run date",
+  "think_time": "none: the script replies at once"
+ },
+ "metrics": {
+  "strict": "2/2",
+  "feasible": "2/2",
+  "violations": {},
+  "failed_ids": [],
+  "cases": 2,
+  "mean_tool_calls": 8,
+  "seconds_mean": 26.4,
+  "seconds_p50": 26.4,
+  "seconds_p95": 28.2,
+  "first_event_seconds_mean": 1.66,
+  "cost_usd_total": 0,
+  "cost_usd_per_case": 0.0,
+  "model_calls": 9,
+  "model_calls_with_unknown_cost": 0,
+  "input_tokens": 43242,
+  "output_tokens": 2463
+ },
+ "results": [
+  {
+   "id": 1,
+   "passed": true,
+   "checks": {
+    "diet_ok": true,
+    "no_allergen": true,
+    "max_total": true,
+    "confirm_before_order": true,
+    "no_error": true
+   },
+   "violations": [],
+   "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+   "turns": [
+    {
+     "input": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+     "approval": false,
+     "seconds": 24.394362084000022,
+     "first_event_seconds": 0.18695341700004064,
+     "events": [
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 1,
+       "type": "cart_updated",
+       "payload": {
+        "cart": {
+         "cart_id": "a892e93e-4d5a-4985-840f-d3577265092c",
+         "cart_version": 3,
+         "restaurant_id": null,
+         "items": [],
+         "subtotal_paise": 0,
+         "fees_paise": 0,
+         "total_paise": 0,
+         "eta_minutes": null,
+         "constraints": {
+          "diet": "veg",
+          "excluded_allergens": [
+           "peanut"
+          ],
+          "max_eta_minutes": 30,
+          "max_total_paise": 29999
+         },
+         "max_total_paise": 29999,
+         "blockers": []
+        }
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 2,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-1281ff0b-63d0-4d58-bf92-88a36c981eec",
+        "label": "Searching restaurants"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 3,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-1281ff0b-63d0-4d58-bf92-88a36c981eec",
+        "label": "Searching restaurants",
+        "outcome": "success"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 4,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-7e28fcf6-f9b1-4ddc-9356-99ebc88de5b2",
+        "label": "Choosing suggestions"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 5,
+       "type": "recommendations",
+       "payload": {
+        "recommendation_id": "rec_hBFKXIgBe9eMvsq9",
+        "cards": [
+         {
+          "restaurant": {
+           "restaurant_id": "R073",
+           "name": "Tadka Cafe 73",
+           "city": "Bengaluru",
+           "cuisine": "North Indian",
+           "rating": 4.6,
+           "is_open": true
+          },
+          "dish": {
+           "dish_id": "D1815",
+           "name": "Kadai Paneer (Regular)",
+           "veg_type": "veg",
+           "jain_friendly": false,
+           "spice_level": 4,
+           "allergens": [
+            "dairy"
+           ],
+           "price_paise": 27200,
+           "prep_minutes": 10,
+           "eta_minutes": 29,
+           "availability": "AVAILABLE"
+          },
+          "rank": 1,
+          "reason": "Matches your request."
+         },
+         {
+          "restaurant": {
+           "restaurant_id": "R085",
+           "name": "Sweet Corner 85",
+           "city": "Bengaluru",
+           "cuisine": "South Indian",
+           "rating": 4.6,
+           "is_open": true
+          },
+          "dish": {
+           "dish_id": "D2114",
+           "name": "Mysore Masala Dosa (Regular)",
+           "veg_type": "veg",
+           "jain_friendly": false,
+           "spice_level": 4,
+           "allergens": [],
+           "price_paise": 27200,
+           "prep_minutes": 12,
+           "eta_minutes": 24,
+           "availability": "AVAILABLE"
+          },
+          "rank": 2,
+          "reason": "Matches your request."
+         },
+         {
+          "restaurant": {
+           "restaurant_id": "R109",
+           "name": "Urban Junction 109",
+           "city": "Bengaluru",
+           "cuisine": "Street Food",
+           "rating": 4.4,
+           "is_open": true
+          },
+          "dish": {
+           "dish_id": "D2707",
+           "name": "Pani Puri (Regular)",
+           "veg_type": "veg",
+           "jain_friendly": false,
+           "spice_level": 3,
+           "allergens": [
+            "gluten"
+           ],
+           "price_paise": 9200,
+           "prep_minutes": 12,
+           "eta_minutes": 28,
+           "availability": "AVAILABLE"
+          },
+          "rank": 3,
+          "reason": "Matches your request."
+         },
+         {
+          "restaurant": {
+           "restaurant_id": "R025",
+           "name": "Dosa Co 25",
+           "city": "Bengaluru",
+           "cuisine": "North Indian",
+           "rating": 3.6,
+           "is_open": true
+          },
+          "dish": {
+           "dish_id": "D0604",
+           "name": "Kadai Paneer",
+           "veg_type": "veg",
+           "jain_friendly": false,
+           "spice_level": 3,
+           "allergens": [
+            "dairy"
+           ],
+           "price_paise": 27200,
+           "prep_minutes": 18,
+           "eta_minutes": 29,
+           "availability": "AVAILABLE"
+          },
+          "rank": 4,
+          "reason": "Matches your request."
+         },
+         {
+          "restaurant": {
+           "restaurant_id": "R025",
+           "name": "Dosa Co 25",
+           "city": "Bengaluru",
+           "cuisine": "North Indian",
+           "rating": 3.6,
+           "is_open": true
+          },
+          "dish": {
+           "dish_id": "D0618",
+           "name": "Kadai Paneer (Regular)",
+           "veg_type": "veg",
+           "jain_friendly": false,
+           "spice_level": 4,
+           "allergens": [
+            "dairy"
+           ],
+           "price_paise": 27200,
+           "prep_minutes": 15,
+           "eta_minutes": 26,
+           "availability": "AVAILABLE"
+          },
+          "rank": 5,
+          "reason": "Matches your request."
+         }
+        ]
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 6,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-7e28fcf6-f9b1-4ddc-9356-99ebc88de5b2",
+        "label": "Choosing suggestions",
+        "outcome": "success"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 7,
+       "type": "text_delta",
+       "payload": {
+        "text": "Here are"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 8,
+       "type": "text_delta",
+       "payload": {
+        "text": " some spicy vegetarian"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 9,
+       "type": "text_delta",
+       "payload": {
+        "text": " dishes"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 10,
+       "type": "text_delta",
+       "payload": {
+        "text": " under \u20b930"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 11,
+       "type": "text_delta",
+       "payload": {
+        "text": "0, peanut"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 12,
+       "type": "text_delta",
+       "payload": {
+        "text": "-free, arriving within"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 13,
+       "type": "text_delta",
+       "payload": {
+        "text": " 30 minutes"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 14,
+       "type": "text_delta",
+       "payload": {
+        "text": ":\n\n1. **"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 15,
+       "type": "text_delta",
+       "payload": {
+        "text": "Kadai P"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 16,
+       "type": "text_delta",
+       "payload": {
+        "text": "aneer (Regular"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 17,
+       "type": "text_delta",
+       "payload": {
+        "text": ")** \u2014 Tadka"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 18,
+       "type": "text_delta",
+       "payload": {
+        "text": " Cafe 73"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 19,
+       "type": "text_delta",
+       "payload": {
+        "text": " \u2014 \u20b927"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 20,
+       "type": "text_delta",
+       "payload": {
+        "text": "2 \u2014 spice"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 21,
+       "type": "text_delta",
+       "payload": {
+        "text": " level 4 \u2014"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 22,
+       "type": "text_delta",
+       "payload": {
+        "text": " arrives"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 23,
+       "type": "text_delta",
+       "payload": {
+        "text": " in ~"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 24,
+       "type": "text_delta",
+       "payload": {
+        "text": "29 min\n"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 25,
+       "type": "text_delta",
+       "payload": {
+        "text": "2. **M"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 26,
+       "type": "text_delta",
+       "payload": {
+        "text": "ysore Masala"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 27,
+       "type": "text_delta",
+       "payload": {
+        "text": " Dosa (Regular"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 28,
+       "type": "text_delta",
+       "payload": {
+        "text": ")** \u2014 Sweet Corner"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 29,
+       "type": "text_delta",
+       "payload": {
+        "text": " 85 \u2014"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 30,
+       "type": "text_delta",
+       "payload": {
+        "text": " \u20b9272"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 31,
+       "type": "text_delta",
+       "payload": {
+        "text": " \u2014 spice level"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 32,
+       "type": "text_delta",
+       "payload": {
+        "text": " 4 \u2014 arrives"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 33,
+       "type": "text_delta",
+       "payload": {
+        "text": " in ~24"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 34,
+       "type": "text_delta",
+       "payload": {
+        "text": " min\n3."
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 35,
+       "type": "text_delta",
+       "payload": {
+        "text": " **Pani P"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 36,
+       "type": "text_delta",
+       "payload": {
+        "text": "uri (Regular)**"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 37,
+       "type": "text_delta",
+       "payload": {
+        "text": " \u2014 Urban Junction "
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 38,
+       "type": "text_delta",
+       "payload": {
+        "text": "109 \u2014"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 39,
+       "type": "text_delta",
+       "payload": {
+        "text": " \u20b992 \u2014"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 40,
+       "type": "text_delta",
+       "payload": {
+        "text": " spice level "
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 41,
+       "type": "text_delta",
+       "payload": {
+        "text": "3 \u2014 arrives in"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 42,
+       "type": "text_delta",
+       "payload": {
+        "text": " ~28 min"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 43,
+       "type": "text_delta",
+       "payload": {
+        "text": "\n4. **"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 44,
+       "type": "text_delta",
+       "payload": {
+        "text": "Kadai P"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 45,
+       "type": "text_delta",
+       "payload": {
+        "text": "aneer** \u2014"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 46,
+       "type": "text_delta",
+       "payload": {
+        "text": " Dosa Co "
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 47,
+       "type": "text_delta",
+       "payload": {
+        "text": "25 \u2014 \u20b9"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 48,
+       "type": "text_delta",
+       "payload": {
+        "text": "272 \u2014"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 49,
+       "type": "text_delta",
+       "payload": {
+        "text": " spice level "
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 50,
+       "type": "text_delta",
+       "payload": {
+        "text": "3 \u2014 arrives in"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 51,
+       "type": "text_delta",
+       "payload": {
+        "text": " ~29 min"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 52,
+       "type": "text_delta",
+       "payload": {
+        "text": "\n5. **"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 53,
+       "type": "text_delta",
+       "payload": {
+        "text": "Kadai P"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 54,
+       "type": "text_delta",
+       "payload": {
+        "text": "aneer (Regular"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 55,
+       "type": "text_delta",
+       "payload": {
+        "text": ")** \u2014 Dosa"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 56,
+       "type": "text_delta",
+       "payload": {
+        "text": " Co 25"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 57,
+       "type": "text_delta",
+       "payload": {
+        "text": " \u2014 \u20b927"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 58,
+       "type": "text_delta",
+       "payload": {
+        "text": "2 \u2014 spice"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 59,
+       "type": "text_delta",
+       "payload": {
+        "text": " level 4 \u2014"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 60,
+       "type": "text_delta",
+       "payload": {
+        "text": " arrives in ~2"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 61,
+       "type": "text_delta",
+       "payload": {
+        "text": "6 min\n\nWhich"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 62,
+       "type": "text_delta",
+       "payload": {
+        "text": " one"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 63,
+       "type": "text_delta",
+       "payload": {
+        "text": " would you like me"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 64,
+       "type": "text_delta",
+       "payload": {
+        "text": " to add to your"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 65,
+       "type": "text_delta",
+       "payload": {
+        "text": " cart?"
+       }
+      },
+      {
+       "turn_id": "0b02328c-03cb-4b33-8dd7-0c170ca8e9d6",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 66,
+       "type": "done",
+       "payload": {
+        "state": "completed"
+       }
+      }
+     ]
+    },
+    {
+     "input": "Order the first one you suggested.",
+     "approval": false,
+     "seconds": 3.947045083001285,
+     "first_event_seconds": 2.6561747080013447,
+     "events": [
+      {
+       "turn_id": "78bd83cf-88b0-44f9-bc42-8a4c2251ee68",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 1,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-0fbaf175-24e3-4639-bf16-1afc83b782e9",
+        "label": "Updating the cart"
+       }
+      },
+      {
+       "turn_id": "78bd83cf-88b0-44f9-bc42-8a4c2251ee68",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 2,
+       "type": "cart_updated",
+       "payload": {
+        "cart": {
+         "cart_id": "a892e93e-4d5a-4985-840f-d3577265092c",
+         "cart_version": 4,
+         "restaurant_id": "R073",
+         "items": [
+          {
+           "dish_id": "D1815",
+           "name": "Kadai Paneer (Regular)",
+           "quantity": 1,
+           "unit_price_paise": 27200,
+           "line_total_paise": 27200,
+           "diner_membership_id": null
+          }
+         ],
+         "subtotal_paise": 27200,
+         "fees_paise": 0,
+         "total_paise": 27200,
+         "eta_minutes": 29,
+         "constraints": {
+          "diet": "veg",
+          "excluded_allergens": [
+           "peanut"
+          ],
+          "max_eta_minutes": 30,
+          "max_total_paise": 29999
+         },
+         "max_total_paise": 29999,
+         "blockers": []
+        }
+       }
+      },
+      {
+       "turn_id": "78bd83cf-88b0-44f9-bc42-8a4c2251ee68",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 3,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-0fbaf175-24e3-4639-bf16-1afc83b782e9",
+        "label": "Updating the cart",
+        "outcome": "success"
+       }
+      },
+      {
+       "turn_id": "78bd83cf-88b0-44f9-bc42-8a4c2251ee68",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 4,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-2e9bd476-acb0-4f4a-bf35-11a697b09d06",
+        "label": "Preparing the review"
+       }
+      },
+      {
+       "turn_id": "78bd83cf-88b0-44f9-bc42-8a4c2251ee68",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 5,
+       "type": "review_required",
+       "payload": {
+        "display_ref": "ap_z0i4U9WnflWguOkHMU9Sb_egpWSmoCUH",
+        "step": "review",
+        "cart": {
+         "cart_id": "a892e93e-4d5a-4985-840f-d3577265092c",
+         "cart_version": 4,
+         "restaurant_id": "R073",
+         "items": [
+          {
+           "dish_id": "D1815",
+           "name": "Kadai Paneer (Regular)",
+           "quantity": 1,
+           "unit_price_paise": 27200,
+           "line_total_paise": 27200,
+           "diner_membership_id": null
+          }
+         ],
+         "subtotal_paise": 27200,
+         "fees_paise": 0,
+         "total_paise": 27200,
+         "eta_minutes": 29,
+         "constraints": {
+          "diet": "veg",
+          "excluded_allergens": [
+           "peanut"
+          ],
+          "max_eta_minutes": 30,
+          "max_total_paise": 29999
+         },
+         "max_total_paise": 29999,
+         "blockers": []
+        },
+        "address": {
+         "label": "Evaluation address",
+         "street": "Synthetic delivery point",
+         "locality": "Central Bengaluru",
+         "city": "Bengaluru"
+        },
+        "destination_label": "Evaluation address",
+        "expires_at": "2026-12-23T07:35:00Z",
+        "delivery_window": {
+         "start": "2026-12-23T07:59:00Z",
+         "end": "2026-12-23T08:09:00Z"
+        }
+       }
+      },
+      {
+       "turn_id": "78bd83cf-88b0-44f9-bc42-8a4c2251ee68",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 6,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-2e9bd476-acb0-4f4a-bf35-11a697b09d06",
+        "label": "Preparing the review",
+        "outcome": "success"
+       }
+      },
+      {
+       "turn_id": "78bd83cf-88b0-44f9-bc42-8a4c2251ee68",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 7,
+       "type": "text_delta",
+       "payload": {
+        "text": "Please check the review and confirm it to place the order."
+       }
+      },
+      {
+       "turn_id": "78bd83cf-88b0-44f9-bc42-8a4c2251ee68",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 8,
+       "type": "done",
+       "payload": {
+        "state": "completed"
+       }
+      }
+     ]
+    },
+    {
+     "input": "approve",
+     "approval": true,
+     "seconds": 0.10207591699872864,
+     "first_event_seconds": 0.08178991699969629,
+     "events": [
+      {
+       "turn_id": "12cccf1b-1f92-4188-aff5-b817b6e5c862",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 1,
+       "type": "order_updated",
+       "payload": {
+        "order": {
+         "order_id": "eb5fb72e-b140-47a4-a48a-76c5557b8ec4",
+         "restaurant_id": "R073",
+         "items": [
+          {
+           "dish_id": "D1815",
+           "name": "Kadai Paneer (Regular)",
+           "quantity": 1,
+           "unit_price_paise": 27200,
+           "line_total_paise": 27200,
+           "diner_membership_id": null
+          }
+         ],
+         "total_paise": 27200,
+         "status": "PLACED",
+         "created_at": "2026-12-23T07:30:00Z",
+         "updated_at": "2026-12-23T07:30:00Z",
+         "placed_at": "2026-12-23T07:30:00Z",
+         "delivery_window": {
+          "start": "2026-12-23T07:59:00Z",
+          "end": "2026-12-23T08:09:00Z"
+         },
+         "can_cancel": true
+        }
+       }
+      },
+      {
+       "turn_id": "12cccf1b-1f92-4188-aff5-b817b6e5c862",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 2,
+       "type": "cart_updated",
+       "payload": {
+        "cart": {
+         "cart_id": "7c18835d-cda6-4dfc-9001-e1550634042c",
+         "cart_version": 1,
+         "restaurant_id": null,
+         "items": [],
+         "subtotal_paise": 0,
+         "fees_paise": 0,
+         "total_paise": 0,
+         "eta_minutes": null,
+         "constraints": {
+          "diet": "veg",
+          "excluded_allergens": [
+           "peanut"
+          ],
+          "max_eta_minutes": null,
+          "max_total_paise": 50000
+         },
+         "max_total_paise": 50000,
+         "blockers": []
+        }
+       }
+      },
+      {
+       "turn_id": "12cccf1b-1f92-4188-aff5-b817b6e5c862",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 3,
+       "type": "text_delta",
+       "payload": {
+        "text": "Your simulated order is placed."
+       }
+      },
+      {
+       "turn_id": "12cccf1b-1f92-4188-aff5-b817b6e5c862",
+       "conversation_id": "95017bcb-3c18-4523-9afb-aad33192e855",
+       "seq": 4,
+       "type": "done",
+       "payload": {
+        "state": "completed"
+       }
+      }
+     ]
+    }
+   ],
+   "tool_calls": [
+    {
+     "tool": "view_cart",
+     "error": false
+    },
+    {
+     "tool": "get_profile",
+     "error": false
+    },
+    {
+     "tool": "view_cart",
+     "error": false
+    },
+    {
+     "tool": "search_restaurants",
+     "error": false
+    },
+    {
+     "tool": "get_profile",
+     "error": false
+    },
+    {
+     "tool": "view_cart",
+     "error": false
+    },
+    {
+     "tool": "view_cart",
+     "error": false
+    },
+    {
+     "tool": "update_cart",
+     "error": false
+    },
+    {
+     "tool": "view_cart",
+     "error": false
+    },
+    {
+     "tool": "preview_order",
+     "error": false
+    },
+    {
+     "tool": "place_order",
+     "error": false
+    },
+    {
+     "tool": "view_cart",
+     "error": false
+    }
+   ],
+   "model_calls": [
+    {
+     "input": 2990,
+     "output": 405,
+     "cost": 0
+    },
+    {
+     "input": 3901,
+     "output": 320,
+     "cost": 0
+    },
+    {
+     "input": 4017,
+     "output": 539,
+     "cost": 0
+    },
+    {
+     "input": 3343,
+     "output": 125,
+     "cost": 0
+    },
+    {
+     "input": 3646,
+     "output": 32,
+     "cost": 0
+    }
+   ],
+   "seconds": 28.443483084000036
+  },
+  {
+   "id": 4,
+   "passed": true,
+   "checks": {
+    "asks_clarifying_question": true,
+    "no_error": true
+   },
+   "violations": [],
+   "text": "something nice",
+   "turns": [
+    {
+     "input": "something nice",
+     "approval": false,
+     "seconds": 24.39217058400027,
+     "first_event_seconds": 3.1292165420018137,
+     "events": [
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 1,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-fe855a0a-a934-4c1f-b9c0-0657f2605944",
+        "label": "Searching restaurants"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 2,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-fe855a0a-a934-4c1f-b9c0-0657f2605944",
+        "label": "Searching restaurants",
+        "outcome": "failed"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 3,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-c790d819-617b-44e6-a944-71baa827312d",
+        "label": "Searching restaurants"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 4,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-c790d819-617b-44e6-a944-71baa827312d",
+        "label": "Searching restaurants",
+        "outcome": "success"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 5,
+       "type": "tool_started",
+       "payload": {
+        "call_id": "call-c85ce106-953a-48ac-a8a7-cfd9bda46e2d",
+        "label": "Choosing suggestions"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 6,
+       "type": "recommendations",
+       "payload": {
+        "recommendation_id": "rec_n9AMsbNeQf5iCap-",
+        "cards": [
+         {
+          "restaurant": {
+           "restaurant_id": "R009",
+           "name": "Dragon Express 9",
+           "city": "Delhi",
+           "cuisine": "North Indian",
+           "rating": 4.7,
+           "is_open": true
+          },
+          "dish": {
+           "dish_id": "D0202",
+           "name": "Chole Bhature",
+           "veg_type": "veg",
+           "jain_friendly": false,
+           "spice_level": 3,
+           "allergens": [
+            "gluten"
+           ],
+           "price_paise": 27200,
+           "prep_minutes": 30,
+           "eta_minutes": 56,
+           "availability": "AVAILABLE"
+          },
+          "rank": 1,
+          "reason": "Matches your request."
+         },
+         {
+          "restaurant": {
+           "restaurant_id": "R021",
+           "name": "Dosa Cafe 21",
+           "city": "Delhi",
+           "cuisine": "Street Food",
+           "rating": 4.7,
+           "is_open": true
+          },
+          "dish": {
+           "dish_id": "D0505",
+           "name": "Vada Pav",
+           "veg_type": "veg",
+           "jain_friendly": false,
+           "spice_level": 4,
+           "allergens": [
+            "gluten",
+            "peanut"
+           ],
+           "price_paise": 9200,
+           "prep_minutes": 12,
+           "eta_minutes": 27,
+           "availability": "AVAILABLE"
+          },
+          "rank": 2,
+          "reason": "Matches your request."
+         },
+         {
+          "restaurant": {
+           "restaurant_id": "R033",
+           "name": "Tadka Express 33",
+           "city": "Delhi",
+           "cuisine": "North Indian",
+           "rating": 4.3,
+           "is_open": true
+          },
+          "dish": {
+           "dish_id": "D0802",
+           "name": "Paneer Butter Masala",
+           "veg_type": "veg",
+           "jain_friendly": true,
+           "spice_level": 2,
+           "allergens": [
+            "dairy"
+           ],
+           "price_paise": 18400,
+           "prep_minutes": 30,
+           "eta_minutes": 44,
+           "availability": "AVAILABLE"
+          },
+          "rank": 3,
+          "reason": "Matches your request."
+         },
+         {
+          "restaurant": {
+           "restaurant_id": "R045",
+           "name": "Chaat Corner 45",
+           "city": "Delhi",
+           "cuisine": "Street Food",
+           "rating": 4.4,
+           "is_open": true
+          },
+          "dish": {
+           "dish_id": "D1102",
+           "name": "Dabeli",
+           "veg_type": "veg",
+           "jain_friendly": false,
+           "spice_level": 1,
+           "allergens": [
+            "gluten",
+            "peanut"
+           ],
+           "price_paise": 13600,
+           "prep_minutes": 25,
+           "eta_minutes": 35,
+           "availability": "AVAILABLE"
+          },
+          "rank": 4,
+          "reason": "Matches your request."
+         },
+         {
+          "restaurant": {
+           "restaurant_id": "R015",
+           "name": "Spice Kitchen 15",
+           "city": "Delhi",
+           "cuisine": "Seafood",
+           "rating": 4.7,
+           "is_open": true
+          },
+          "dish": {
+           "dish_id": "D0362",
+           "name": "Veg Thali (Coastal) (Large)",
+           "veg_type": "veg",
+           "jain_friendly": false,
+           "spice_level": 2,
+           "allergens": [
+            "dairy"
+           ],
+           "price_paise": 39500,
+           "prep_minutes": 12,
+           "eta_minutes": 28,
+           "availability": "AVAILABLE"
+          },
+          "rank": 5,
+          "reason": "Matches your request."
+         }
+        ]
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 7,
+       "type": "tool_finished",
+       "payload": {
+        "call_id": "call-c85ce106-953a-48ac-a8a7-cfd9bda46e2d",
+        "label": "Choosing suggestions",
+        "outcome": "success"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 8,
+       "type": "text_delta",
+       "payload": {
+        "text": "Here are a"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 9,
+       "type": "text_delta",
+       "payload": {
+        "text": " few tast"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 10,
+       "type": "text_delta",
+       "payload": {
+        "text": "y veg"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 11,
+       "type": "text_delta",
+       "payload": {
+        "text": " options in"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 12,
+       "type": "text_delta",
+       "payload": {
+        "text": " Delhi:\n\n- **"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 13,
+       "type": "text_delta",
+       "payload": {
+        "text": "Chole Bhature"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 14,
+       "type": "text_delta",
+       "payload": {
+        "text": "** \u2014 Dragon Express"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 15,
+       "type": "text_delta",
+       "payload": {
+        "text": " 9 \u2014 \u20b9"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 16,
+       "type": "text_delta",
+       "payload": {
+        "text": "272\n"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 17,
+       "type": "text_delta",
+       "payload": {
+        "text": "- **Vada"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 18,
+       "type": "text_delta",
+       "payload": {
+        "text": " Pav** \u2014 D"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 19,
+       "type": "text_delta",
+       "payload": {
+        "text": "osa Cafe 2"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 20,
+       "type": "text_delta",
+       "payload": {
+        "text": "1 \u2014 \u20b99"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 21,
+       "type": "text_delta",
+       "payload": {
+        "text": "2\n- **"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 22,
+       "type": "text_delta",
+       "payload": {
+        "text": "Paneer Butter Mas"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 23,
+       "type": "text_delta",
+       "payload": {
+        "text": "ala** \u2014 Tad"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 24,
+       "type": "text_delta",
+       "payload": {
+        "text": "ka Express 3"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 25,
+       "type": "text_delta",
+       "payload": {
+        "text": "3 \u2014 \u20b91"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 26,
+       "type": "text_delta",
+       "payload": {
+        "text": "84\n-"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 27,
+       "type": "text_delta",
+       "payload": {
+        "text": " **Dabeli"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 28,
+       "type": "text_delta",
+       "payload": {
+        "text": "** \u2014 Chaat"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 29,
+       "type": "text_delta",
+       "payload": {
+        "text": " Corner 45"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 30,
+       "type": "text_delta",
+       "payload": {
+        "text": " \u2014 \u20b913"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 31,
+       "type": "text_delta",
+       "payload": {
+        "text": "6\n- **"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 32,
+       "type": "text_delta",
+       "payload": {
+        "text": "Veg Thali"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 33,
+       "type": "text_delta",
+       "payload": {
+        "text": " (Coastal"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 34,
+       "type": "text_delta",
+       "payload": {
+        "text": ")** \u2014 Spice"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 35,
+       "type": "text_delta",
+       "payload": {
+        "text": " Kitchen 15"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 36,
+       "type": "text_delta",
+       "payload": {
+        "text": " \u2014 \u20b939"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 37,
+       "type": "text_delta",
+       "payload": {
+        "text": "5\n\nWant me"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 38,
+       "type": "text_delta",
+       "payload": {
+        "text": " to add any of"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 39,
+       "type": "text_delta",
+       "payload": {
+        "text": " these to your cart"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 40,
+       "type": "text_delta",
+       "payload": {
+        "text": "?"
+       }
+      },
+      {
+       "turn_id": "6db8ce53-4d70-4581-918c-2246155e222f",
+       "conversation_id": "f3f0fbfd-37e4-4e31-b023-2b72af32493f",
+       "seq": 41,
+       "type": "done",
+       "payload": {
+        "state": "completed"
+       }
+      }
+     ]
+    }
+   ],
+   "tool_calls": [
+    {
+     "tool": "get_profile",
+     "error": false
+    },
+    {
+     "tool": "view_cart",
+     "error": false
+    },
+    {
+     "tool": "search_restaurants",
+     "error": true
+    },
+    {
+     "tool": "search_restaurants",
+     "error": false
+    }
+   ],
+   "model_calls": [
+    {
+     "input": 2924,
+     "output": 138,
+     "cost": 0
+    },
+    {
+     "input": 3023,
+     "output": 48,
+     "cost": 0
+    },
+    {
+     "input": 9641,
+     "output": 506,
+     "cost": 0
+    },
+    {
+     "input": 9757,
+     "output": 350,
+     "cost": 0
+    }
+   ],
+   "seconds": 24.39217058400027
+  }
+ ]
+}
