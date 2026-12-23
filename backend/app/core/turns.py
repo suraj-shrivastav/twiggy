@@ -1,0 +1,335 @@
+"""Durable chat turns and approval prompts (master plan C2).
+
+A turn runs once. A worker holds it for a short lease; after that the turn is failed and
+whatever the worker still tries to write is refused. A prompt is answered by one later turn
+that names exactly what the customer saw.
+"""
+
+import json
+import secrets as random
+import uuid
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from typing import Any, Literal
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+from app.core.chat_contracts import Step, TurnRequest
+from app.core.contracts import ErrorCode
+from app.core.crypto import Secrets, digest
+from app.core.errors import DomainError
+from app.core.tokens import Principal, gated
+from app.db.session import Database, Role
+
+LEASE_SECONDS = 90  # A turn is bounded to 45 seconds.
+
+
+@dataclass(frozen=True)
+class Turn:
+    turn_id: uuid.UUID
+    conversation_id: uuid.UUID
+    state: str
+    last_seq: int
+    result: dict[str, Any] | None = None
+    operations: list[dict[str, Any]] = field(default_factory=list)
+    fresh: bool = False  # True only for the caller that must now run the turn.
+
+
+@dataclass(frozen=True)
+class Prompt:
+    display_ref: str
+    expires_at: datetime
+
+
+class TurnStore:
+    def __init__(
+        self, db: Database, secrets: Secrets, clock: Callable[[], datetime] | None = None
+    ) -> None:
+        self.db = db
+        self.secrets = secrets
+        # Previews expire on the commerce clock. Leases use the database clock.
+        self.clock = clock or (lambda: datetime.now(UTC))
+
+    async def claim(self, principal: Principal, request: TurnRequest, trace_id: str) -> Turn:
+        """Admit a new turn, or return the stored outcome of one already admitted."""
+        # A canonical form, so that the same input always has the same digest.
+        canonical = json.dumps(request.model_dump(mode="json"), sort_keys=True)
+        values = {
+            "actor": principal.actor_id,
+            "turn": request.turn_id,
+            "digest": digest(self.secrets.token, canonical),
+        }
+        async with self._session(principal) as tx:
+            await self._expire(tx, principal)
+            row = await self._row(tx, principal, request.turn_id)
+            if row is not None:
+                if row.input_digest != values["digest"]:
+                    raise DomainError(ErrorCode.IDEMPOTENCY_CONFLICT)
+                return self._turn(row)
+            running = await tx.execute(
+                text(
+                    "SELECT 1 FROM twiggy.chat_turns WHERE actor_id = :actor AND state = 'pending'"
+                ),
+                values,
+            )
+            if running.first():
+                raise DomainError(ErrorCode.CART_CONFLICT)
+            conversation = await self._conversation(tx, principal, request.conversation_id)
+            await tx.execute(
+                text(
+                    "INSERT INTO twiggy.chat_turns (actor_id, turn_id, conversation_id, ordinal, "
+                    "input_digest, trace_id, lease_until) SELECT :actor, :turn, :conversation, "
+                    "coalesce(max(ordinal), 0) + 1, :digest, :trace, "
+                    "clock_timestamp() + make_interval(secs => :lease) "
+                    "FROM twiggy.chat_turns WHERE conversation_id = :conversation"
+                ),
+                values | {"conversation": conversation, "trace": trace_id, "lease": LEASE_SECONDS},
+            )
+        return Turn(request.turn_id, conversation, "pending", 0, fresh=True)
+
+    async def status(self, principal: Principal, turn_id: uuid.UUID) -> Turn:
+        async with self._session(principal) as tx:
+            await self._expire(tx, principal)
+            row = await self._row(tx, principal, turn_id)
+        if row is None:
+            raise DomainError(ErrorCode.NOT_FOUND)
+        return self._turn(row)
+
+    async def record(self, principal: Principal, turn: Turn, operation: dict[str, Any]) -> None:
+        """Store a planned write before it is sent, so that recovery can look it up."""
+        async with self._session(principal) as tx:
+            row = await self._running(tx, principal, turn)
+            planned = [*self._turn(row).operations, operation]
+            await tx.execute(
+                text(
+                    "UPDATE twiggy.chat_turns SET operation_refs = :sealed "
+                    "WHERE actor_id = :actor AND turn_id = :turn"
+                ),
+                {"sealed": self._seal(planned), "actor": principal.actor_id, "turn": turn.turn_id},
+            )
+
+    async def finish(
+        self,
+        principal: Principal,
+        turn: Turn,
+        state: Literal["completed", "failed"],
+        result: dict[str, Any] | None,
+        last_seq: int,
+    ) -> None:
+        async with self._session(principal) as tx:
+            await self._running(tx, principal, turn)
+            values = {"actor": principal.actor_id, "turn": turn.turn_id}
+            await tx.execute(
+                text(
+                    "UPDATE twiggy.chat_turns SET state = :state, safe_result = :result, "
+                    "last_seq = :seq, finished_at = clock_timestamp() "
+                    "WHERE actor_id = :actor AND turn_id = :turn"
+                ),
+                values
+                | {
+                    "state": state,
+                    "result": None if result is None else self._seal(result),
+                    "seq": last_seq,
+                },
+            )
+            await self._close_prompts(
+                tx,
+                "answered_turn_id = :turn AND state = 'processing'",
+                values,
+                "answered" if state == "completed" else "retired",
+            )
+
+    async def offer(
+        self,
+        principal: Principal,
+        turn: Turn,
+        confirmation: str,
+        step: Step,
+        credentials: dict[str, str],
+    ) -> Prompt:
+        """Show one approval. Any earlier prompt in the conversation is retired."""
+        reference = "ap_" + random.token_urlsafe(24)
+        async with self._session(principal, Role.CHECKOUT) as tx:
+            await self._running(tx, principal, turn)
+            preview = (
+                await tx.execute(
+                    text(
+                        "SELECT id, expires_at FROM twiggy.order_confirmations "
+                        "WHERE confirmation_digest = :d AND owner_id = :actor "
+                        "AND state IN ('pending','challenged') AND expires_at > :now"
+                    ),
+                    {
+                        "d": digest(self.secrets.token, confirmation),
+                        "actor": principal.actor_id,
+                        "now": self.clock(),
+                    },
+                )
+            ).first()
+            if preview is None:
+                raise DomainError(ErrorCode.STALE_PREVIEW)
+            await self._retire(tx, turn.conversation_id)
+            await tx.execute(
+                text(
+                    "INSERT INTO twiggy.approval_prompts (actor_id, conversation_id, "
+                    "offered_turn_id, confirmation_id, step, display_ref_digest, "
+                    "credential_bundle, expires_at) VALUES (:actor, :conversation, :turn, "
+                    ":confirmation, :step, :ref, :bundle, :expires)"
+                ),
+                {
+                    "actor": principal.actor_id,
+                    "conversation": turn.conversation_id,
+                    "turn": turn.turn_id,
+                    "confirmation": preview.id,
+                    "step": step,
+                    "ref": digest(self.secrets.token, reference),
+                    "bundle": self._seal(credentials),
+                    "expires": preview.expires_at,
+                },
+            )
+        return Prompt(reference, preview.expires_at)
+
+    async def answer(
+        self, principal: Principal, turn: Turn, display_ref: str, step: Step
+    ) -> dict[str, str]:
+        """Claim the visible prompt for this turn and return what placement needs."""
+        async with self._session(principal) as tx:
+            await self._running(tx, principal, turn)
+            row = (
+                await tx.execute(
+                    text(
+                        "UPDATE twiggy.approval_prompts SET state = 'processing', "
+                        "answered_turn_id = :turn WHERE actor_id = :actor "
+                        "AND conversation_id = :conversation AND display_ref_digest = :ref "
+                        "AND step = :step AND state = 'active' AND offered_turn_id <> :turn "
+                        "AND expires_at > :now RETURNING credential_bundle"
+                    ),
+                    {
+                        "actor": principal.actor_id,
+                        "conversation": turn.conversation_id,
+                        "turn": turn.turn_id,
+                        "ref": digest(self.secrets.token, display_ref),
+                        "step": step,
+                        "now": self.clock(),
+                    },
+                )
+            ).first()
+            if row is None:
+                raise DomainError(ErrorCode.STALE_PREVIEW)
+        credentials: dict[str, str] = self._unseal(row.credential_bundle)
+        return credentials
+
+    async def retire(self, principal: Principal, conversation_id: uuid.UUID) -> None:
+        """An edit, a decline or a new subject ends the authority of what was shown."""
+        async with self._session(principal) as tx:
+            await self._retire(tx, conversation_id)
+
+    @asynccontextmanager
+    async def _session(
+        self, principal: Principal, role: Role = Role.ACTOR
+    ) -> AsyncIterator[AsyncConnection]:
+        """Only the browser's own session runs turns. The gate orders them with every write."""
+        if principal.session_id is None or principal.token_id is not None:
+            raise DomainError(ErrorCode.UNAUTHENTICATED)
+        async with gated(self.db, principal, role) as tx:
+            yield tx
+
+    async def _row(self, tx: AsyncConnection, principal: Principal, turn_id: uuid.UUID) -> Any:
+        found = await tx.execute(
+            text("SELECT * FROM twiggy.chat_turns WHERE actor_id = :actor AND turn_id = :turn"),
+            {"actor": principal.actor_id, "turn": turn_id},
+        )
+        return found.first()
+
+    async def _running(self, tx: AsyncConnection, principal: Principal, turn: Turn) -> Any:
+        row = (
+            await tx.execute(
+                text(
+                    "SELECT * FROM twiggy.chat_turns WHERE actor_id = :actor "
+                    "AND turn_id = :turn AND state = 'pending' "
+                    "AND lease_until > clock_timestamp()"
+                ),
+                {"actor": principal.actor_id, "turn": turn.turn_id},
+            )
+        ).first()
+        if row is None:
+            raise DomainError(ErrorCode.CART_CONFLICT)
+        return row
+
+    async def _expire(self, tx: AsyncConnection, principal: Principal) -> None:
+        expired = await tx.execute(
+            text(
+                "UPDATE twiggy.chat_turns SET state = 'failed', finished_at = clock_timestamp() "
+                "WHERE actor_id = :actor AND state = 'pending' "
+                "AND lease_until <= clock_timestamp() RETURNING turn_id"
+            ),
+            {"actor": principal.actor_id},
+        )
+        for row in expired.all():
+            await self._close_prompts(
+                tx,
+                "answered_turn_id = :turn AND state = 'processing'",
+                {"actor": principal.actor_id, "turn": row.turn_id},
+            )
+
+    async def _conversation(
+        self, tx: AsyncConnection, principal: Principal, conversation_id: uuid.UUID | None
+    ) -> uuid.UUID:
+        if conversation_id is None:
+            created = await tx.execute(
+                text("INSERT INTO twiggy.conversations (actor_id) VALUES (:actor) RETURNING id"),
+                {"actor": principal.actor_id},
+            )
+            new_id: uuid.UUID = created.scalar_one()
+            return new_id
+        found = await tx.execute(
+            text(
+                "UPDATE twiggy.conversations SET updated_at = clock_timestamp() "
+                "WHERE id = :id AND actor_id = :actor AND closed_at IS NULL RETURNING id"
+            ),
+            {"id": conversation_id, "actor": principal.actor_id},
+        )
+        if found.first() is None:
+            raise DomainError(ErrorCode.NOT_FOUND)
+        return conversation_id
+
+    async def _retire(self, tx: AsyncConnection, conversation_id: uuid.UUID) -> None:
+        await self._close_prompts(
+            tx,
+            "conversation_id = :conversation AND state IN ('active','processing')",
+            {"conversation": conversation_id},
+        )
+
+    async def _close_prompts(
+        self,
+        tx: AsyncConnection,
+        where: str,
+        values: dict[str, Any],
+        outcome: Literal["answered", "retired"] = "retired",
+    ) -> None:
+        """A prompt that is over keeps no credential."""
+        await tx.execute(
+            text(
+                "UPDATE twiggy.approval_prompts SET state = :outcome, "  # noqa: S608
+                f"credential_bundle = NULL WHERE {where}"
+            ),
+            values | {"outcome": outcome},
+        )
+
+    def _turn(self, row: Any) -> Turn:
+        return Turn(
+            row.turn_id,
+            row.conversation_id,
+            row.state,
+            row.last_seq,
+            None if row.safe_result is None else self._unseal(row.safe_result),
+            [] if row.operation_refs is None else self._unseal(row.operation_refs),
+        )
+
+    def _seal(self, value: object) -> bytes:
+        return self.secrets.seal(json.dumps(value).encode())
+
+    def _unseal(self, sealed: bytes) -> Any:
+        return json.loads(self.secrets.unseal(sealed))
