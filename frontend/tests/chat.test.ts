@@ -105,6 +105,7 @@ function mount(options: { cart?: Cart; latest?: Cart } = {}) {
   const request = vi.spyOn(api, "request");
   const current = options.cart ?? cart;
   const refresh = vi.fn(async () => options.latest ?? current);
+  const apply = vi.fn((next: Cart): Cart | undefined => next);
   const control = createRef<() => void>();
   render(
     createElement(Conversation, {
@@ -113,6 +114,7 @@ function mount(options: { cart?: Cart; latest?: Cart } = {}) {
       profile,
       disabled: false,
       refresh,
+      apply,
       choose: vi.fn(),
       lock: vi.fn(),
       reviewControl: control,
@@ -127,7 +129,7 @@ function mount(options: { cart?: Cart; latest?: Cart } = {}) {
       if (reply instanceof Error) throw reply;
       return reply;
     });
-  return { sent, request, refresh, control, answer };
+  return { sent, request, refresh, apply, control, answer };
 }
 function say(text: string) {
   fireEvent.change(screen.getByLabelText("Message Genie"), {
@@ -177,7 +179,7 @@ it("shows progress until the turn ends", async () => {
   expect(screen.getByText("Searching menus · Unverified")).toBeTruthy();
 });
 
-it("refreshes the cart as soon as a turn changes it", async () => {
+it("takes the cart a turn sends, without reading it again", async () => {
   const chat = mount();
   let live!: ReturnType<typeof sse>;
   chat.answer((r) => {
@@ -185,10 +187,42 @@ it("refreshes the cart as soon as a turn changes it", async () => {
     return live.response;
   });
   say("add it");
-  await waitFor(() => expect(chat.refresh).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(chat.apply).toHaveBeenCalledWith(cart));
   live.push(done("completed"));
   live.close();
-  await waitFor(() => expect(chat.refresh).toHaveBeenCalledTimes(2));
+  await waitFor(() =>
+    expect(screen.queryByText(/genie is working/i)).toBeNull(),
+  );
+  expect(chat.refresh).not.toHaveBeenCalled();
+});
+
+it("reads the cart again when the one a turn sent is out of date", async () => {
+  const chat = mount();
+  chat.apply.mockReturnValue(undefined);
+  chat.answer(
+    (r) => sse(r, [["cart_updated", { cart }], done("completed")]).response,
+  );
+  say("add it");
+  await waitFor(() => expect(chat.refresh).toHaveBeenCalledTimes(1));
+});
+
+it("puts the reviewed cart in place before showing its review", async () => {
+  const chat = mount();
+  chat.answer(
+    (r) => sse(r, [["review_required", review], done("completed")]).response,
+  );
+  say("review my order");
+  expect(await button(/^Confirm order/)).toBeTruthy();
+  expect(chat.apply).toHaveBeenCalledWith(review.cart);
+  expect(chat.refresh).not.toHaveBeenCalled();
+});
+
+it("reads the cart again after a turn that failed", async () => {
+  const chat = mount();
+  chat.answer((r) => sse(r, [unavailable, done("failed")]).response);
+  say("dinner");
+  await button("Try again");
+  expect(chat.refresh).toHaveBeenCalledTimes(1);
 });
 
 it("retries a failed turn as a new turn while the cart is unchanged", async () => {
@@ -244,7 +278,9 @@ it("starts a new conversation when the server no longer has this one", async () 
     () => failure(404, "NOT_FOUND"),
   );
   say("hello");
-  await waitFor(() => expect(chat.refresh).toHaveBeenCalled());
+  await waitFor(() =>
+    expect(screen.queryByText(/genie is working/i)).toBeNull(),
+  );
   say("again");
   fireEvent.click(await button("Try again"));
   await waitFor(() => expect(chat.sent).toHaveLength(3));

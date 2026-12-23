@@ -9,6 +9,7 @@ import type {
   TrackOrderResult,
 } from "@/lib/generated/contracts";
 import { inr } from "@/lib/money";
+import { keep, recall } from "@/lib/keep";
 
 const labels: Record<OrderStatus, string> = {
   PLACED: "Placed",
@@ -52,7 +53,9 @@ export function Orders({ api, initialId }: Props) {
 }
 
 function History({ api, open }: { api: Api; open: (id: string) => void }) {
-  const [page, setPage] = useState<ListOrdersResult>();
+  const [page, setPage] = useState(() =>
+    recall<ListOrdersResult>(api, "/orders"),
+  );
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(true);
   const seq = useRef(0);
@@ -66,6 +69,7 @@ function History({ api, open }: { api: Api; open: (id: string) => void }) {
           "/orders" + (cursor ? "?cursor=" + encodeURIComponent(cursor) : ""),
         );
         if (run !== seq.current) return;
+        if (!cursor) keep(api, "/orders", next);
         setPage((previous) =>
           cursor && previous
             ? { ...next, orders: [...previous.orders, ...next.orders] }
@@ -73,8 +77,10 @@ function History({ api, open }: { api: Api; open: (id: string) => void }) {
         );
       } catch (e) {
         if (run !== seq.current) return;
-        if (e instanceof Failure && [401, 403, 404].includes(e.status))
+        if (e instanceof Failure && [401, 403, 404].includes(e.status)) {
+          keep(api, "/orders");
           setPage(undefined);
+        }
         setError(message(e));
       } finally {
         if (run === seq.current) setBusy(false);
@@ -152,7 +158,9 @@ function OrderDetail({
   back: () => void;
 }) {
   const path = "/orders/" + encodeURIComponent(id);
-  const [snapshot, setSnapshot] = useState<TrackOrderResult>();
+  const [snapshot, setSnapshot] = useState(() =>
+    recall<TrackOrderResult>(api, path),
+  );
   const [busy, setBusy] = useState(true);
   const [warning, setWarning] = useState("");
   const [stale, setStale] = useState(true);
@@ -170,13 +178,16 @@ function OrderDetail({
         const next = await api.request<TrackOrderResult>(path);
         if (run !== seq.current) return;
         if (next.order.order_id !== id) throw new Error("Order mismatch");
+        keep(api, path, next);
         setSnapshot(next);
         setStale(false);
         setWarning(next.order.status === "CANCELLED" ? "" : problem);
       } catch (e) {
         if (run !== seq.current) return;
-        if (e instanceof Failure && [401, 403, 404].includes(e.status))
+        if (e instanceof Failure && [401, 403, 404].includes(e.status)) {
+          keep(api, path);
           setSnapshot(undefined);
+        }
         setStale(true);
         setWarning([problem, message(e)].filter(Boolean).join(" "));
       } finally {
