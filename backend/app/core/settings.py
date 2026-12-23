@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     sse_keepalive_seconds: float = Field(default=20, gt=0)
     enable_sse_smoke: bool = False
+    web_dir: str | None = None  # the exported web app; the Docker image sets it
 
     database_url: SecretStr | None = None
 

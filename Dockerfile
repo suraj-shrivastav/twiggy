@@ -1,6 +1,14 @@
 # syntax=docker/dockerfile:1.7
 FROM ghcr.io/astral-sh/uv:0.12.17 AS uv
 
+FROM node:22-slim AS web
+WORKDIR /web
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend ./
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN npm run build
+
 FROM python:3.13-slim AS build
 COPY --from=uv /uv /usr/local/bin/uv
 WORKDIR /app
@@ -10,10 +18,11 @@ RUN uv sync --locked --no-dev --no-install-project
 
 FROM python:3.13-slim
 WORKDIR /app
-ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1
+ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1 WEB_DIR=/app/web
 RUN useradd --system --no-create-home twiggy
 COPY --from=build /app/.venv ./.venv
 COPY backend/app ./app
+COPY --from=web /web/out ./web
 USER twiggy
 EXPOSE 8000
 # One worker: MCP sessions and the simulator loop live in this process.
