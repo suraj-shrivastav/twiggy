@@ -45,8 +45,12 @@ class ScriptedLlm:
         if isinstance(step, str):
             await on_text(step)
             return Completion(step, [], usage)
+        # A tuple is a reply with both text and tool calls.
+        text, step = step if isinstance(step, tuple) else ("", step)
         calls = [ToolCall(f"call_{uuid.uuid4().hex[:8]}", name, args) for name, args in step]
-        return Completion("", calls, usage)
+        if text:
+            await on_text(text)
+        return Completion(text, calls, usage)
 
 
 def told(messages) -> list[dict[str, Any]]:

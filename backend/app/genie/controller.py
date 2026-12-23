@@ -456,6 +456,9 @@ class TurnRun:
             if "review" in self.result:  # Nothing left for the model to add or claim.
                 await self._say("Please check the review and confirm it to place the order.")
                 return
+            shown_only = all(call.name == "show_recommendations" for call in reply.tool_calls)
+            if reply.text.strip() and shown_only and self.shown:
+                return  # The answer is already written. Another round would repeat it.
         await self._say("I could not finish that. Please ask again with fewer steps.")
 
     async def _dispatch(self, call: ToolCall) -> dict[str, Any]:

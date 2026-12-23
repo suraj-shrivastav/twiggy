@@ -16,7 +16,7 @@ Last updated: 23 December 2026.
 | Agent 1, frontend | Web app with account, preferences, search, cart and order screens deployed. Open: live chat (F4), conversational approval (F5), signed-in live checks, F7, F8 |
 | Agent 3, I1–I3 (MCP) | Deployed and checked live |
 | Agent 3, I4–I5 (chat) | Core deployed. A live chat turn has not been exercised |
-| Agent 3, I6 (evaluation) | Full run done: 33/40, zero safety violations. One failure repair and rerun open |
+| Agent 3, I6 (evaluation) | Best full run 33/40, zero safety violations; target 34/40 not met |
 | Agent 3, I7–I8 | I7 deferred; I8 not started |
 
 Live app: https://twiggy-8ja9.onrender.com
@@ -404,4 +404,12 @@ Open after credit is added: the full run, one observed failure with a verified r
 - Trace rerun of cases 9 and 20 (`20261223T105926-trace`): 9 passed, so that failure does not reproduce every time. 20 failed again. Model calls took 1.7 to 28 s. No tool finds a dish by name or kind, so the model repeats restaurant searches.
 - Cause to repair: the named-dish menu scan from the master plan (H05) is not built.
 - Open: with no reported price the in-process spend guard counts US$0.01 a call, so live chat on NVIDIA would stop after about 500 model calls per process.
+
+## Agent 3 · I6, dish search tried and reverted · 23 December 2026
+
+- Tried: a `find_dishes` tool that read every restaurant menu in the city (`5c90d3e`). The five-case rerun `nemotron-repair` passed 2 of 5.
+- Result: the full run `20261223T111204-nemotron-final` scored 27/40 against 33/40 before, zero safety violations in both. On the live app "suggest a biryani under 300" returned `TEMPORARILY_UNAVAILABLE` after 52 s. Reverted in `a07d248`, so prompt and tools are `genie-3` again.
+- Fixed after the revert, test first: a reply written beside its recommendation cards was written a second time. Not covered by a full eval run.
+- Live check with the owner's test account: "suggest dinner under 300" returned five suggestions, with no cart or order change. Whole turn about 52 s as measured from the client.
+- Open: named dishes can still hit the 45 s turn limit. Request to Agent 2: search dishes by name in one query.
 
