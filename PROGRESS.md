@@ -256,3 +256,17 @@ Verification — The primary checkout still has the older untracked frontend. Fu
 ### Re-review of PR #1 fixes · 23 December 2026
 
 Agent 2 accepted both patches in [review-a1.md](review-a1.md): lint, typecheck, 29 tests, build and 4 browser tests passed in a clean copy. Open: apply the patches to the PR branch, run npm audit fix, live checks. Nothing committed, pushed or merged.
+
+### Frontend security update · 23 December 2026
+
+On branch `security/next-16.5.3` at base `a0b4bb8`, copied the 44 untracked frontend files into a separate worktree. Upgraded Next.js and eslint-config-next from 16.4.3 to 16.5.3 with npm, refreshed the lockfile and set `experimental.agentUpgrade` to `security`. The installed schema accepted the setting. Development rewrites, static export and other config values matched the original. The npm bulk advisory lookup returned seven matches for 16.4.3 and none for 16.5.3.
+
+Three Playwright checks failed on both versions. Scoped the sign-in assertion to the main region so the Next.js route announcer cannot match. Moved dialog cleanup to a layout effect so the native dialog restores focus before removal. These fixes are available separately from the dependency and config changes.
+
+Verified with Node 26.8.1 and npm 12.1.0. Cleared inherited development variables for the webpack production build. Clean npm ci, next --version, lint, typecheck, 15 Vitest tests, static export and all four Playwright cases twice passed. Browser checks used local static files and fixture API responses. No live backend or deployment was tested. The original checkout still has untracked frontend files. Preserve those local files before updating main after merge.
+
+The owner approved a draft PR. The baseline in `b669793` matches all 44 original files byte for byte. Review `9c2fe54` for the security update and `8b5438d` for the browser fixes. Lint, typecheck, 15 unit tests, the static build and all four Playwright cases passed again before publication.
+
+### PR #1 merged · 23 December 2026
+
+Both review patches and an npm audit fix were committed on the PR branch, and PR #1 was merged into main (935cf31). Lint, typecheck, 29 tests, build, 4 browser tests and a clean full npm audit passed before the merge. The earlier local frontend folder was moved to ../twiggy-frontend-backup-20261223. Open: serve the static export from the API image, and live checks.
