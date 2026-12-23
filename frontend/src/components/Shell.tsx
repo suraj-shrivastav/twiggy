@@ -34,12 +34,7 @@ export function Shell({
             {summary} · View cart
           </Button>
         </main>
-        <aside aria-label="Your cart">
-          <section className="tile">
-            <h2>Your cart</h2>
-            {!open && cart}
-          </section>
-        </aside>
+        <aside aria-label="Your cart">{!open && cart}</aside>
         {open && (
           <Sheet title="Your cart" close={() => setOpen(false)}>
             <CloseCart.Provider value={() => setOpen(false)}>

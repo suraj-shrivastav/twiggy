@@ -492,3 +492,15 @@ Verification: lint, typecheck, 53 unit tests, static build and 8 browser tests p
 Open:
 - Live order journey still not run (Docker).
 - The waiting state was not captured in a screenshot: fixture replies arrive at once.
+
+### Stage d · cart and review
+
+Done:
+- The rail is three tiles: cart lines, requirements with draft controls, and total with the review button. In the phone sheet the same content reads as one list.
+- The total is larger and the review button taller. Amounts, limits and disabled rules are unchanged; they still come from the server's cart.
+- The review card is a white raised card with a ruled total row and a tall confirm button that carries the amount. Edit and Decline stay separate text actions.
+
+Verification: lint, typecheck, 53 unit tests, static build and 8 browser tests passed, with no test changed. Fixture screenshots at 1440, 768 and 360 px (cart, review, chat) showed no horizontal overflow.
+
+Open:
+- Live order journey still not run (Docker).

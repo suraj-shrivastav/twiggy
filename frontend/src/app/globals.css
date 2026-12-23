@@ -401,8 +401,19 @@
     background: var(--surface);
     box-shadow: var(--raised-sm);
   }
-  aside > .tile:first-child {
+  aside .cart > .tile:first-child {
     flex: 1 0 auto;
+  }
+  /* In a sheet the cart reads as one list, not as tiles. */
+  dialog .tile {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  dialog .rail-title {
+    display: none;
   }
   .scroll {
     overflow: auto;
@@ -560,11 +571,28 @@
     display: flex;
     flex: 1;
     flex-direction: column;
+    gap: clamp(var(--sm), 1.4vw, var(--lg));
   }
-  .cart footer {
-    margin-top: auto;
-    padding-block: var(--md);
+  .total {
+    font-size: 1.625rem;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .cart footer .row {
+    align-items: baseline;
+  }
+  .cart footer > .button {
+    min-height: 3.25rem;
+    border-radius: var(--radius);
+  }
+  .tile > .requirements {
+    border-top: 0;
+    padding-top: 0;
+  }
+  dialog .tile > .requirements,
+  dialog .cart footer {
     border-top: var(--rule);
+    padding-top: var(--md);
   }
   .line,
   .requirements,
@@ -625,9 +653,23 @@
   .quote {
     background: var(--card);
     color: var(--card-foreground);
-    border-radius: var(--radius);
+    border-radius: var(--panel);
     border: var(--rule);
-    padding: var(--edge);
+    padding: clamp(var(--md), 2.4vw, var(--xl));
+    box-shadow: var(--raised-sm);
+    max-width: 36rem;
+  }
+  .quote > .button {
+    min-height: 3.25rem;
+    border-radius: var(--radius);
+  }
+  .quote .row:has(h3) {
+    padding-top: var(--sm);
+    border-top: var(--rule);
+    font-size: 1.375rem;
+  }
+  .quote .row:has(h3) h3 {
+    font-size: inherit;
   }
   .simulation,
   .bubble {

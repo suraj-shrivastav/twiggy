@@ -78,148 +78,153 @@ export function CartPanel({
     [cap, setCap] = useState("");
   const proposed = paise(cap);
   return (
-    <div className="cart stack">
-      {c.restaurant_id && <h3>{name ?? c.restaurant_id}</h3>}
-      {!c.items.length && (
-        <p className="meta">
-          Your cart is empty. Choose a dish to start your meal.
-        </p>
-      )}
-      {c.items.map((i) => {
-        const current = menu?.dishes.find((d) => d.dish_id === i.dish_id);
-        const blocked = current && current.availability !== "AVAILABLE";
-        const alternative =
-          blocked &&
-          menu?.restaurant.is_open &&
-          !c.blockers.includes("RESTAURANT_CLOSED")
-            ? menu.dishes.find(
-                (d) => d.dish_id !== i.dish_id && canChoose(c, d, i),
-              )
-            : undefined;
-        return (
-          <div className="line" key={i.dish_id}>
-            <div className="row">
-              <strong>{i.name}</strong>
-              <b>{inr(i.line_total_paise)}</b>
+    <div className="cart">
+      <section className="tile">
+        <h2 className="rail-title">Your cart</h2>
+        {c.restaurant_id && <h3>{name ?? c.restaurant_id}</h3>}
+        {!c.items.length && (
+          <p className="meta">
+            Your cart is empty. Choose a dish to start your meal.
+          </p>
+        )}
+        {c.items.map((i) => {
+          const current = menu?.dishes.find((d) => d.dish_id === i.dish_id);
+          const blocked = current && current.availability !== "AVAILABLE";
+          const alternative =
+            blocked &&
+            menu?.restaurant.is_open &&
+            !c.blockers.includes("RESTAURANT_CLOSED")
+              ? menu.dishes.find(
+                  (d) => d.dish_id !== i.dish_id && canChoose(c, d, i),
+                )
+              : undefined;
+          return (
+            <div className="line" key={i.dish_id}>
+              <div className="row">
+                <strong>{i.name}</strong>
+                <b>{inr(i.line_total_paise)}</b>
+              </div>
+              {blocked && (
+                <p role="alert">
+                  {i.name} is {current.availability.toLowerCase()}. Remove or
+                  swap this dish.
+                </p>
+              )}
+              {menu && alternative && (
+                <Button
+                  variant="outline"
+                  disabled={disabled}
+                  onClick={() => {
+                    close();
+                    swap(i.dish_id, menu.restaurant, alternative);
+                  }}
+                >
+                  Try {alternative.name} · {inr(alternative.price_paise)} each
+                </Button>
+              )}
+              <div className="row">
+                <div className="stepper">
+                  <Button
+                    variant="ghost"
+                    aria-label={"Decrease " + i.name}
+                    disabled={disabled || i.quantity === 1}
+                    onClick={() => write(edit(c, i.dish_id, i.quantity - 1))}
+                  >
+                    <Minus />
+                  </Button>
+                  {i.quantity}
+                  <Button
+                    variant="ghost"
+                    aria-label={"Increase " + i.name}
+                    disabled={
+                      disabled ||
+                      !!c.blockers.length ||
+                      c.total_paise + i.unit_price_paise > c.max_total_paise
+                    }
+                    onClick={() => write(edit(c, i.dish_id, i.quantity + 1))}
+                  >
+                    <Plus />
+                  </Button>
+                </div>
+                <Button
+                  variant="ghost"
+                  disabled={disabled}
+                  aria-label={"Swap " + i.name}
+                  onClick={() => {
+                    close();
+                    swap(i.dish_id);
+                  }}
+                >
+                  Swap
+                </Button>
+                <Button
+                  variant="ghost"
+                  disabled={disabled}
+                  aria-label={"Remove " + i.name}
+                  onClick={() => write(edit(c, i.dish_id, 0))}
+                >
+                  <Trash2 />
+                </Button>
+              </div>
             </div>
-            {blocked && (
-              <p role="alert">
-                {i.name} is {current.availability.toLowerCase()}. Remove or swap
-                this dish.
-              </p>
-            )}
-            {menu && alternative && (
+          );
+        })}
+        {repair && !menu && (
+          <p role="status">
+            Could not verify individual dishes. Refresh the cart or check the
+            menu.
+          </p>
+        )}
+        {c.blockers.map((b) => (
+          <p key={b} role="alert">
+            {b.replaceAll("_", " ").toLowerCase()} · Adjust your cart before
+            review.
+          </p>
+        ))}
+      </section>
+      <section className="tile">
+        <Constraints cart={c} profile={profile} />
+        <details>
+          <summary>Manage draft</summary>
+          <div className="stack">
+            <label>
+              New order cap (₹)
+              <input
+                value={cap}
+                inputMode="decimal"
+                onChange={(e) => setCap(e.target.value)}
+              />
+            </label>
+            {proposed !== null && proposed > c.max_total_paise ? (
               <Button
                 variant="outline"
                 disabled={disabled}
-                onClick={() => {
-                  close();
-                  swap(i.dish_id, menu.restaurant, alternative);
-                }}
+                onClick={() => write(budget(c, proposed))}
               >
-                Try {alternative.name} · {inr(alternative.price_paise)} each
+                Approve cap of {inr(proposed)}
+              </Button>
+            ) : (
+              <small>Enter a higher cap for this draft only.</small>
+            )}
+            {c.items.length > 0 && (
+              <Button
+                variant="outline"
+                disabled={disabled}
+                onClick={() => write(update(c, []))}
+              >
+                Empty cart, keep requirements
               </Button>
             )}
-            <div className="row">
-              <div className="stepper">
-                <Button
-                  variant="ghost"
-                  aria-label={"Decrease " + i.name}
-                  disabled={disabled || i.quantity === 1}
-                  onClick={() => write(edit(c, i.dish_id, i.quantity - 1))}
-                >
-                  <Minus />
-                </Button>
-                {i.quantity}
-                <Button
-                  variant="ghost"
-                  aria-label={"Increase " + i.name}
-                  disabled={
-                    disabled ||
-                    !!c.blockers.length ||
-                    c.total_paise + i.unit_price_paise > c.max_total_paise
-                  }
-                  onClick={() => write(edit(c, i.dish_id, i.quantity + 1))}
-                >
-                  <Plus />
-                </Button>
-              </div>
-              <Button
-                variant="ghost"
-                disabled={disabled}
-                aria-label={"Swap " + i.name}
-                onClick={() => {
-                  close();
-                  swap(i.dish_id);
-                }}
-              >
-                Swap
-              </Button>
-              <Button
-                variant="ghost"
-                disabled={disabled}
-                aria-label={"Remove " + i.name}
-                onClick={() => write(edit(c, i.dish_id, 0))}
-              >
-                <Trash2 />
-              </Button>
-            </div>
+            <Button
+              variant="ghost"
+              disabled={disabled}
+              onClick={() => setConfirm(true)}
+            >
+              Discard draft
+            </Button>
           </div>
-        );
-      })}
-      {repair && !menu && (
-        <p role="status">
-          Could not verify individual dishes. Refresh the cart or check the
-          menu.
-        </p>
-      )}
-      {c.blockers.map((b) => (
-        <p key={b} role="alert">
-          {b.replaceAll("_", " ").toLowerCase()} · Adjust your cart before
-          review.
-        </p>
-      ))}
-      <Constraints cart={c} profile={profile} />
-      <details>
-        <summary>Manage draft</summary>
-        <div className="stack">
-          <label>
-            New order cap (₹)
-            <input
-              value={cap}
-              inputMode="decimal"
-              onChange={(e) => setCap(e.target.value)}
-            />
-          </label>
-          {proposed !== null && proposed > c.max_total_paise ? (
-            <Button
-              variant="outline"
-              disabled={disabled}
-              onClick={() => write(budget(c, proposed))}
-            >
-              Approve cap of {inr(proposed)}
-            </Button>
-          ) : (
-            <small>Enter a higher cap for this draft only.</small>
-          )}
-          {c.items.length > 0 && (
-            <Button
-              variant="outline"
-              disabled={disabled}
-              onClick={() => write(update(c, []))}
-            >
-              Empty cart, keep requirements
-            </Button>
-          )}
-          <Button
-            variant="ghost"
-            disabled={disabled}
-            onClick={() => setConfirm(true)}
-          >
-            Discard draft
-          </Button>
-        </div>
-      </details>
+        </details>
+      </section>
       {confirm && (
         <Sheet title="Discard this draft?" close={() => setConfirm(false)}>
           <p>
@@ -239,7 +244,7 @@ export function CartPanel({
           </Button>
         </Sheet>
       )}
-      <footer className="stack">
+      <footer className="tile">
         {!!c.items.length && (
           <>
             <div className="row meta">
@@ -254,7 +259,7 @@ export function CartPanel({
         )}
         <div className="row">
           <h2>Total</h2>
-          <h3>{inr(c.total_paise)}</h3>
+          <strong className="total">{inr(c.total_paise)}</strong>
         </div>
         {review && (
           <Button
