@@ -644,3 +644,11 @@ Open:
 Done: merged `main` (performance work, `8e8152d`) into `feat/tangerine-ui`. Two conflicts, both kept from both sides: the imports in `frontend/src/features/orders/Orders.tsx` (order cache and Miso's order report) and this file. On the merged code lint, typecheck, 105 unit tests and the static build pass; the 8 browser tests pass with the mascot flag off and with it on.
 
 Open: the deployed image builds with the flag off, so Miso does not show until the `Dockerfile` passes `NEXT_PUBLIC_FEATURE_MASCOT`. The full order journey against a live API is still not verified in the new layout.
+
+## Mascot switched on in the image · 23 December 2026
+
+Done, at the owner's request: the `Dockerfile` web stage takes a `NEXT_PUBLIC_FEATURE_MASCOT` build argument, on by default. Build with `--build-arg NEXT_PUBLIC_FEATURE_MASCOT=0` to turn the mascot off. In local development the flag is still off unless set.
+
+Checked with real builds of the web stage: the default build and a build with `1` produce identical scripts; a build with `0` differs. Served from the built files with fixture data, the default build shows Miso on the composer and the `0` build does not, with no page errors.
+
+Open: confirm Miso on the live app after the deploy.
