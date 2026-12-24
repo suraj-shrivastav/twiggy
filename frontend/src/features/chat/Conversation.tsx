@@ -15,7 +15,7 @@ import type {
 } from "@/lib/generated/contracts";
 import { Button } from "@/components/ui/button";
 import { Composer } from "./Composer";
-import { saveLanguage, useGreeting, usualStarter } from "./greeting";
+import { usualStarter } from "./greeting";
 import { hush, speak } from "../voice/speak";
 import { Transcript, type Exchange } from "./Transcript";
 import { Receipt, ReviewCard } from "../checkout/ReviewCard";
@@ -74,7 +74,6 @@ export function Conversation({
 }: Props) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [history, setHistory] = useState<Exchange[]>([]);
-  const greeting = useGreeting();
   const [remembered, setRemembered] = useState<Memory>();
   const empty = !history.length;
   const [review, setReview] = useState<ReviewRequired>();
@@ -263,8 +262,6 @@ export function Conversation({
         if (e.type === "cart_updated" && !apply(e.payload.cart)) reread = true;
       });
       const last = events.at(-1);
-      const language = last?.type === "done" ? last.payload.language : null;
-      saveLanguage(language);
       // Only a spoken turn is answered aloud.
       if (spoken && speech && !api.signal.aborted)
         speak(
@@ -334,11 +331,12 @@ export function Conversation({
       >
         {empty && (
           <div className="hero">
-            <p className="where">
-              {profile.city} · {greeting.simulated}
+            <p className="where">{profile.city} · Orders here are simulated</p>
+            <h1>What are you craving today?</h1>
+            <p>
+              Tell Genie what you feel like. It searches menus, respects your
+              diet and budget, and waits for your approval before any order.
             </p>
-            <h1>{greeting.title}</h1>
-            <p>{greeting.about}</p>
           </div>
         )}
         <Transcript
@@ -461,7 +459,7 @@ export function Conversation({
         send={(text, spoken) => void send(text, undefined, spoken)}
         disabled={blocked}
         starters={empty}
-        usual={remembered && usualStarter(remembered, greeting)}
+        usual={remembered && usualStarter(remembered)}
         voice={voice ? api : undefined}
       />
       <MascotDock
