@@ -209,6 +209,17 @@ class Order(Strict):
     can_cancel: bool
 
 
+# One text for every agent that reads the tool list: Genie and external MCP clients.
+SEARCH_DESCRIPTION = (
+    "Find open restaurants in the person's city, each with up to three matching dishes, "
+    "cheapest first. For a dish the person named, set dish_name to its words, for example "
+    "'chicken biryani'. For a restaurant they named, set restaurant_name. cuisine is one of: "
+    "South Indian, North Indian, Chinese, Street Food, Healthy, Seafood, Biryani, Desserts. "
+    "Leave out every argument you do not need. Price, time, diet, allergen and spice "
+    "limits go inside filters."
+)
+
+
 class SearchRestaurantsInput(Strict):
     city: City | None = None
     cuisine: Annotated[str, Field(max_length=64)] | None = None
