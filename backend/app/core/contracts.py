@@ -194,6 +194,7 @@ class Window(Strict):
 class OrderEvent(Strict):
     status: OrderStatus
     at: datetime
+    reason: str | None = None  # Why a booking was not placed.
 
 
 class Order(Strict):
@@ -207,6 +208,7 @@ class Order(Strict):
     placed_at: datetime | None
     delivery_window: Window | None
     can_cancel: bool
+    scheduled_for: datetime | None = None  # A booking not yet placed: when it will be.
 
 
 # One text for every agent that reads the tool list: Genie and external MCP clients.
@@ -278,7 +280,7 @@ class ViewCartInput(Strict):
 
 class PreviewOrderInput(Strict):
     cart_id: Id | None = None
-    requested_delivery_at: datetime | None = None
+    order_at: datetime | None = None  # Place the order then, not now.
     idempotency_key: Key | None = None
 
 
@@ -286,6 +288,7 @@ class PreviewOrderResult(Strict):
     cart: Cart
     destination_label: str
     delivery_window: Window | None
+    order_at: datetime | None = None
     confirmation_id: str
     expires_at: datetime
     requires_second_approval: bool
@@ -350,6 +353,7 @@ class ProfileSummary(Strict):
 class ListOrdersInput(Strict):
     cursor: Annotated[str, Field(max_length=512)] | None = None
     limit: Limit = 10
+    scheduled: bool = False  # Only bookings that are not placed yet.
 
 
 class OrderedDish(Strict):

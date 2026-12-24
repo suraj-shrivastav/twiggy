@@ -86,6 +86,7 @@ async def test_orders_are_read_and_cancelled_over_http(app_client, owner_engine)
 
     history = (await client.get("/api/orders")).json()["orders"]
     assert [o["order_id"] for o in history] == [order_id]
+    assert (await client.get("/api/orders?scheduled=true")).json()["orders"] == []
     assert (await client.get(f"/api/orders/{order_id}")).json()["events"][0]["status"] == "PLACED"
     assert (
         await client.post(f"/api/orders/{order_id}/cancel", json={"idempotency_key": "c"})

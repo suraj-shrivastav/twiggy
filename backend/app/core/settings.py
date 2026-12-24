@@ -69,6 +69,7 @@ class Settings(BaseSettings):
     # Decides the script of Hindi words. Change it here if a transcript check says so.
     stt_language: str = "multi"
     enable_voice: bool = False
+    enable_meal_scheduling: bool = False
     tts_base_url: str | None = None
     tts_api_key: SecretStr | None = None
     tts_model: str | None = None

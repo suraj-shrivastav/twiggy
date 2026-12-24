@@ -26,10 +26,14 @@ class CancelBody(Strict):
 
 @router.get("")
 async def history(
-    request: Request, session: Session, cursor: str | None = None, limit: int = 10
+    request: Request,
+    session: Session,
+    cursor: str | None = None,
+    limit: int = 10,
+    scheduled: bool = False,
 ) -> ListOrdersResult:
     try:
-        query = ListOrdersInput(cursor=cursor, limit=limit)
+        query = ListOrdersInput(cursor=cursor, limit=limit, scheduled=scheduled)
     except ValidationError as error:
         raise DomainError(ErrorCode.INVALID_ARGUMENT) from error
     return await commerce_of(request).list_orders(session.principal, query)

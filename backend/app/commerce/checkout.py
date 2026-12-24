@@ -15,7 +15,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.commerce import cart as carts
 from app.commerce import data, orders
-from app.commerce.profile import ensure_personal_cart, read_street
+from app.commerce.profile import ensure_personal_cart
+from app.commerce.scheduling import destination
 from app.core.contracts import (
     ErrorCode,
     OrderStatus,
@@ -55,7 +56,6 @@ async def _facts(
     address = customer.address
     if address is None:
         raise DomainError(ErrorCode.INVALID_ARGUMENT, reason="address_required")
-    street, locality = read_street(secrets, address.address_detail)
     facts = {
         "cart_id": cart.cart_id,
         "cart_version": cart.cart_version,
@@ -63,14 +63,7 @@ async def _facts(
         "profile_version": customer.profile_version,
         "address_id": str(address.id),
         "address_version": address.version,
-        "destination": {
-            "label": address.label,
-            "street": street,
-            "locality": locality,
-            "city": address.city,
-            "lat": address.lat,
-            "lng": address.lng,
-        },
+        "destination": destination(secrets, address),
         "restaurant_id": cart.restaurant_id,
         "restaurant_name": quote.restaurant.name,
         "lines": [line.model_dump(exclude={"diner_membership_id"}) for line in cart.items],
@@ -100,8 +93,12 @@ async def preview(
     customer: data.Customer,
     draft: carts.Draft,
     now: datetime,
+    order_at: datetime | None = None,
 ) -> PreviewOrderResult:
-    facts, quote = await _facts(tx, secrets, customer, draft, now)
+    """With `order_at`, every fact is judged at that time, and it is approved with them."""
+    facts, quote = await _facts(tx, secrets, customer, draft, order_at or now)
+    if order_at is not None:
+        facts["order_at"] = order_at.isoformat()
     await carts.invalidate_confirmations(tx, draft.cart_id)
     confirmation = "cf_" + random.token_urlsafe(32)
     expires_at = now + CONFIRMATION_LIFETIME
@@ -129,7 +126,8 @@ async def preview(
     return PreviewOrderResult(
         cart=quote.cart,
         destination_label=facts["destination"]["label"],
-        delivery_window=_window(now, quote.cart.eta_minutes),
+        delivery_window=_window(order_at or now, quote.cart.eta_minutes),
+        order_at=order_at,
         confirmation_id=confirmation,
         expires_at=expires_at,
         requires_second_approval=quote.cart.total_paise > SECOND_APPROVAL_ABOVE_PAISE,
@@ -183,7 +181,13 @@ async def place(
     draft = await carts.load_draft(tx, customer.actor_id)
     if draft.cart_id != confirmation.cart_id or draft.version != confirmation.cart_version:
         raise DomainError(ErrorCode.STALE_PREVIEW)
-    facts, quote = await _facts(tx, secrets, customer, draft, now)
+    approved = json.loads(secrets.unseal(confirmation.snapshot))
+    order_at = datetime.fromisoformat(approved["order_at"]) if "order_at" in approved else None
+    if order_at is not None and order_at <= now:  # Its time has passed: review it again.
+        raise DomainError(ErrorCode.STALE_PREVIEW)
+    facts, quote = await _facts(tx, secrets, customer, draft, order_at or now)
+    if order_at is not None:
+        facts["order_at"] = approved["order_at"]
     if _fingerprint(facts) != confirmation.snapshot_digest:
         raise DomainError(ErrorCode.STALE_PREVIEW)
 
@@ -225,7 +229,7 @@ async def place(
     if consumed.rowcount != 1:
         raise DomainError(ErrorCode.STALE_PREVIEW)
     order_id = await _write_order(
-        tx, secrets, customer, draft, facts, confirmation.id, timeline, now
+        tx, secrets, customer, draft, facts, confirmation.id, timeline, now, order_at
     )
     await close_cart(tx, customer.actor_id, draft.cart_id)
     row = await orders.order_row(tx, customer.actor_id, str(order_id))
@@ -241,31 +245,36 @@ async def _write_order(
     confirmation_id: uuid.UUID,
     timeline: orders.Timeline,
     now: datetime,
+    order_at: datetime | None,
 ) -> uuid.UUID:
+    """A booking is written as SCHEDULED and is not placed: the worker does that at its time."""
+    status = OrderStatus.PLACED if order_at is None else OrderStatus.SCHEDULED
     order_id: uuid.UUID = (
         await tx.execute(
             text(
                 "INSERT INTO twiggy.orders (owner_id, cart_id, restaurant_id, status, "
                 "created_at, updated_at, placed_at, next_action_at) VALUES "
-                "(:a, :c, :r, 'PLACED', :now, :now, :now, :next) RETURNING id"
+                "(:a, :c, :r, :status, :now, :now, :placed, :next) RETURNING id"
             ),
             {
                 "a": customer.actor_id,
                 "c": draft.cart_id,
                 "r": facts["restaurant_id"],
+                "status": status.value,
                 "now": now,
-                "next": now + timedelta(minutes=timeline.accepted),
+                "placed": now if order_at is None else None,
+                "next": order_at or now + timedelta(minutes=timeline.accepted),
             },
         )
     ).scalar_one()
-    window = _window(now, facts["eta_minutes"])
+    window = _window(order_at or now, facts["eta_minutes"])
     await tx.execute(
         text(
             "INSERT INTO twiggy.order_revisions (order_id, revision, confirmation_id, "
             "approved_at, restaurant_name, destination, constraints, subtotal_paise, "
-            "fees_paise, total_paise, eta_minutes, window_start, window_end) VALUES "
+            "fees_paise, total_paise, eta_minutes, window_start, window_end, dispatch_at) VALUES "
             "(:o, 1, :confirmation, :now, :name, :destination, :constraints, :subtotal, "
-            ":fees, :total, :eta, :start, :end)"
+            ":fees, :total, :eta, :start, :end, :dispatch)"
         ),
         {
             "o": order_id,
@@ -280,6 +289,7 @@ async def _write_order(
             "eta": facts["eta_minutes"],
             "start": window.start if window else None,
             "end": window.end if window else None,
+            "dispatch": order_at,
         },
     )
     await tx.execute(  # All lines in one batch. A preview is never empty.
@@ -294,5 +304,5 @@ async def _write_order(
             for number, line in enumerate(facts["lines"], start=1)
         ],
     )
-    await orders.add_event(tx, order_id, OrderStatus.PLACED, now)
+    await orders.add_event(tx, order_id, status, now)
     return order_id

@@ -1,12 +1,13 @@
 """The model reads the person's words into fixed fields. Code checks and applies them."""
 
+from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
 import pytest
 
 from app.connectors.llm import Completion, LlmError, ToolCall, Usage
 from app.core.contracts import Constraints
-from app.genie.reading import READ_TOOL, Reading, noted_line, read
+from app.genie.reading import READ_TOOL, Reading, noted_line, read, said_time
 
 
 class Reader:
@@ -84,3 +85,49 @@ def test_the_limits_are_said_back_in_fixed_words() -> None:
     )
     assert noted_line(Constraints(), "total up to ₹300") == "Noted: total up to ₹300."
     assert noted_line(Constraints(), None) is None
+
+
+IST = timezone(timedelta(hours=5, minutes=30))
+NOW = datetime(2026, 12, 24, 13, 0, tzinfo=IST)  # A Thursday.
+
+
+async def test_a_clear_later_time_is_read_with_the_current_time_given() -> None:
+    reader = Reader(
+        {"wants_cart_change": True, "timing": "later", "order_at": "2026-12-25T20:00:00+05:30"}
+    )
+    reading = await read(reader, "kal raat 8 baje order karo", None, NOW)
+
+    assert reading.timing == "later"
+    assert reading.order_at == datetime(2026, 12, 25, 20, 0, tzinfo=IST)
+    told = reader.asked[0]["messages"]
+    assert [m["role"] for m in told] == ["system", "system", "user"]
+    assert told[1]["content"] == "Now: Thursday 24 December 2026, 13:00, Asia/Kolkata (+05:30)."
+
+
+async def test_later_without_a_time_is_unclear() -> None:
+    reading = await read(Reader({"timing": "later"}), "order it later", None, NOW)
+    assert reading.timing == "unclear" and reading.order_at is None
+
+
+async def test_a_time_is_kept_only_for_a_later_order() -> None:
+    answer = {"timing": "now", "order_at": "2026-12-25T20:00:00+05:30"}
+    reading = await read(Reader(answer), "order it now", None, NOW)
+    assert reading.timing == "now" and reading.order_at is None
+
+
+async def test_a_time_without_an_offset_does_not_fit() -> None:
+    bad = {"timing": "later", "order_at": "2026-12-25T20:00:00"}
+    with pytest.raises(LlmError):
+        await read(Reader(bad, bad), "tomorrow 8 pm", None, NOW)
+
+
+def test_the_time_is_said_in_india_time() -> None:
+    assert said_time(datetime(2026, 12, 25, 14, 30, tzinfo=UTC)) == "Friday 25 December, 8:00 pm"
+    assert said_time(datetime(2026, 12, 25, 0, 5, tzinfo=IST)) == "Friday 25 December, 12:05 am"
+
+
+def test_the_noted_line_names_the_time() -> None:
+    at = datetime(2026, 12, 25, 20, 0, tzinfo=IST)
+    assert noted_line(Constraints(), None, at) == (
+        "Noted: to be ordered on Friday 25 December, 8:00 pm."
+    )

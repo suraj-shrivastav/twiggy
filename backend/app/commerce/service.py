@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from app.commerce import cart as carts
 from app.commerce import catalogue, checkout, data, events, orders, ranking, similar
 from app.commerce.idempotency import Retry
+from app.commerce.scheduling import check_time
 from app.core.contracts import (
     AddToCartInput,
     CancelOrderInput,
@@ -65,7 +66,9 @@ class Commerce:
         clock: Callable[[], datetime] = utc_now,
         environment: str = "development",
         timeline: orders.Timeline | None = None,
+        scheduling: bool = False,
     ) -> None:
+        self.scheduling = scheduling
         self.timeline = timeline or orders.Timeline()
         self.db = db
         self.secrets = secrets
@@ -319,15 +322,19 @@ class Commerce:
     async def preview_order(
         self, principal: Principal, request: PreviewOrderInput, surface: str = "mcp"
     ) -> PreviewOrderResult:
-        if request.requested_delivery_at is not None:
-            raise DomainError(ErrorCode.INVALID_ARGUMENT, reason="scheduling_unavailable")
+        if request.order_at is not None:
+            if not self.scheduling:
+                raise DomainError(ErrorCode.INVALID_ARGUMENT, reason="scheduling_unavailable")
+            check_time(request.order_at, self.clock())
         async with self._write(principal) as tx:
             retry = Retry(self.secrets, principal.actor_id, *intent(request), PreviewOrderResult)
             if stored := await self._replayed(tx, principal, retry):
                 return stored
             customer = await data.load_customer(tx, principal.actor_id)
             draft = await carts.load_draft(tx, principal.actor_id, request.cart_id)
-            result = await checkout.preview(tx, self.secrets, customer, draft, self.clock())
+            result = await checkout.preview(
+                tx, self.secrets, customer, draft, self.clock(), request.order_at
+            )
             await events.record(
                 tx, principal, self.environment, surface, "preview", cart_id=draft.cart_id
             )
@@ -387,13 +394,17 @@ class Commerce:
         if position:
             after = (datetime.fromisoformat(str(position[0])), uuid.UUID(str(position[1])))
         async with self.db.transaction(Role.ACTOR, principal.actor_id) as tx:
-            found = await orders.summaries(tx, principal.actor_id, after, request.limit)
+            found = await orders.summaries(
+                tx, principal.actor_id, after, request.limit, request.scheduled
+            )
             due = await orders.due_among(tx, [ident for _, _, ident in found], self.clock())
         if due:
             async with self._write(principal) as tx:
                 for order_id in due:
                     await self._current_order(tx, principal, str(order_id))
-                found = await orders.summaries(tx, principal.actor_id, after, request.limit)
+                found = await orders.summaries(
+                    tx, principal.actor_id, after, request.limit, request.scheduled
+                )
         page = found[: request.limit]
         next_cursor = None
         if len(found) > request.limit:

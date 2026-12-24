@@ -109,6 +109,7 @@ class ReviewRequired(Strict):
     destination_label: str
     expires_at: datetime
     delivery_window: Window | None
+    order_at: datetime | None = None
 
 
 class OrderUpdated(Strict):

@@ -6,7 +6,9 @@ from datetime import datetime
 
 from sqlalchemy import text
 
-from app.commerce import orders
+from app.commerce import orders, scheduling
+from app.core.contracts import OrderStatus
+from app.core.crypto import Secrets
 from app.core.telemetry import event
 from app.core.tokens import cleanup_expired
 from app.db.gate import gate
@@ -19,7 +21,7 @@ CLEANUP_EVERY = 40  # about ten minutes
 
 
 async def advance_due_orders(
-    db: Database, clock: Callable[[], datetime], timeline: orders.Timeline
+    db: Database, secrets: Secrets, clock: Callable[[], datetime], timeline: orders.Timeline
 ) -> int:
     """Safe to run concurrently and after a restart: the gate makes each step happen once.
 
@@ -30,14 +32,24 @@ async def advance_due_orders(
     async with db.transaction(Role.WORKER) as tx:
         found = await tx.execute(
             text(
-                f"SELECT id, owner_id FROM twiggy.orders WHERE {due} "  # noqa: S608
+                f"SELECT id, owner_id, status FROM twiggy.orders WHERE {due} "  # noqa: S608
                 "ORDER BY next_action_at, id LIMIT :n"
             ),
             {"now": now, "n": BATCH},
         )
-        targets = [(row.id, row.owner_id) for row in found]
+        targets = [(row.id, row.owner_id, row.status) for row in found]
     advanced = 0
-    for order_id, owner_id in targets:
+    for order_id, owner_id, status in targets:
+        if status == OrderStatus.SCHEDULED:
+            # A booking is checked against its owner's profile and address, which the
+            # worker role cannot read. One that fails must not stop the others.
+            try:
+                async with db.transaction(Role.CHECKOUT, owner_id) as tx:
+                    await gate(tx, owner_id)
+                    advanced += await scheduling.dispatch(tx, secrets, order_id, timeline, now)
+            except Exception as error:
+                event("booking_failed", error_code=type(error).__name__)
+            continue
         async with db.transaction(Role.WORKER) as tx:
             await gate(tx, owner_id)
             row = (
@@ -65,11 +77,13 @@ async def clear_expired_replays(db: Database) -> None:
         )
 
 
-async def run(db: Database, clock: Callable[[], datetime], timeline: orders.Timeline) -> None:
+async def run(
+    db: Database, secrets: Secrets, clock: Callable[[], datetime], timeline: orders.Timeline
+) -> None:
     tick = 0
     while True:
         try:
-            await advance_due_orders(db, clock, timeline)
+            await advance_due_orders(db, secrets, clock, timeline)
             if tick % CLEANUP_EVERY == 0:
                 await cleanup_expired(db)
                 await clear_expired_replays(db)

@@ -1,4 +1,4 @@
-import { Clock, MapPin } from "lucide-react";
+import { CalendarClock, Clock, MapPin } from "lucide-react";
 import type {
   ProfileView,
   ReviewRequired,
@@ -55,6 +55,12 @@ export function ReviewCard({
       <strong className="simulation">
         Simulated order · No payment required
       </strong>
+      {r.order_at && (
+        <strong className="cluster">
+          <CalendarClock />
+          Will be ordered {localTime(r.order_at)}
+        </strong>
+      )}
       <h3>{name ?? c.restaurant_id}</h3>
       {c.items.map((i) => (
         <div className="row" key={i.dish_id}>
@@ -101,7 +107,12 @@ export function ReviewCard({
         </p>
       )}
       <Button disabled={disabled} onClick={approve}>
-        {high ? "Confirm again" : "Confirm order"} · {inr(c.total_paise)}
+        {high
+          ? "Confirm again"
+          : r.order_at
+            ? "Schedule order"
+            : "Confirm order"}{" "}
+        · {inr(c.total_paise)}
       </Button>
       <div className="row">
         <Button disabled={disabled} variant="ghost" onClick={edit}>

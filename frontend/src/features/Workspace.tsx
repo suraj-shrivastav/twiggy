@@ -4,6 +4,7 @@ import { Composer } from "./chat/Composer";
 import { useRef, useState, useEffect } from "react";
 import {
   BookOpen,
+  CalendarClock,
   MapPin,
   RefreshCw,
   ShoppingBag,
@@ -66,6 +67,7 @@ export function Workspace({
     history.replaceState(null, "", url);
     setOrders(null);
   }
+  const [schedule, setSchedule] = useState(false);
   const [edit, setEdit] = useState(false);
   const [target, setTarget] = useState<{ cart: Cart; id: string }>();
   const [choice, setChoice] = useState<{
@@ -180,6 +182,15 @@ export function Workspace({
               <ShoppingBag />
               <span>Orders</span>
             </Button>
+            <Button
+              variant="outline"
+              className="pill"
+              disabled={locked}
+              onClick={() => setSchedule(true)}
+            >
+              <CalendarClock />
+              <span>Schedules</span>
+            </Button>
           </div>
           <Button
             disabled={locked}
@@ -258,6 +269,17 @@ export function Workspace({
       {orders !== null && (
         <Sheet title="Your orders" close={closeOrders}>
           <Orders api={api} initialId={orders} />
+        </Sheet>
+      )}
+      {schedule && (
+        <Sheet
+          title="Your schedules"
+          close={() => {
+            closeOrders();
+            setSchedule(false);
+          }}
+        >
+          <Orders api={api} initialId="" scheduled />
         </Sheet>
       )}
       {edit && (
