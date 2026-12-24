@@ -452,10 +452,8 @@ class TurnRun:
         async with self._connected():
             assert self.tools
             profile, cart = await asyncio.gather(self.tools.call("get_profile", {}), self._cart())
-            budget = None
-            if self.may_change:
-                cart = await self._save_limits(cart)
-                budget = self.reading.budget_words()
+            cart = await self._save_limits(cart)
+            budget = self.reading.budget_words() if self.may_change else None
             if noted := noted_line(limits, budget):  # Said back, so a wrong reading is seen.
                 await self._say(noted)
                 self.new_paragraph = True
@@ -505,15 +503,23 @@ class TurnRun:
         return [{"role": "system", "content": "Dish cards shown, as data: " + "; ".join(cards)}]
 
     async def _save_limits(self, cart: Cart) -> Cart:
-        """Verified limits persist first, so they survive a failed add."""
-        cap = self.reading.cap_paise()
-        given = self.limits.model_dump(exclude_none=True)
+        """Stated limits persist first, so they survive a failed add.
+
+        A question saves only its allergy: that must hold for the order that follows. Its
+        diet and budget shape the answer and are not kept.
+        """
+        asked = self.may_change
+        cap = self.reading.cap_paise() if asked else None
+        limits = (
+            self.limits if asked else Constraints(excluded_allergens=self.limits.excluded_allergens)
+        )
+        given = limits.model_dump(exclude_none=True)
         if cap is None and not given:
             return cart
         if given:
             try:
                 cart = await self.commerce.bind_constraints(
-                    self.principal, cart.cart_id, cart.cart_version, self.limits
+                    self.principal, cart.cart_id, cart.cart_version, limits
                 )
             except DomainError as error:
                 if error.code is not ErrorCode.CONSTRAINT_WEAKENING:

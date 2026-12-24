@@ -59,7 +59,8 @@ def approve(prompt):
     }
 
 
-async def test_a_recommendation_reads_only_and_carries_the_stated_limits(chat, owner_engine):
+async def test_a_recommendation_adds_nothing_but_keeps_the_stated_allergy(chat, owner_engine):
+    peanut = await cheap(owner_engine, has_allergen("peanut"))
     async with chat() as c:
         c.llm.then(
             [("search_restaurants", {})],
@@ -67,7 +68,8 @@ async def test_a_recommendation_reads_only_and_carries_the_stated_limits(chat, o
             "Here are some ideas.",
         )
         events = await c.send(
-            "suggest something without peanuts", read={"excluded_allergens": ["peanut"]}
+            "suggest something veg without peanuts under ₹300",
+            read={"excluded_allergens": ["peanut"], "diet": "veg", "budget_rupees": 300},
         )
 
         searched, refused = told(c.llm.seen[-1])
@@ -76,14 +78,30 @@ async def test_a_recommendation_reads_only_and_carries_the_stated_limits(chat, o
             assert all("peanut" not in d["allergens"] for d in match["matching_dishes"])
         assert "error" in refused
         cart = await c.cart()
-        assert cart["items"] == [] and cart["constraints"]["excluded_allergens"] in (None, [])
-        assert payloads(events, "cart_updated") == []
+        # The allergy outlives the question. The diet and budget of a question do not.
+        assert cart["items"] == [] and cart["max_total_paise"] == 500_000
+        assert cart["constraints"]["excluded_allergens"] == ["peanut"]
+        assert cart["constraints"]["diet"] == "nonveg"
         assert payloads(events, "text_delta") == [
-            {"text": "Noted: no peanut."},
+            {"text": "Noted: no peanut, veg only."},
             {"text": "\nHere are some ideas."},
         ]
         assert payloads(events, "done") == [{"state": "completed"}]
         assert "place_order" not in c.llm.tools
+
+        c.llm.then(adds(peanut.id), "That dish has peanuts.")
+        await c.send("order that one", read=ORDER)
+        assert told(c.llm.seen[-1])[-1]["error"]["code"] == "ALLERGEN_BLOCKED"
+        assert (await c.cart())["items"] == []
+
+
+async def test_a_question_with_no_allergy_writes_nothing(chat):
+    async with chat() as c:
+        c.llm.then("Here.")
+        events = await c.send("suggest veg under ₹300", read={"diet": "veg", "budget_rupees": 300})
+
+        assert payloads(events, "cart_updated") == []
+        assert (await c.cart())["cart_version"] == 1
 
 
 async def test_ordering_saves_the_stated_limits_before_the_add_even_if_it_fails(chat, owner_engine):
