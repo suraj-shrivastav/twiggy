@@ -633,10 +633,6 @@ class TurnRun:
             return found
         if name == "show_recommendations":
             return await self._recommend(arguments["dish_ids"])
-        if not self.may_change:
-            return _refusal("NOT_REQUESTED", "The person did not ask for this. Ask them first.")
-        if name == "request_review":
-            return await self._review((await self._known_cart()).cart_id)
         if name == "cancel_order":
             if not self.reading.wants_cancel:
                 return _refusal("NOT_REQUESTED", "The person did not ask to cancel.")
@@ -646,6 +642,10 @@ class TurnRun:
             )
             await self._ordered(Order.model_validate(done["order"]))
             return done
+        if not self.may_change:
+            return _refusal("NOT_REQUESTED", "The person did not ask for this. Ask them first.")
+        if name == "request_review":
+            return await self._review((await self._known_cart()).cart_id)
         return await self._change(arguments["changes"])
 
     async def _browse(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:

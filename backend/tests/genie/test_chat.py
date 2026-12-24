@@ -172,6 +172,19 @@ async def test_the_words_alone_never_allow_a_change_or_a_cancel(chat, owner_engi
         assert (await c.cart())["items"] == []
 
 
+async def test_asking_to_cancel_is_enough_to_cancel(chat, owner_engine):
+    dish = await cheap(owner_engine)
+    async with chat() as c:
+        prompt = await reviewed(c, dish.id)
+        (placed,) = payloads(await c.send(**approve(prompt)), "order_updated")
+        order_id = placed["order"]["order_id"]
+
+        c.llm.then([("cancel_order", {"order_id": order_id})], "Cancelled.")
+        events = await c.send("cancel that order", read={"wants_cancel": True})
+
+        assert payloads(events, "order_updated")[0]["order"]["status"] == "CANCELLED"
+
+
 async def test_a_message_that_cannot_be_read_fails_the_turn_and_changes_nothing(chat):
     async with chat() as c:
         events = await c.send("order dinner", read=LlmError("unreadable"))
