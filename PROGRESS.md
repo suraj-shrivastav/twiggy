@@ -789,3 +789,11 @@ Built on branch `feat/voice` in the worktree `../twiggy-voice`, from `main` (194
 - Eval `20261224T160829-fireworks-deepseek` with `accounts/fireworks/models/deepseek-v4p1-flash-1214` through `https://api.fireworks.ai/inference/v1`: 36/40 strict, 36/38 feasible, no violation. Mean turn 4.5 s (17.8 s before), p95 8.7 s (36.0 s), first event 1.2 s, 127 model calls, 543,352 input and 23,426 output tokens, about US$0.10 at list price. Failed: 5 and 6 (infeasible), 34 (no such dish in the data), 18 (answered "make it two" without asking; passed on two reruns).
 - No code changed. `.env` now holds the Fireworks values in `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`; the NVIDIA key is kept as `NVIDIA_API_KEY`.
 - Open: Render still has the NVIDIA values. The eval reports cost as unknown for this model, so cost tracking has no price for it.
+
+### Voice input and dropdown colour · 24 December 2026
+
+- Voice input is merged from `feat/voice`: `POST /api/voice/transcriptions` (Deepgram speech to text through `STT_BASE_URL`, `STT_API_KEY`, `STT_MODEL`, `STT_LANGUAGE`), a microphone button in the composer, replies read by the browser voice, and Hinglish reading of budgets, counts, delivery time, diet, allergens and spoken approval in `genie/intent.py`. Voice shows only when `ENABLE_VOICE=true` and the STT values are set.
+- The open list of a dropdown now uses the popover text colour; it was dark text on the dark list.
+- Checks: backend 507 tests, ruff, mypy; frontend lint, typecheck, 116 unit tests, build. Eval `20261224T164614-voice-branch` on DeepSeek V4.1 Flash 1214: 37/40 strict, 37/38 feasible, no violation, mean turn 4.2 s, p95 8.2 s. Failed: 5 and 6 (infeasible), 34 (no such dish in the data).
+- Not done: Playwright end-to-end tests were not run. Transcription with real speech was checked by the owner in a browser, not by an automated test against Deepgram.
+- Open: Render needs `ENABLE_VOICE=true`, `STT_BASE_URL`, `STT_API_KEY`, `STT_MODEL` for voice on the live app. Next is a plan for hands-free listening and a natural reply voice.

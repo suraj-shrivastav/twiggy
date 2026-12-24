@@ -66,6 +66,9 @@ class Settings(BaseSettings):
     stt_base_url: str | None = None
     stt_api_key: SecretStr | None = None
     stt_model: str | None = None
+    # Decides the script of Hindi words. Change it here if a transcript check says so.
+    stt_language: str = "multi"
+    enable_voice: bool = False
     tts_base_url: str | None = None
     tts_api_key: SecretStr | None = None
     tts_model: str | None = None
@@ -81,6 +84,9 @@ class Settings(BaseSettings):
             "tts": self.tts_api_key,
         }
         return {name for name, key in keys.items() if key}
+
+    def voice_on(self) -> bool:
+        return bool(self.enable_voice and self.stt_api_key and self.stt_base_url and self.stt_model)
 
     @model_validator(mode="after")
     def enabled_providers_are_complete(self) -> Self:

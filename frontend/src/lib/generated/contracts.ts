@@ -468,6 +468,7 @@ export type ToolStartedEvent = {
 };
 export type TrackOrderInput = { order_id: string };
 export type TrackOrderResult = { events: Array<OrderEvent>; order: Order };
+export type Transcript = { text: string };
 export type TurnRequest = {
   action?: ReviewAction | ApprovalAction | ReplacementAction | null;
   conversation_id?: string | null;

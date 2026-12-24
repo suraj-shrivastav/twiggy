@@ -14,6 +14,7 @@ import type {
 } from "@/lib/generated/contracts";
 import { Button } from "@/components/ui/button";
 import { Composer } from "./Composer";
+import { hush, speak } from "../voice/speak";
 import { Transcript, type Exchange } from "./Transcript";
 import { Receipt, ReviewCard } from "../checkout/ReviewCard";
 import {
@@ -36,6 +37,7 @@ type Props = {
   choose: (r: Restaurant, d: Dish) => void;
   lock: (busy: boolean) => void;
   reviewControl: React.Ref<() => void>;
+  voice?: boolean;
 };
 type Phase =
   "idle" | "submitting" | "streaming" | "reconciling" | "pending" | "terminal";
@@ -62,6 +64,7 @@ export function Conversation({
   choose,
   lock,
   reviewControl,
+  voice,
 }: Props) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [history, setHistory] = useState<Exchange[]>([]);
@@ -89,6 +92,8 @@ export function Conversation({
       .find((c) => c.restaurant.restaurant_id === id);
     return card?.restaurant.name ?? "the other restaurant";
   }
+  // Signing out or leaving the chat stops the voice.
+  useEffect(() => hush, []);
   useEffect(() => {
     if (!review && !offer) return;
     const id = setInterval(() => setNow(Date.now()), 1000);
@@ -186,7 +191,7 @@ export function Conversation({
     if (!approves(request)) setRetry(again(request));
     finish();
   }
-  async function send(input: Input, same?: TurnRequest) {
+  async function send(input: Input, same?: TurnRequest, spoken = false) {
     if (pending.current || disabled || document.hidden) return;
     const current =
       visible && activeReview(visible, cart, Date.now()) ? visible : undefined;
@@ -201,6 +206,7 @@ export function Conversation({
     }
     const request = same ?? turn(conversation.current, input, current);
     pending.current = request;
+    hush();
     if (!same) {
       sentFrom.current = cart;
       shown.current = { review: current, offer };
@@ -242,6 +248,13 @@ export function Conversation({
         else frame ||= requestAnimationFrame(draw);
         if (e.type === "cart_updated" && !apply(e.payload.cart)) reread = true;
       });
+      // Only a spoken turn is answered aloud.
+      if (spoken && !api.signal.aborted)
+        speak(
+          events
+            .map((e) => (e.type === "text_delta" ? e.payload.text : ""))
+            .join(""),
+        );
       const last = events.at(-1);
       const problem = events.some((e) => e.type === "error");
       const clean =
@@ -428,7 +441,12 @@ export function Conversation({
           </section>
         )}
       </div>
-      <Composer send={send} disabled={blocked} starters={!history.length} />
+      <Composer
+        send={(text, spoken) => void send(text, undefined, spoken)}
+        disabled={blocked}
+        starters={!history.length}
+        voice={voice ? api : undefined}
+      />
       <MascotDock
         cart={cart}
         history={history}

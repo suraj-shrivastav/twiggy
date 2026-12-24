@@ -32,12 +32,14 @@ export function Workspace({
   settings,
   notice,
   initialCart,
+  voice,
 }: {
   api: Api;
   profile: ProfileView;
   settings: React.ReactNode;
   notice: string;
   initialCart?: Promise<Cart>;
+  voice?: boolean;
 }) {
   const {
     cart,
@@ -216,6 +218,7 @@ export function Workspace({
           lock={lock}
           choose={choose}
           reviewControl={reviewControl}
+          voice={voice}
         />
       )}
       {!cart && (

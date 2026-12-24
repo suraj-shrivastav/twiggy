@@ -28,7 +28,15 @@ export function approves({ action, text, display_ref }: TurnRequest) {
   return (
     action?.kind === "approve" ||
     (!!display_ref &&
-      ["yes", "confirm", "place the order", "haan"].includes(
+      [
+        "yes",
+        "confirm",
+        "place the order",
+        "haan",
+        "haan ji",
+        "haanji",
+        "haan kar do",
+      ].includes(
         (text ?? "")
           .trim()
           .toLowerCase()

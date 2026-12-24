@@ -241,6 +241,11 @@
     background-size: 5px 5px;
     background-repeat: no-repeat;
   }
+  /* The open list takes the popover colours; the browser default is dark text. */
+  select option {
+    background: var(--popover);
+    color: var(--popover-foreground);
+  }
   /* Where the browser allows it, the open list is styled too. */
   @supports (appearance: base-select) {
     select,
@@ -261,9 +266,11 @@
       border: var(--stroke);
       border-radius: var(--control);
       background: var(--popover);
+      color: var(--popover-foreground);
       box-shadow: var(--shadow);
     }
     option {
+      background: transparent;
       min-height: var(--tap);
       padding: var(--xs) var(--sm);
       border-radius: var(--small);

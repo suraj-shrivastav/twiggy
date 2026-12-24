@@ -138,3 +138,96 @@ def test_portions_are_an_item_count_or_the_people_it_is_for(text: str, count: in
     from app.genie.intent import portions
 
     assert portions(text) == count
+
+
+@pytest.mark.parametrize(
+    ("words", "allergen"),
+    [
+        ("moongphali mat daalna", "peanut"),
+        ("mujhe doodh se allergy hai", "dairy"),
+        ("kaju ke bina order karo", "tree_nut"),
+        ("bina anda wala mangwao", "egg"),
+        ("jheenga nahi chahiye", "shellfish"),
+        ("moongphali bilkul nahi", "peanut"),
+        ("peanut wali koi cheez mat dena", "peanut"),
+    ],
+)
+def test_hinglish_allergy(words, allergen):
+    limits, unknown = stated_limits(words)
+    assert limits.excluded_allergens == [allergen] and unknown is None
+
+
+def test_every_allergen_in_a_negated_clause_is_excluded():
+    limits, _ = stated_limits("moongphali aur kaju nahi")
+    assert limits.excluded_allergens == ["peanut", "tree_nut"]
+
+
+def test_a_negation_stays_in_its_clause():
+    limits, _ = stated_limits("doodh chalega lekin moongphali nahi")
+    assert limits.excluded_allergens == ["peanut"]
+
+
+@pytest.mark.parametrize(
+    ("words", "unknown"),
+    [("mujhe baingan se allergy hai", "baingan"), ("nut nahi chahiye", "nut")],
+)
+def test_hinglish_unknown_allergy_asks(words, unknown):
+    assert stated_limits(words)[1] == unknown
+
+
+def test_hinglish_no_false_allergy():
+    limits, unknown = stated_limits("mujhe biryani nahi chahiye")
+    assert limits.excluded_allergens is None and unknown is None
+
+
+def test_hinglish_diet_and_eta():
+    assert stated_limits("shakahari khana")[0].diet == "veg"
+    assert stated_limits("30 minute mein chahiye")[0].max_eta_minutes == 30
+
+
+@pytest.mark.parametrize(
+    ("words", "paise"),
+    [
+        ("300 ke andar", 30000),
+        ("₹300 tak", 30000),
+        ("300 rupaye se kam", 29999),
+        ("30 minute ke andar", None),
+    ],
+)
+def test_hinglish_budget(words, paise):
+    assert budget_cap_paise(words) == paise
+
+
+@pytest.mark.parametrize(
+    ("words", "count"),
+    [
+        ("do plate momos", 2),
+        ("teen plate biryani", 3),
+        ("order kar do", None),
+        ("300 ke andar kuch batao", None),
+    ],
+)
+def test_hinglish_quantity(words, count):
+    assert stated_quantity(words) == count
+
+
+@pytest.mark.parametrize(
+    "words", ["ek biryani mangwao", "order kar do", "paneer hata do", "cancel karo"]
+)
+def test_hinglish_change(words):
+    assert asks_for_change(words)
+
+
+@pytest.mark.parametrize("words", ["kuch accha batao", "order mat karna"])
+def test_hinglish_read_only(words):
+    assert not asks_for_change(words)
+
+
+@pytest.mark.parametrize("words", ["haan", "Haan ji.", "haanji", "haan kar do!"])
+def test_hinglish_approval(words):
+    assert is_affirmative(words)
+
+
+@pytest.mark.parametrize("words", ["haan ji lekin do plate", "haan ji?", "haan kar do kya?"])
+def test_hinglish_approval_is_standalone(words):
+    assert not is_affirmative(words)
