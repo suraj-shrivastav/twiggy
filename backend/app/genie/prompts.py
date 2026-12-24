@@ -4,7 +4,7 @@ from typing import Any
 
 from app.core.contracts import SEARCH_DESCRIPTION, TOOL_SCHEMAS
 
-PROMPT_REVISION = "genie-8"
+PROMPT_REVISION = "genie-9"
 
 SYSTEM = """You are Genie, the food ordering assistant of Twiggy. Delivery is simulated.
 
@@ -61,8 +61,26 @@ def _object(properties: dict[str, Any], *required: str) -> dict[str, Any]:
 
 
 _ID = {"type": "string"}
-_LINE = _object({"dish_id": _ID, "quantity": {"type": "integer", "minimum": 1}},
-                "dish_id", "quantity")  # fmt: skip
+_CHANGE = _object(
+    {
+        "dish_id": _ID,
+        "action": {
+            "type": "string",
+            "enum": ["set", "add", "subtract", "remove"],
+            "description": "set: the person states the total they want. add: they want more "
+            "('two more', 'ek aur', 'add a dosa'). subtract: they want fewer ('one less'). "
+            "remove: take the dish out.",
+        },
+        "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The number the person said. Needed unless the action is remove. "
+            "Never work out the new total yourself: the app adds and subtracts.",
+        },
+    },
+    "dish_id",
+    "action",
+)
 
 
 def _read_schema(name: str) -> dict[str, Any]:
@@ -76,12 +94,9 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     *(_tool(name, description, _read_schema(name)) for name, description in _READS.items()),
     _tool(
         "change_cart",
-        "Set the total quantity of dishes in the cart, or remove dishes. Other lines stay. "
-        "For 'one more', 'two more' or 'one less', send the dish with any quantity: the app "
-        "adds or subtracts from the words itself.",
-        _object(
-            {"set": {"type": "array", "items": _LINE}, "remove": {"type": "array", "items": _ID}}
-        ),
+        "Change dishes in the cart. Other lines stay. Send one change per dish, with the "
+        "action that fits the person's words and the number they said.",
+        _object({"changes": {"type": "array", "items": _CHANGE, "minItems": 1}}, "changes"),
     ),
     _tool("request_review", "Show the person the order review to approve.", _object({})),
     _tool(

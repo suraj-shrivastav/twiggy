@@ -21,7 +21,7 @@ from app.commerce.profile import read_street
 from app.commerce.service import Commerce
 from app.commerce.similar import DishQuery
 from app.connectors.embeddings import EmbeddingError
-from app.connectors.llm import LlmClient, LlmError, Message, ToolCall
+from app.connectors.llm import Completion, LlmClient, LlmError, Message, ToolCall
 from app.core.chat_contracts import (
     ApprovalAction,
     CartUpdated,
@@ -63,9 +63,9 @@ from app.core.telemetry import event
 from app.core.tokens import Principal, issue_delegated
 from app.core.turns import Turn, TurnStore
 from app.db.session import Role
-from app.genie import intent
-from app.genie.hindi import romanise
+from app.genie.approval import is_affirmative
 from app.genie.prompts import PROMPT_REVISION, SYSTEM, TOOL_DEFINITIONS
+from app.genie.reading import Reading, noted_line, read
 from app.genie.tool_client import Connect, ToolError, Tools
 
 Emit = Callable[[str, BaseModel], Awaitable[None]]
@@ -74,6 +74,7 @@ TURN_SECONDS = 45
 MODEL_ROUNDS = 6
 MODEL_DISPATCHES = 8
 OUTPUT_TOKENS = 2000
+READING_TOKENS = 1000
 # In-process guard for the shared US$10 credit, until a durable reservation exists.
 SPEND_CAP_USD = 5.0
 UNKNOWN_COST_USD = 0.01
@@ -101,7 +102,7 @@ def approves(request: TurnRequest) -> bool:
     action = request.action
     if isinstance(action, ApprovalAction):
         return action.kind == "approve"
-    return request.display_ref is not None and intent.is_affirmative(request.text or "")
+    return request.display_ref is not None and is_affirmative(request.text or "")
 
 
 ALTERNATIVES = 5
@@ -153,6 +154,13 @@ def _tidy(arguments: dict[str, Any]) -> dict[str, Any]:
         except ValueError:
             pass
     return given | ({"filters": filters} if filters else {})
+
+
+_SIGNS = {"set": 0, "add": 1, "subtract": -1}
+
+
+async def _quiet(text: str) -> None:
+    pass
 
 
 def _refusal(code: str, message: str) -> dict[str, Any]:
@@ -222,6 +230,7 @@ class TurnRun:
         self.known: dict[str, None] = {}  # From earlier turns and from orders.
         self.unsure: set[str] = set()  # Found by a loose match: ask before adding.
         self.limits = Constraints()
+        self.reading = Reading()
         self.seen: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {}
         self.writes = 0
         self.shown: list[str] = []
@@ -418,12 +427,6 @@ class TurnRun:
     # The model's turn.
 
     async def _chat(self) -> None:
-        limits, unknown = intent.stated_limits(self.words)
-        if unknown:
-            await self._say(
-                f'I do not recognise "{unknown}" as an allergen. Which one do you mean?'
-            )
-            return
         llm = self.genie.llm
         if llm is None or self.genie.spent_usd >= SPEND_CAP_USD:
             raise LlmError("unavailable")
@@ -431,13 +434,31 @@ class TurnRun:
         history = self.genie.history.get(key, [])
         # A short answer to Genie's own question continues the request.
         answering = bool(history) and history[-1]["content"].rstrip().endswith("?")
-        self.may_change = intent.asks_for_change(self.words) or answering
-        self.limits = limits
+
+        async def ask(
+            messages: list[Message], tools: list[dict[str, Any]], choice: dict[str, Any]
+        ) -> Completion:
+            return await self._model(llm, messages, tools, READING_TOKENS, choice)
+
+        # The reader gets the person's words and Genie's own question. Never tool data.
+        self.reading = await read(ask, self.words, history[-1]["content"] if answering else None)
+        if unlisted := self.reading.unlisted_allergy:
+            await self._say(
+                f'I do not recognise "{unlisted}" as an allergen. Which one do you mean?'
+            )
+            return
+        self.may_change = self.reading.wants_cart_change or answering
+        limits = self.limits = self.reading.limits()
         async with self._connected():
             assert self.tools
             profile, cart = await asyncio.gather(self.tools.call("get_profile", {}), self._cart())
+            budget = None
             if self.may_change:
                 cart = await self._save_limits(cart)
+                budget = self.reading.budget_words()
+            if noted := noted_line(limits, budget):  # Said back, so a wrong reading is seen.
+                await self._say(noted)
+                self.new_paragraph = True
             self.city = profile["city"]
             self.known = dict(self.genie.known.get(key, {}))
             state = {
@@ -446,7 +467,7 @@ class TurnRun:
                 "limits_in_this_message": limits.model_dump(mode="json", exclude_none=True),
                 "may_change_cart": self.may_change,
             }
-            wanted = intent.portions(self.words) or 1
+            wanted = self.reading.portions or 1
             if wanted > 1:  # So that the suggestions fit the budget at that quantity.
                 left = max(cart.max_total_paise - cart.total_paise, 0)
                 state["portions_asked"] = wanted
@@ -485,7 +506,7 @@ class TurnRun:
 
     async def _save_limits(self, cart: Cart) -> Cart:
         """Verified limits persist first, so they survive a failed add."""
-        cap = intent.budget_cap_paise(self.words)
+        cap = self.reading.cap_paise()
         given = self.limits.model_dump(exclude_none=True)
         if cap is None and not given:
             return cart
@@ -504,24 +525,41 @@ class TurnRun:
         await self._cart_changed(cart)
         return cart
 
+    async def _model(
+        self,
+        llm: LlmClient,
+        messages: list[Message],
+        tools: list[dict[str, Any]],
+        output_tokens: int,
+        choice: dict[str, Any] | None = None,
+    ) -> Completion:
+        """One model call, counted against the spend cap. A reading writes nothing on screen."""
+        started = monotonic()
+        reply = await llm.complete(
+            messages,
+            tools,
+            on_text=_quiet if choice else self._say,
+            max_output_tokens=output_tokens,
+            tool_choice=choice,
+        )
+        usage = reply.usage
+        cost = usage.cost_usd if usage and usage.cost_usd is not None else UNKNOWN_COST_USD
+        self.genie.spent_usd += cost
+        event(
+            "model_call",
+            prompt=PROMPT_REVISION,
+            kind="reading" if choice else "reply",
+            input_count=usage.input_tokens if usage else None,
+            output_count=usage.output_tokens if usage else None,
+            cost_usd=cost,
+            duration_ms=round((monotonic() - started) * 1000),
+        )
+        return reply
+
     async def _converse(self, llm: LlmClient, messages: list[Message]) -> None:
         dispatched = 0
         for _ in range(MODEL_ROUNDS):
-            started = monotonic()
-            reply = await llm.complete(
-                messages, TOOL_DEFINITIONS, on_text=self._say, max_output_tokens=OUTPUT_TOKENS
-            )
-            usage = reply.usage
-            cost = usage.cost_usd if usage and usage.cost_usd is not None else UNKNOWN_COST_USD
-            self.genie.spent_usd += cost
-            event(
-                "model_call",
-                prompt=PROMPT_REVISION,
-                input_count=usage.input_tokens if usage else None,
-                output_count=usage.output_tokens if usage else None,
-                cost_usd=cost,
-                duration_ms=round((monotonic() - started) * 1000),
-            )
+            reply = await self._model(llm, messages, TOOL_DEFINITIONS, OUTPUT_TOKENS)
             if not reply.tool_calls:
                 return
             self.new_paragraph = True
@@ -600,7 +638,7 @@ class TurnRun:
         if name == "request_review":
             return await self._review((await self._known_cart()).cart_id)
         if name == "cancel_order":
-            if "cancel" not in romanise(self.words).casefold():
+            if not self.reading.wants_cancel:
                 return _refusal("NOT_REQUESTED", "The person did not ask to cancel.")
             done = await self._write(
                 "cancel_order",
@@ -608,7 +646,7 @@ class TurnRun:
             )
             await self._ordered(Order.model_validate(done["order"]))
             return done
-        return await self._change(arguments.get("set") or [], arguments.get("remove") or [])
+        return await self._change(arguments["changes"])
 
     async def _browse(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         """Limits from the person's words always apply, whatever the model asked for."""
@@ -709,29 +747,30 @@ class TurnRun:
         self.shown = [card.dish.dish_id for card in cards]
         return {"shown": self.shown}
 
-    async def _change(self, wanted: list[dict[str, Any]], removed: list[str]) -> dict[str, Any]:
+    async def _change(self, changes: list[dict[str, Any]]) -> dict[str, Any]:
+        """The model names the dish and the kind of change. The sum is done here."""
         cart = await self._known_cart()
         lines = {item.dish_id: item.quantity for item in cart.items}
-        typed = intent.stated_quantity(self.words)
-        step = intent.stated_step(self.words)
-        for line in wanted:
-            dish_id = line["dish_id"]
-            if dish_id in lines:
+        for change in changes:
+            dish_id, action = change["dish_id"], change["action"]
+            if action == "remove":
+                lines.pop(dish_id, None)
                 continue
-            if dish_id in self.unsure:
-                return _refusal("ASK_FIRST", "Ask the person if they meant this dish.")
-            if not self._offered(dish_id):
-                return _refusal("UNKNOWN_DISH", "Search first and use a dish_id from the result.")
-        one = len(wanted) == 1 and not removed
-        for line in wanted:
-            if step is not None and one:  # "two more", "one less": the app does the sum.
-                lines[line["dish_id"]] = lines.get(line["dish_id"], 0) + step
-            elif typed is not None and one:
-                lines[line["dish_id"]] = typed
-            else:
-                lines[line["dish_id"]] = line["quantity"]
-        for dish_id in [*removed, *(d for d, quantity in lines.items() if quantity < 1)]:
-            lines.pop(dish_id, None)
+            count = change["quantity"]
+            if action not in _SIGNS or type(count) is not int or count < 1:
+                raise ValueError(action)
+            if dish_id not in lines and action != "subtract":
+                if dish_id in self.unsure:
+                    return _refusal("ASK_FIRST", "Ask the person if they meant this dish.")
+                if not self._offered(dish_id):
+                    return _refusal(
+                        "UNKNOWN_DISH", "Search first and use a dish_id from the result."
+                    )
+            lines[dish_id] = (
+                count if action == "set" else lines.get(dish_id, 0) + _SIGNS[action] * count
+            )
+            if lines[dish_id] < 1:
+                del lines[dish_id]
         write = UpdateCartInput.model_validate(
             {
                 "items": [{"dish_id": d, "quantity": q} for d, q in lines.items()],
@@ -745,7 +784,7 @@ class TurnRun:
         except ToolError as error:
             self.cart = None  # It may have changed elsewhere. Read it again before the next use.
             if error.code == ErrorCode.CART_RESTAURANT_CONFLICT:
-                await self._ask_to_replace(cart, wanted)
+                await self._ask_to_replace(cart, changes)
             raise
         await self._cart_changed(updated)
         return updated.model_dump(mode="json")

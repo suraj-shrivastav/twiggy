@@ -54,6 +54,7 @@ class LlmClient:
         *,
         on_text: Callable[[str], Awaitable[None]],
         max_output_tokens: int,
+        tool_choice: dict[str, Any] | None = None,
     ) -> Completion:
         """One model reply. Text is passed on as it arrives, tool calls only when whole."""
         body: dict[str, Any] = {
@@ -65,6 +66,8 @@ class LlmClient:
         }
         if tools:
             body["tools"] = tools
+        if tool_choice:
+            body["tool_choice"] = tool_choice
         for attempt in (1, 2):
             started = False
             try:
