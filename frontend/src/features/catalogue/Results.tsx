@@ -1,13 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import {
-  Clock,
-  Flame,
-  Info,
-  Leaf,
-  Plus,
-  Search,
-  TriangleAlert,
-} from "lucide-react";
+import { Info, Plus, Search, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Api, message } from "@/lib/api";
 import type {
@@ -61,20 +53,31 @@ export function DishCard({
           <Info />
         </Button>
       </div>
-      <strong className="price">{inr(d.price_paise)}</strong>
       <ul className="facts">
         <li>
-          <Leaf />
+          <i
+            className="mark"
+            data-diet={d.veg_type ?? "unknown"}
+            aria-hidden="true"
+          />
           {d.veg_type ? vegLabels[d.veg_type] : "Diet unknown"}
         </li>
         <li>
-          <Flame />
-          {d.spice_level == null
-            ? "Spice unknown"
-            : "Spice " + d.spice_level + "/5"}
+          {d.spice_level == null ? (
+            "Spice unknown"
+          ) : (
+            <>
+              Spice
+              <span className="heat" aria-hidden="true">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <i key={n} data-on={n <= d.spice_level!} />
+                ))}
+              </span>
+              <span className="sr-only">{d.spice_level}/5</span>
+            </>
+          )}
         </li>
         <li>
-          <Clock />
           {d.eta_minutes == null ? "ETA unavailable" : d.eta_minutes + " min"}
         </li>
         {/* A known or unknown allergen risk is never hidden behind the button. */}
@@ -109,22 +112,31 @@ export function DishCard({
           </dd>
         </dl>
       )}
-      {allowed ? (
-        <Button
-          disabled={disabled}
-          variant="outline"
-          onClick={() => choose(r, d)}
-        >
-          {!outgoing && !replace && <Plus />}
-          {outgoing ? "Preview swap" : replace ? "Change restaurant" : "Add"}
-        </Button>
-      ) : (
-        <small>
-          {d.availability === "AVAILABLE"
-            ? "Check cart requirements"
-            : d.availability.toLowerCase()}
-        </small>
-      )}
+      <div className="row dish-foot">
+        <strong className="price">{inr(d.price_paise)}</strong>
+        {allowed ? (
+          <Button
+            disabled={disabled}
+            variant="outline"
+            onClick={() => choose(r, d)}
+          >
+            {!outgoing && !replace && <Plus />}
+            <span>
+              {outgoing
+                ? "Preview swap"
+                : replace
+                  ? "Change restaurant"
+                  : "Add"}
+            </span>
+          </Button>
+        ) : (
+          <small>
+            {d.availability === "AVAILABLE"
+              ? "Check cart requirements"
+              : d.availability.toLowerCase()}
+          </small>
+        )}
+      </div>
     </article>
   );
 }

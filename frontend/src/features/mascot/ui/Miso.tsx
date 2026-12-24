@@ -271,7 +271,11 @@ export function Miso({ mood, prop }: { mood: Mood; prop?: Prop }) {
         {prop && <Held prop={prop} />}
         <ArmsFront kind={arms} />
       </g>
-      {face.extra && <Extra kind={face.extra} />}
+      {face.extra && (
+        <g className="miso-extra">
+          <Extra kind={face.extra} />
+        </g>
+      )}
     </svg>
   );
 }

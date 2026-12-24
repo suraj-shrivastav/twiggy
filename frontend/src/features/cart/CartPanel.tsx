@@ -1,6 +1,15 @@
 import { CloseCart } from "@/components/Shell";
+import { CartArt } from "@/components/Art";
 import { useContext, useState } from "react";
-import { Minus, Plus, Trash2, Clock, Leaf, Wallet } from "lucide-react";
+import {
+  ArrowUpRight,
+  Minus,
+  Plus,
+  Trash2,
+  Clock,
+  Leaf,
+  Wallet,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/Sheet";
 import type { Api } from "@/lib/api";
@@ -80,6 +89,7 @@ export function CartPanel({
   return (
     <div className="cart">
       <section className="tile">
+        <CartArt empty={!c.items.length} />
         <h2 className="rail-title">Your cart</h2>
         {c.restaurant_id && <h3>{name ?? c.restaurant_id}</h3>}
         {!c.items.length && (
@@ -263,6 +273,7 @@ export function CartPanel({
         </div>
         {review && (
           <Button
+            className="cta"
             disabled={disabled || !c.items.length || !!c.blockers.length}
             onClick={() => {
               close();
@@ -272,6 +283,9 @@ export function CartPanel({
             {profile.address?.serviceable
               ? "Review order"
               : "Add delivery address"}
+            <span className="go" aria-hidden="true">
+              <ArrowUpRight />
+            </span>
           </Button>
         )}
       </footer>

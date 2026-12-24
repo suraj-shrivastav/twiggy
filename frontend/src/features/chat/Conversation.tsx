@@ -304,8 +304,12 @@ export function Conversation({
       >
         {!history.length && (
           <div className="hero">
+            <p className="where">{profile.city} · Orders here are simulated</p>
             <h1>What are you craving today?</h1>
-            <p>Tell Genie what you feel like. Orders here are simulated.</p>
+            <p>
+              Tell Genie what you feel like. It searches menus, respects your
+              diet and budget, and waits for your approval before any order.
+            </p>
           </div>
         )}
         <Transcript
