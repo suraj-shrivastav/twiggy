@@ -1,2 +1,2 @@
-# The migration head this build expects. tests/api covers that it matches.
-SCHEMA_REVISION = "0005"
+# The lowest revision this code needs. A newer database is accepted (see main._readiness).
+SCHEMA_REVISION = "0006"

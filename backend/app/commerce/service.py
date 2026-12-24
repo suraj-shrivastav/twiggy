@@ -13,7 +13,17 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.commerce import cart as carts
-from app.commerce import catalogue, checkout, data, events, orders, ranking, similar
+from app.commerce import (
+    catalogue,
+    checkout,
+    data,
+    events,
+    habits,
+    orders,
+    preferences,
+    ranking,
+    similar,
+)
 from app.commerce.idempotency import Retry
 from app.commerce.scheduling import check_time
 from app.core.contracts import (
@@ -28,8 +38,11 @@ from app.core.contracts import (
     GetMenuResult,
     ListOrdersInput,
     ListOrdersResult,
+    Memory,
     PlaceOrderInput,
     PlaceOrderResult,
+    Preference,
+    PreferenceKind,
     PreviewOrderInput,
     PreviewOrderResult,
     ProfileSummary,
@@ -101,6 +114,28 @@ class Commerce:
             default_budget_paise=customer.budget_paise,
             has_delivery_address=customer.address is not None,
         )
+
+    async def memory(self, principal: Principal) -> Memory:
+        actor = principal.actor_id
+        async with self.db.transaction(Role.ACTOR, actor, snapshot=True) as tx:
+            customer = await data.load_customer(tx, actor)
+            lines = await habits.load(tx, actor, customer.city)
+            said = await preferences.listed(tx, actor)
+        return Memory(
+            meal_now=habits.meal_at(self.clock()),
+            habits=habits.calculate(lines),
+            preferences=said,
+        )
+
+    async def remember(self, principal: Principal, likes: list[str], dislikes: list[str]) -> None:
+        said = [Preference(term=t, kind=PreferenceKind.LIKE) for t in likes]
+        said += [Preference(term=t, kind=PreferenceKind.DISLIKE) for t in dislikes]
+        async with gated(self.db, principal, Role.ACTOR) as tx:
+            await preferences.save(tx, principal.actor_id, said)
+
+    async def forget(self, principal: Principal, term: str) -> None:
+        async with gated(self.db, principal, Role.ACTOR) as tx:
+            await preferences.forget(tx, principal.actor_id, term)
 
     async def search_restaurants(
         self, principal: Principal, query: SearchRestaurantsInput, surface: str = "mcp"

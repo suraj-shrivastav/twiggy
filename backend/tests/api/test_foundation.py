@@ -39,6 +39,7 @@ EXPECTED_GRANTS = {
         "approval_prompts": "SI",
         "recommendation_sets": "SI",
         "recommendation_items": "SI",
+        "preferences": "SID",
     },
     "twiggy_checkout": {
         "dish_embeddings": "S",
