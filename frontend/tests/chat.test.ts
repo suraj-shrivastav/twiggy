@@ -98,7 +98,7 @@ const unavailable: Frame = [
 const failure = (status: number, code: string) =>
   new Failure(status, { code, message: code }, "trace", null);
 
-function mount(options: { cart?: Cart; latest?: Cart } = {}) {
+function mount(options: { cart?: Cart; latest?: Cart; voice?: boolean } = {}) {
   const api = new Api(vi.fn());
   const sent: TurnRequest[] = [];
   const send = vi.spyOn(api, "send");
@@ -118,6 +118,7 @@ function mount(options: { cart?: Cart; latest?: Cart } = {}) {
       choose: vi.fn(),
       lock: vi.fn(),
       reviewControl: control,
+      voice: options.voice,
     }),
   );
   const answer = (...replies: ((r: TurnRequest) => Response | Error)[]) =>
@@ -459,3 +460,61 @@ it("waits for a resent turn that is still running", async () => {
   expect(await screen.findByText(/reply was lost/i)).toBeTruthy();
   absent("Try again");
 }, 15000);
+
+it("reads aloud only the reply to a spoken turn", async () => {
+  const aloud: string[] = [];
+  vi.stubGlobal(
+    "SpeechSynthesisUtterance",
+    class {
+      constructor(public text: string) {}
+    },
+  );
+  vi.stubGlobal("speechSynthesis", {
+    getVoices: () => [{ lang: "en-IN" }],
+    speak: (u: { text: string }) => aloud.push(u.text),
+    cancel: vi.fn(),
+  });
+  vi.stubGlobal(
+    "MediaRecorder",
+    class {
+      state = "inactive";
+      mimeType = "audio/webm";
+      ondataavailable?: (e: { data: Blob }) => void;
+      onstop?: () => void;
+      start() {
+        this.state = "recording";
+      }
+      stop() {
+        this.state = "inactive";
+        this.ondataavailable?.({ data: new Blob(["sound"]) });
+        this.onstop?.();
+      }
+    },
+  );
+  Object.defineProperty(navigator, "mediaDevices", {
+    configurable: true,
+    value: { getUserMedia: async () => ({ getTracks: () => [] }) },
+  });
+  const chat = mount({ voice: true });
+  chat.request.mockResolvedValue({ text: "dinner" });
+  chat.answer(
+    (r) =>
+      sse(r, [["text_delta", { text: "Here." }], done("completed")]).response,
+  );
+  say("typed");
+  await waitFor(() => expect(chat.sent).toHaveLength(1));
+  await waitFor(() =>
+    expect(screen.queryByText(/genie is working/i)).toBeNull(),
+  );
+  // Only the silent unlock may be spoken before a voice turn.
+  expect(aloud).toEqual([]);
+  fireEvent.click(await button("Start voice input"));
+  fireEvent.click(await button("Stop recording"));
+  await waitFor(() =>
+    expect(
+      (screen.getByLabelText("Message Genie") as HTMLInputElement).value,
+    ).toBe("dinner"),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+  await waitFor(() => expect(aloud).toContain("Here."));
+});

@@ -6,15 +6,15 @@ from app.core.contracts import Allergen, ErrorCode
 from app.core.errors import DomainError
 
 _ALIASES: dict[Allergen, str] = {
-    Allergen.DAIRY: "milk,milk products,dairy products",
+    Allergen.DAIRY: "milk,milk products,dairy products,doodh",
     Allergen.EGG: "eggs,anda,ande",
-    Allergen.GLUTEN: "wheat gluten",
+    Allergen.GLUTEN: "wheat gluten,gehu,gehun",
     Allergen.PEANUT: "peanuts,groundnut,groundnuts,moongphali,mungfali",
-    Allergen.SHELLFISH: "shell fish,shrimp,prawns,crab,lobster",
+    Allergen.SHELLFISH: "shell fish,shrimp,prawns,crab,lobster,jheenga,jhinga",
     Allergen.SOY: "soya,soybean,soybeans,soy bean",
     Allergen.TREE_NUT: (
         "tree nut,tree nuts,tree_nuts,almond,almonds,cashew,cashews,walnut,walnuts,"
-        "pistachio,pistachios,hazelnut,hazelnuts"
+        "pistachio,pistachios,hazelnut,hazelnuts,kaju,badam,akhrot,pista"
     ),
 }
 ALLERGEN_ALIASES: dict[str, Allergen] = {

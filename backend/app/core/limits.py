@@ -5,6 +5,8 @@ import json
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 MAX_BODY_BYTES = 64 * 1024
+# A recording is larger. Its route reads it after the session check, with its own limit.
+VOICE_PATH = "/api/voice/transcriptions"
 
 
 class BodyLimitMiddleware:
@@ -13,7 +15,11 @@ class BodyLimitMiddleware:
         self.limit = limit
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http" or scope["method"] in {"GET", "HEAD", "OPTIONS"}:
+        if (
+            scope["type"] != "http"
+            or scope["method"] in {"GET", "HEAD", "OPTIONS"}
+            or scope["path"] == VOICE_PATH
+        ):
             await self.app(scope, receive, send)
             return
         chunks: list[bytes] = []

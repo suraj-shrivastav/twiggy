@@ -1,6 +1,7 @@
 """Composition root for the single Twiggy application."""
 
 import asyncio
+from collections import defaultdict, deque
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, nullcontext, suppress
 
@@ -11,11 +12,12 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from starlette.routing import Route
 
-from app.api import auth, cart, catalogue, health, orders, profile
+from app.api import auth, cart, catalogue, health, orders, profile, voice
 from app.api import eval as eval_api
 from app.api.web import WebApp
 from app.commerce.orders import Timeline
 from app.commerce.service import Commerce
+from app.connectors.speech import Transcriber
 from app.core import jobs
 from app.core.contracts import ErrorCode, ErrorEnvelope
 from app.core.crypto import Secrets
@@ -77,6 +79,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             await worker
     if isinstance(app.state.auth_provider, SupabaseAuth):
         await app.state.auth_provider.close()
+    if app.state.transcriber:
+        await app.state.transcriber.close()
     if app.state.db:
         await app.state.db.dispose()
 
@@ -95,6 +99,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.db = app.state.secrets = app.state.auth_provider = app.state.readiness = None
     app.state.commerce = app.state.mcp = app.state.genie = None
+    app.state.transcriber = None
+    app.state.voice_calls = defaultdict(deque)
+    if settings.voice_on():
+        assert settings.stt_base_url and settings.stt_api_key and settings.stt_model
+        app.state.transcriber = Transcriber(
+            settings.stt_base_url,
+            settings.stt_api_key.get_secret_value(),
+            settings.stt_model,
+            settings.stt_language,
+        )
     if settings.database_url:
         app.state.db = Database(settings.database_url.get_secret_value())
         app.state.secrets = Secrets.from_settings(settings)
@@ -126,6 +140,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(catalogue.router)
     app.include_router(cart.router)
     app.include_router(orders.router)
+    app.include_router(voice.router)
     if app.state.commerce:
         app.state.mcp = McpEndpoint(app.state, settings)
         # A route, not a mount: /mcp answers as written, with no redirect to /mcp/.

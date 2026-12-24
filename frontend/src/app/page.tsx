@@ -216,6 +216,7 @@ export default function Page() {
           initialCart={account.cart}
           settings={settings}
           notice={notice}
+          voice={session.features.voice === true}
         />
       </>
     );

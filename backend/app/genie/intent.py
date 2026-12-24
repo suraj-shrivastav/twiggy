@@ -8,7 +8,9 @@ import re
 from app.commerce.policy import ALLERGEN_ALIASES
 from app.core.contracts import Constraints, Diet
 
-_AFFIRMATIVES = frozenset({"yes", "confirm", "place the order", "haan"})
+_AFFIRMATIVES = frozenset(
+    {"yes", "confirm", "place the order", "haan", "haan ji", "haanji", "haan kar do"}
+)
 _QUOTED = re.compile(r'"[^"]*"|“[^”]*”')
 
 _CURRENCY = r"(?:₹|rs\.?|inr)"
@@ -19,8 +21,17 @@ _AMOUNT = re.compile(
     # Other units are not money.
     rf"(?!\s*(?:min|minute|minutes|mins|km|star|stars|cal|calories|kcal|people)\b)(?![\d,.])",
 )
-_STRICT = frozenset({"under", "below", "less than"})
+_STRICT = frozenset({"under", "below", "less than", "se kam"})
 _NEGATION = re.compile(r"\b(?:not|no|don't|dont|never)\s+$")
+# Hinglish puts the cap after the number. Only a currency word may sit between them,
+# so "30 minute ke andar" is not money.
+_HINGLISH_AMOUNT = re.compile(
+    r"(?<![\w.])(?P<number>\d[\d,]*)\s*(?:rupaye|rupees|rs)?\s*"
+    r"(?P<word>ke andar|tak|se kam)\b(?!\s*₹)"
+)
+# "do" alone is a verb ("kar do"), so a Hindi count needs a plate or portion after it.
+_PLATES = {"ek": 1, "do": 2, "teen": 3, "char": 4, "chaar": 4, "paanch": 5}
+_PLATE = re.compile(rf"\b(?P<count>{'|'.join(_PLATES)})\s+(?:plate|plates|portion)\b")
 
 _NUMBERS = {
     "one": 1,
@@ -51,7 +62,13 @@ def is_affirmative(text: str) -> bool:
 def budget_cap_paise(text: str) -> int | None:
     """The one whole-order cap the person typed, in paise."""
     plain = _QUOTED.sub(" ", text).casefold()
-    matches = list(_AMOUNT.finditer(plain))
+    # "under 300 tak" states one cap twice, so a number counts once.
+    by_number = {
+        m.start("number"): m
+        for pattern in (_HINGLISH_AMOUNT, _AMOUNT)
+        for m in pattern.finditer(plain)
+    }
+    matches = list(by_number.values())
     if len(matches) != 1:
         return None
     found = matches[0]
@@ -63,8 +80,8 @@ def budget_cap_paise(text: str) -> int | None:
 
 def stated_quantity(text: str) -> int | None:
     """The one item count in the words. Money, times and head counts are not counts."""
-    plain = _AMOUNT.sub(" ", _QUOTED.sub(" ", text).casefold())
-    counts = set()
+    plain = _AMOUNT.sub(" ", _HINGLISH_AMOUNT.sub(" ", _QUOTED.sub(" ", text).casefold()))
+    counts = {_PLATES[m["count"]] for m in _PLATE.finditer(plain)}
     for found in _COUNT.finditer(plain):
         before, end = plain[: found.start()], found.end()
         if _NOT_A_COUNT.match(plain, end) or _MORE.match(plain, end) or _PEOPLE.search(before):
@@ -98,15 +115,27 @@ _SUFFIXED = re.compile(r"\b(?P<word>[a-z_]+)[ -](?:free|allergy)\b")
 _DIETS = (
     (re.compile(r"\bjain\b"), Diet.JAIN),
     (re.compile(r"\beggetarian\b"), Diet.EGGETARIAN),
-    (re.compile(r"(?<!non )(?<!non-)(?<!not )\b(?:veg|vegetarian)\b"), Diet.VEG),
+    (re.compile(r"(?<!non )(?<!non-)(?<!not )\b(?:veg|vegetarian|shakahari)\b"), Diet.VEG),
 )
 _ETA = re.compile(r"\b(?:in|within|under)\s+(\d{1,3})\s*(?:min|mins|minute|minutes)\b")
+_HINGLISH_ETA = re.compile(r"\b(\d{1,3})\s*(?:min|mins|minute|minutes)\s*(?:mein|me|ke andar)\b")
 _CHANGE = re.compile(
     r"\b(?:order|add|get me|buy|book|want|make|swap|replace|remove|delete|change|"
-    r"check ?out|review|place|i'll have|i will have|cancel)\b"
+    r"check ?out|review|place|i'll have|i will have|cancel|"
+    r"mangwa\w*|hata|daal do|badal)\b"
 )
-_ASKING = re.compile(r"\b(?:suggest|recommend|show|find|what|which)\b")
-_REQUEST = re.compile(r"\b(?:order|add)\b")
+_ASKING = re.compile(r"\b(?:suggest|recommend|show|find|what|which|batao|dikhao|sujhao)\b")
+_REQUEST = re.compile(r"\b(?:order|add|mangwa\w*)\b")
+_REFUSING = re.compile(r"\bmat\s+(?:karo|karna|mangwao|mangwana)\b")
+# A Hinglish clause with a negation or "allergy" excludes every allergen named in it.
+# Matching only the word beside the cue misses "moongphali bilkul nahi". Excluding too
+# much is the safe direction.
+_CUE = re.compile(r"\b(?:nahi|nahin|mat|bina|allergy)\b")
+_CLAUSE = re.compile(r"[.;!?]|\b(?:lekin|magar|but|par)\b")  # Not commas: they list items.
+_NAMED = re.compile(rf"\b(?:{'|'.join(sorted(ALLERGEN_ALIASES, key=len, reverse=True))})\b")
+# Only to ask about an allergy that no alias matches.
+_ALLERGIC = re.compile(r"\b(?P<item>[a-z_]+)\s+(?:se|ki) allergy\b")
+_NUTS = re.compile(r"\bnuts?\b")
 
 
 def stated_limits(text: str) -> tuple[Constraints, str | None]:
@@ -131,9 +160,18 @@ def stated_limits(text: str) -> tuple[Constraints, str | None]:
             # Only the first item after "allergic to" is certainly meant as an allergen.
             read(part, match["cue"].startswith("allerg") and position == 0)
     for match in _SUFFIXED.finditer(plain):
+        if match["word"] in ("se", "ki"):  # Hinglish "se allergy": read below.
+            continue
         read(match["word"], match[0].endswith("allergy"))
+    for clause in _CLAUSE.split(plain):
+        if not _CUE.search(clause):
+            continue
+        found.update(ALLERGEN_ALIASES[name].value for name in _NAMED.findall(clause))
+        rest = _NAMED.sub(",", clause)
+        if asked := _ALLERGIC.search(rest) or _NUTS.search(rest):
+            unknown = unknown or asked.groupdict().get("item") or asked[0]
     diet = next((value for pattern, value in _DIETS if pattern.search(plain)), None)
-    eta = _ETA.search(plain)
+    eta = _ETA.search(plain) or _HINGLISH_ETA.search(plain)
     limits = Constraints(
         excluded_allergens=sorted(found) or None,
         diet=diet,
@@ -145,6 +183,6 @@ def stated_limits(text: str) -> tuple[Constraints, str | None]:
 def asks_for_change(text: str) -> bool:
     """Whether the words ask to build or edit an order, not just to hear about food."""
     plain = _QUOTED.sub(" ", text).casefold()
-    if _ASKING.search(plain) and not _REQUEST.search(plain):
+    if _REFUSING.search(plain) or (_ASKING.search(plain) and not _REQUEST.search(plain)):
         return False
     return bool(_CHANGE.search(plain))

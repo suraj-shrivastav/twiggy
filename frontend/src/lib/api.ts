@@ -52,11 +52,14 @@ export class Api {
       if (!this.csrf) throw Error("Session required");
       headers.set("X-CSRF-Token", this.csrf);
     }
-    if (body !== undefined) headers.set("Content-Type", "application/json");
+    // A recording is sent as it is. Everything else is JSON.
+    const raw = body instanceof Blob;
+    if (body !== undefined)
+      headers.set("Content-Type", raw ? body.type : "application/json");
     const res = await fetch("/api" + path, {
       method,
       headers,
-      body: JSON.stringify(body),
+      body: raw ? body : JSON.stringify(body),
       cache: "no-store",
       credentials: "same-origin",
       redirect: "error",
