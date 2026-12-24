@@ -125,7 +125,10 @@ export type DishFilters = {
   max_spice_level?: number | null;
   min_spice_level?: number | null;
 };
-export type Done = { state: "completed" | "failed" };
+export type Done = {
+  language?: "en" | "hinglish" | "hi" | null;
+  state: "completed" | "failed";
+};
 export type DoneEvent = {
   conversation_id: string;
   payload: Done;

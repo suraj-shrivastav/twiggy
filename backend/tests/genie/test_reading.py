@@ -7,7 +7,8 @@ import pytest
 
 from app.connectors.llm import Completion, LlmError, ToolCall, Usage
 from app.core.contracts import Constraints
-from app.genie.reading import READ_TOOL, Reading, noted_line, read, said_time
+from app.genie.reading import READ_TOOL, Reading, read
+from app.genie.replies import said_time
 
 
 class Reader:
@@ -42,7 +43,7 @@ async def test_the_fields_become_limits_the_code_can_enforce() -> None:
     assert reading.limits() == Constraints(
         diet="veg", excluded_allergens=["dairy", "peanut"], max_eta_minutes=30
     )
-    assert reading.cap_paise() == 29_999 and reading.budget_words() == "total under ₹300"
+    assert reading.cap_paise() == 29_999 and reading.budget() == (30_000, True)
     assert reading.portions == 2
 
 
@@ -66,7 +67,7 @@ async def test_empty_values_count_as_not_said() -> None:
 
 async def test_a_budget_that_is_up_to_an_amount_includes_it() -> None:
     reading = await read(Reader({"budget_rupees": 299.5}), "up to 299.50", None)
-    assert reading.cap_paise() == 29_950 and reading.budget_words() == "total up to ₹299.50"
+    assert reading.cap_paise() == 29_950 and reading.budget() == (29_950, False)
 
 
 @pytest.mark.parametrize(
@@ -76,15 +77,6 @@ async def test_an_answer_that_does_not_fit_is_asked_again_once_then_fails(bad) -
     assert await read(Reader(bad, {"diet": "jain"}), "jain food", None) == Reading(diet="jain")
     with pytest.raises(LlmError):
         await read(Reader(bad, bad), "jain food", None)
-
-
-def test_the_limits_are_said_back_in_fixed_words() -> None:
-    limits = Constraints(diet="veg", excluded_allergens=["peanut", "tree_nut"], max_eta_minutes=30)
-    assert noted_line(limits, "total under ₹300") == (
-        "Noted: no peanut, no tree nut, veg only, total under ₹300, within 30 minutes."
-    )
-    assert noted_line(Constraints(), "total up to ₹300") == "Noted: total up to ₹300."
-    assert noted_line(Constraints(), None) is None
 
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -126,8 +118,17 @@ def test_the_time_is_said_in_india_time() -> None:
     assert said_time(datetime(2026, 12, 25, 0, 5, tzinfo=IST)) == "Friday 25 December, 12:05 am"
 
 
-def test_the_noted_line_names_the_time() -> None:
-    at = datetime(2026, 12, 25, 20, 0, tzinfo=IST)
-    assert noted_line(Constraints(), None, at) == (
-        "Noted: to be ordered on Friday 25 December, 8:00 pm."
-    )
+async def test_the_language_and_an_address_question_are_read() -> None:
+    reader = Reader({"language": "hinglish", "asks_address": True})
+    reading = await read(reader, "mera order kahan aayega?", None)
+
+    assert reading.language == "hinglish" and reading.asks_address
+    assert not reading.wants_cart_change
+    properties = READ_TOOL["function"]["parameters"]["properties"]
+    assert properties["language"]["enum"] == ["en", "hinglish", "hi"]
+    assert properties["asks_address"] == {"type": "boolean"}
+
+
+async def test_a_message_too_short_to_tell_names_no_language() -> None:
+    reading = await read(Reader({}), "2", "How many?")
+    assert reading.language is None and not reading.asks_address

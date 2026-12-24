@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { inr } from "@/lib/money";
 import { CartPanel } from "./cart/CartPanel";
 import { useCart } from "./cart/useCart";
+import { useGreeting } from "./chat/greeting";
 import { add, swap, update } from "./cart/state";
 import { Results } from "./catalogue/Results";
 
@@ -56,6 +57,7 @@ export function Workspace({
   } = useCart(api, initialCart);
   const reviewControl = useRef<() => void>(null);
   const [locked, lock] = useState(false);
+  const greeting = useGreeting();
   const [browse, setBrowse] = useState(false);
   const disabled = syncing || locked;
   const [orders, setOrders] = useState<string | null>(() =>
@@ -235,7 +237,7 @@ export function Workspace({
       {!cart && (
         <>
           <div className="scroll stack">
-            <h1>What are you craving today?</h1>
+            <h1>{greeting.title}</h1>
           </div>
           <Composer send={() => {}} disabled starters />
         </>

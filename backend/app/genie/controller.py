@@ -65,7 +65,8 @@ from app.core.turns import Turn, TurnStore
 from app.db.session import Role
 from app.genie.approval import is_affirmative
 from app.genie.prompts import PROMPT_REVISION, SYSTEM, TOOL_DEFINITIONS
-from app.genie.reading import Reading, noted_line, read, said_time
+from app.genie.reading import Reading, read
+from app.genie.replies import Language, noted_line, review_line, said_time, say
 from app.genie.tool_client import Connect, ToolError, Tools
 
 Emit = Callable[[str, BaseModel], Awaitable[None]]
@@ -167,21 +168,6 @@ def _refusal(code: str, message: str) -> dict[str, Any]:
     return {"error": {"code": code, "message": message}}
 
 
-def review_line(cart: Cart, order_at: datetime | None = None) -> str:
-    """What the person is about to approve, in fixed words. It is shown and read aloud, so
-    the dishes, counts and total come from the cart and never from the model."""
-    dishes = [f"{item.quantity} {item.name}" for item in cart.items]
-    listed = " and ".join([", ".join(dishes[:-1]), dishes[-1]] if len(dishes) > 1 else dishes)
-    rupees, paise = divmod(cart.total_paise, 100)
-    total = f"₹{rupees:,}.{paise:02d}" if paise else f"₹{rupees:,}"
-    if order_at is None:
-        return f'Your order is {listed}, total {total}. Say "confirm" or tap Approve to place it.'
-    return (
-        f"Your order is {listed}, total {total}, to be placed on {said_time(order_at)}. "
-        'Say "confirm" or tap Approve to schedule it.'
-    )
-
-
 class Genie:
     """What outlives a turn. Tests replace `llm` and `connect`."""
 
@@ -200,6 +186,8 @@ class Genie:
         self.known: OrderedDict[tuple[str, str], dict[str, None]] = OrderedDict()
         # The later time asked for in each conversation. The dish often comes a message later.
         self.order_at: OrderedDict[tuple[str, str], datetime] = OrderedDict()
+        # How the person last wrote, for the turns the reader does not see (a tapped button).
+        self.language: OrderedDict[tuple[str, str], Language] = OrderedDict()
 
     @property
     def commerce(self) -> Commerce:
@@ -265,6 +253,14 @@ class TurnRun:
     def key(self) -> tuple[str, str]:
         return (str(self.principal.actor_id), str(self.turn.conversation_id))
 
+    @property
+    def language(self) -> Language:
+        return self.genie.language.get(self.key, "en")
+
+    async def _line(self, key: str, **values: Any) -> None:
+        """One of the fixed sentences, in the language of the conversation."""
+        await self._say(say(key, self.language, **values))
+
     async def _finish(self, state: str) -> None:
         last = self.sent() + 1  # The done event that follows.
         try:
@@ -277,7 +273,10 @@ class TurnRun:
             )
         except DomainError:
             event("genie_turn_expired")
-        await self.emit("done", Done(state="completed" if state == "completed" else "failed"))
+        await self.emit(
+            "done",
+            Done(state="completed" if state == "completed" else "failed", language=self.language),
+        )
 
     async def _error(self, body: ErrorBody, *, recoverable: bool) -> None:
         self.result["error"] = body.model_dump(mode="json")
@@ -298,7 +297,7 @@ class TurnRun:
             return
         # Admission already retired what was shown before (see `approves`).
         if isinstance(action, ApprovalAction):
-            await self._say("Okay, I did not place the order.")
+            await self._line("not_placed")
         elif isinstance(action, ReviewAction):
             async with self._connected():
                 await self._review(action.cart_id)
@@ -419,17 +418,14 @@ class TurnRun:
             await self._cart_changed(await self._cart())
             self.genie.order_at.pop(self.key, None)
             if order.scheduled_for:
-                at = said_time(order.scheduled_for)
-                await self._say(f"Your order is scheduled for {at}. It will be placed then.")
+                await self._line("scheduled", at=said_time(order.scheduled_for))
             else:
-                await self._say("Your simulated order is placed.")
+                await self._line("placed")
             return
         cart = await self._cart()
         credentials["high_value_challenge"] = placed["high_value_challenge"]
         await self._offer("high_value", credentials, cart, shown)
-        await self._say(
-            f"This order is above ₹2,000. Please confirm ₹{placed['total_paise'] / 100:,.2f} again."
-        )
+        await self._line("confirm_again", total=f"₹{placed['total_paise'] / 100:,.2f}")
 
     async def _ordered(self, order: Order) -> None:
         self.result["order"] = order.order_id
@@ -446,7 +442,7 @@ class TurnRun:
             ),
         )
         await self._cart_changed(Cart.model_validate(cart))
-        await self._say("I cleared the cart. Tell me what to add.")
+        await self._line("cleared")
 
     # The model's turn.
 
@@ -470,16 +466,17 @@ class TurnRun:
         self.reading = await read(
             ask, self.words, asked, self.commerce.clock(), before if answering else None
         )
+        if self.reading.language:  # A message too short to tell keeps the one before.
+            self.genie.language[key] = self.reading.language
+            self.genie.language.move_to_end(key)
+            while len(self.genie.language) > CONVERSATIONS:
+                self.genie.language.popitem(last=False)
         if unlisted := self.reading.unlisted_allergy:
-            await self._say(
-                f'I do not recognise "{unlisted}" as an allergen. Which one do you mean?'
-            )
+            await self._line("unknown_allergy", food=unlisted)
             self._remember(key, history)
             return
         if self.reading.timing == "unclear":
-            await self._say(
-                'I need the day and the time, for example "tomorrow 8 pm". When should I place it?'
-            )
+            await self._line("ask_time")
             self._remember(key, history)
             return
         if self.reading.order_at:
@@ -489,16 +486,23 @@ class TurnRun:
                 self.genie.order_at.popitem(last=False)
         elif self.reading.timing == "now":
             self.genie.order_at.pop(key, None)
+        # Only a message that asks nothing else is answered here. An order, a cancellation or
+        # a stated allergy goes the usual way, so nothing the person said is dropped.
+        other = self.reading.wants_cart_change or self.reading.wants_cancel
+        if self.reading.asks_address and not other and not self.reading.excluded_allergens:
+            await self._say_address()
+            # The model reads the history, so the address itself is not kept in it.
+            self._remember(key, history, said="(The app showed the saved delivery address.)")
+            return
         self.may_change = self.reading.wants_cart_change or answering
         limits = self.limits = self.reading.limits()
         async with self._connected():
             assert self.tools
             profile, cart = await asyncio.gather(self.tools.call("get_profile", {}), self._cart())
             cart = await self._save_limits(cart)
-            budget = self.reading.budget_words() if self.may_change else None
-            if noted := noted_line(
-                limits, budget, self.reading.order_at
-            ):  # Said back, so a wrong reading is seen.
+            budget = self.reading.budget() if self.may_change else None
+            # Said back, so a wrong reading is seen.
+            if noted := noted_line(limits, budget, self.reading.order_at, self.language):
                 await self._say(noted)
                 self.new_paragraph = True
             self.city = profile["city"]
@@ -508,6 +512,7 @@ class TurnRun:
                 "cart": cart.model_dump(mode="json"),
                 "limits_in_this_message": limits.model_dump(mode="json", exclude_none=True),
                 "may_change_cart": self.may_change,
+                "reply_language": self.language,
             }
             wanted = self.reading.portions or 1
             if wanted > 1:  # So that the suggestions fit the budget at that quantity.
@@ -528,13 +533,24 @@ class TurnRun:
         while len(self.genie.known) > CONVERSATIONS:
             self.genie.known.popitem(last=False)
 
-    def _remember(self, key: tuple[str, str], history: list[Message]) -> None:
+    async def _say_address(self) -> None:
+        """Read by code and written to the person's own screen. The model never sees it."""
+        try:
+            address = await self._address()
+        except DomainError:
+            await self._line("no_address")
+            return
+        await self._line("address", **address.model_dump())
+
+    def _remember(
+        self, key: tuple[str, str], history: list[Message], said: str | None = None
+    ) -> None:
         """Keep this exchange, also when code asked the question: its answer needs it."""
         self.genie.history[key] = [
             *history,
             {"role": "user", "content": self.words},
             *self._shown(),
-            {"role": "assistant", "content": self.result["text"]},
+            {"role": "assistant", "content": said or self.result["text"]},
         ][-HISTORY_MESSAGES:]
         self.genie.history.move_to_end(key)
         while len(self.genie.history) > CONVERSATIONS:
@@ -645,12 +661,12 @@ class TurnRun:
                 )
             if "review" in self.result:  # Nothing left for the model to add or claim.
                 review = ReviewRequired.model_validate(self.result["review"])
-                await self._say(review_line(review.cart, review.order_at))
+                await self._say(review_line(review.cart, review.order_at, self.language))
                 return
             shown_only = all(call.name == "show_recommendations" for call in reply.tool_calls)
             if reply.text.strip() and shown_only and self.shown:
                 return  # The answer is already written. Another round would repeat it.
-        await self._say("I could not finish that. Please ask again with fewer steps.")
+        await self._line("unfinished")
 
     async def _dispatch(self, call: ToolCall) -> dict[str, Any]:
         label = LABELS.get(call.name)
