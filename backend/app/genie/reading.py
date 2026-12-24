@@ -9,16 +9,17 @@ from collections.abc import Awaitable, Callable
 from datetime import datetime
 from typing import Annotated, Any, Literal, Self
 
-from pydantic import AwareDatetime, Field, ValidationError, model_validator
+from pydantic import AwareDatetime, Field, ValidationError, field_validator, model_validator
 
 from app.connectors.llm import Completion, LlmError, Message
-from app.core.contracts import Allergen, Constraints, Diet, Strict
+from app.core.contracts import Allergen, Constraints, Diet, Strict, Term
 from app.genie.replies import INDIA, LANGUAGES, Language
 
 Ask = Callable[[list[Message], list[dict[str, Any]], dict[str, Any]], Awaitable[Completion]]
 
 _NAME = "read_message"
 _NOT_SAID: tuple[Any, ...] = (None, "", "null", "None", "none", 0, [])
+TASTES = 5  # Likes, and dislikes, taken from one message.
 
 
 class Reading(Strict):
@@ -35,6 +36,19 @@ class Reading(Strict):
     order_at: AwareDatetime | None = None
     language: Language | None = None
     asks_address: bool = False
+    wants_forget: bool = False
+    likes: list[Term] = []
+    dislikes: list[Term] = []
+
+    @field_validator("likes", "dislikes", mode="before")
+    @classmethod
+    def _kept(cls, said: object) -> object:
+        """The first five terms that fit. A taste is optional: one that does not fit is
+        left out, and the order in the same message is still read."""
+        if not isinstance(said, list):
+            return said
+        fit = [x for x in said if isinstance(x, str) and 0 < len(x.strip()) <= 40]
+        return fit[:TASTES]
 
     @model_validator(mode="after")
     def a_later_order_needs_its_time(self) -> Self:
@@ -77,12 +91,19 @@ any script. Never answer the person.
   swap, check out or review the order. False for a question, a greeting, or a request for
   ideas ("suggest", "show", "what is good").
 - wants_cancel: true only when the person asks to cancel an order.
+- wants_forget: true only when the person asks Genie to forget a like or dislike it
+  remembers ("forget that I dislike mushroom", "mushroom wali baat bhool jao"). What they
+  ask to forget goes in neither likes nor dislikes.
 - excluded_allergens: every listed allergen the person says to avoid or is allergic to.
   Milk or lactose means dairy. Wheat means gluten. Prawn, shrimp or crab means
   shellfish. Almond, cashew, walnut or pistachio means tree_nut. Groundnut means peanut.
 - unlisted_allergy: the food, in the person's words, when they state an allergy that is not
   in the list (for example sesame or mushroom), or say only "nuts" without saying which.
   A plain dislike ("no onion") is not an allergy: leave it out.
+- likes, dislikes: a food, ingredient, taste or cuisine the person says they enjoy or do not
+  enjoy in general ("I love paneer", "mujhe mushroom pasand nahi"), as one short term in
+  English letters, lower case, singular. A choice for this order only ("add paneer tikka",
+  "no onion this time") is neither. An allergy goes in the allergy fields and not here.
 - diet: only when the person states a diet for this order.
 - budget_rupees: the most the whole order may cost, as a number in rupees. Words count:
   "three hundred" and "तीन सौ" are 300. The price of one dish is not a budget.
@@ -101,6 +122,11 @@ any script. Never answer the person.
   tomorrow. "30 minute baad" means 30 minutes after now. Never guess a missing part."""
 
 _ALLERGENS = [a.value for a in Allergen]
+_TASTES = {
+    "type": "array",
+    "items": {"type": "string", "maxLength": 40},
+    "maxItems": TASTES,
+}
 READ_TOOL: dict[str, Any] = {
     "type": "function",
     "function": {
@@ -125,6 +151,9 @@ READ_TOOL: dict[str, Any] = {
                 "order_at": {"type": "string"},
                 "language": {"type": "string", "enum": list(LANGUAGES)},
                 "asks_address": {"type": "boolean"},
+                "wants_forget": {"type": "boolean"},
+                "likes": _TASTES,
+                "dislikes": _TASTES,
             },
             "required": ["wants_cart_change"],
             "additionalProperties": False,

@@ -4,6 +4,7 @@ The reader names the language of the message. Nothing here reads the person's wo
 language is one more entry in each line, and no rule changes.
 """
 
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Any, Literal, get_args
 from zoneinfo import ZoneInfo
@@ -95,6 +96,29 @@ LINES: dict[str, dict[Language, str]] = {
         "within {minutes} minutes", "{minutes} minute ke andar", "{minutes} मिनट के अंदर"
     ),
     "order_on": _line("to be ordered on {at}", "{at} ko order hoga", "{at} को ऑर्डर होगा"),
+    "remember_like": _line(
+        "I will remember you like {term}",
+        "yaad rahega ki aapko {term} pasand hai",
+        "याद रहेगा कि आपको {term} पसंद है",
+    ),
+    "remember_dislike": _line(
+        "I will remember you do not like {term}",
+        "yaad rahega ki aapko {term} pasand nahi",
+        "याद रहेगा कि आपको {term} पसंद नहीं",
+    ),
+    "why_match": _line(
+        "Matches your request.", "Aapki request se match karta hai.", "आपकी मांग से मेल खाता है।"
+    ),
+    "why_usual": _line(
+        "You have ordered this {times} times.",
+        "Aapne yeh {times} baar order kiya hai.",
+        "आपने यह {times} बार ऑर्डर किया है।",
+    ),
+    "why_like": _line(
+        "You said you like {term}.",
+        "Aapne kaha tha aapko {term} pasand hai.",
+        "आपने कहा था आपको {term} पसंद है।",
+    ),
 }
 
 ALLERGENS_HI = {
@@ -129,8 +153,11 @@ def noted_line(
     budget: tuple[int, bool] | None,
     order_at: datetime | None = None,
     language: Language = "en",
+    likes: Sequence[str] = (),
+    dislikes: Sequence[str] = (),
 ) -> str | None:
-    """The limits the app now enforces, in fixed words, so the person can correct them.
+    """The limits the app now enforces and the tastes it saved, in fixed words, so the person
+    can correct them.
     `budget` is the amount in paise and whether the order must stay under it."""
     parts = [
         say(
@@ -149,6 +176,8 @@ def noted_line(
         parts.append(say("within", language, minutes=limits.max_eta_minutes))
     if order_at:
         parts.append(say("order_on", language, at=said_time(order_at)))
+    parts += [say("remember_like", language, term=t) for t in likes]
+    parts += [say("remember_dislike", language, term=t) for t in dislikes]
     return say("noted", language, parts=", ".join(parts)) if parts else None
 
 

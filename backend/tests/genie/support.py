@@ -116,8 +116,8 @@ def payloads(events, kind: str) -> list[dict[str, Any]]:
 
 
 @asynccontextmanager
-async def chatting(database_url, owner_engine, profile=None):
-    async with running_app(database_url, owner_engine) as (app, http):
+async def chatting(database_url, owner_engine, profile=None, **settings):
+    async with running_app(database_url, owner_engine, **settings) as (app, http):
         app.state.commerce.clock = Clock()
         llm = ScriptedLlm()
 
