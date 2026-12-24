@@ -2,6 +2,7 @@ import { useImperativeHandle, useEffect, useRef, useState } from "react";
 import { Api, Failure, message } from "@/lib/api";
 import type {
   Cart,
+  Memory,
   ProfileView,
   ReviewRequired,
   ReplacementRequired,
@@ -14,7 +15,7 @@ import type {
 } from "@/lib/generated/contracts";
 import { Button } from "@/components/ui/button";
 import { Composer } from "./Composer";
-import { saveLanguage, useGreeting } from "./greeting";
+import { saveLanguage, useGreeting, usualStarter } from "./greeting";
 import { hush, speak } from "../voice/speak";
 import { Transcript, type Exchange } from "./Transcript";
 import { Receipt, ReviewCard } from "../checkout/ReviewCard";
@@ -40,6 +41,7 @@ type Props = {
   reviewControl: React.Ref<() => void>;
   voice?: boolean;
   speech?: boolean; // The server reads replies in a natural voice.
+  memory?: boolean; // The server remembers what this person usually orders.
 };
 type Phase =
   "idle" | "submitting" | "streaming" | "reconciling" | "pending" | "terminal";
@@ -68,10 +70,13 @@ export function Conversation({
   reviewControl,
   voice,
   speech,
+  memory,
 }: Props) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [history, setHistory] = useState<Exchange[]>([]);
   const greeting = useGreeting();
+  const [remembered, setRemembered] = useState<Memory>();
+  const empty = !history.length;
   const [review, setReview] = useState<ReviewRequired>();
   const [offer, setOffer] = useState<ReplacementRequired>();
   const [receipt, setReceipt] = useState<Order>();
@@ -96,6 +101,11 @@ export function Conversation({
       .find((c) => c.restaurant.restaurant_id === id);
     return card?.restaurant.name ?? "the other restaurant";
   }
+  useEffect(() => {
+    if (!memory || !empty) return;
+    // Without it the chat only lacks one starter.
+    api.request<Memory>("/memory").then(setRemembered, () => {});
+  }, [api, memory, empty]);
   // Signing out or leaving the chat stops the voice.
   useEffect(() => hush, []);
   useEffect(() => {
@@ -323,7 +333,7 @@ export function Conversation({
             el.scrollHeight - el.scrollTop - el.clientHeight < 64;
         }}
       >
-        {!history.length && (
+        {empty && (
           <div className="hero">
             <p className="where">
               {profile.city} · {greeting.simulated}
@@ -451,7 +461,8 @@ export function Conversation({
       <Composer
         send={(text, spoken) => void send(text, undefined, spoken)}
         disabled={blocked}
-        starters={!history.length}
+        starters={empty}
+        usual={remembered && usualStarter(remembered, greeting)}
         voice={voice ? api : undefined}
       />
       <MascotDock

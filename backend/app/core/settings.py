@@ -70,6 +70,7 @@ class Settings(BaseSettings):
     stt_language: str = "multi"
     enable_voice: bool = False
     enable_meal_scheduling: bool = False
+    enable_preference_memory: bool = False
     tts_base_url: str | None = None
     tts_api_key: SecretStr | None = None
     # The model names the voice too, for example aura-2-thalia-en.

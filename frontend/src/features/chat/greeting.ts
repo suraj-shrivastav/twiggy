@@ -1,14 +1,22 @@
 import { useSyncExternalStore } from "react";
-import type { Done } from "@/lib/generated/contracts";
+import type { Done, Memory } from "@/lib/generated/contracts";
 
 // The words on the empty chat, in the way the person last wrote to Genie. Genie
 // names that language at the end of each turn; nothing here reads the words.
 type Language = NonNullable<Done["language"]>;
-type Greeting = {
+type Meal = Memory["meal_now"];
+export type Greeting = {
   title: string;
   simulated: string;
   about: string;
   starters: string[];
+  usual: (meal: Meal, dishes: string) => string;
+};
+const MEALS_HI: Record<Meal, string> = {
+  breakfast: "नाश्ता",
+  lunch: "लंच",
+  snack: "स्नैक",
+  dinner: "डिनर",
 };
 export const GREETINGS: Record<Language, Greeting> = {
   en: {
@@ -21,6 +29,7 @@ export const GREETINGS: Record<Language, Greeting> = {
       "Lunch within 30 minutes",
       "Help me choose dinner",
     ],
+    usual: (meal, dishes) => `My usual ${meal}: ${dishes}`,
   },
   hinglish: {
     title: "Aaj kya khane ka mann hai?",
@@ -32,6 +41,7 @@ export const GREETINGS: Record<Language, Greeting> = {
       "30 minute mein lunch",
       "Dinner chunne mein madad karo",
     ],
+    usual: (meal, dishes) => `Mera usual ${meal}: ${dishes}`,
   },
   hi: {
     title: "आज क्या खाने का मन है?",
@@ -39,8 +49,22 @@ export const GREETINGS: Record<Language, Greeting> = {
     about:
       "Genie को बताइए क्या खाना है। यह मेन्यू खोजता है, आपकी डाइट और बजट का ध्यान रखता है, और आपकी मंज़ूरी के बाद ही ऑर्डर करता है।",
     starters: ["₹300 के अंदर कुछ तीखा", "30 मिनट में लंच", "डिनर चुनने में मदद करो"],
+    usual: (meal, dishes) => `मेरा रोज़ का ${MEALS_HI[meal]}: ${dishes}`,
   },
 };
+// The usual order of this meal time as a message the person can send. The server names
+// the meal time; nothing here reads the clock.
+export function usualStarter(
+  memory: Memory,
+  greeting: Greeting,
+): string | null {
+  const habit = memory.habits.meals.find((m) => m.meal === memory.meal_now);
+  if (!habit?.usual.length) return null;
+  return greeting.usual(
+    memory.meal_now,
+    habit.usual.map((d) => d.name).join(", "),
+  );
+}
 const KEY = "twiggy-language";
 // Kept for this page even where the browser refuses storage.
 let current: string | undefined;

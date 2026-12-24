@@ -132,3 +132,10 @@ async def test_the_language_and_an_address_question_are_read() -> None:
 async def test_a_message_too_short_to_tell_names_no_language() -> None:
     reading = await read(Reader({}), "2", "How many?")
     assert reading.language is None and not reading.asks_address
+
+
+def test_a_long_list_of_tastes_is_trimmed_and_the_rest_of_the_message_is_kept() -> None:
+    read = Reading.model_validate(
+        {"likes": [f"dish {n}" for n in range(8)] + ["x" * 41], "wants_cart_change": True}
+    )
+    assert read.likes == [f"dish {n}" for n in range(5)] and read.wants_cart_change

@@ -37,6 +37,7 @@ GENIE_TABLES = {
     "approval_prompts",
     "recommendation_sets",
     "recommendation_items",
+    "preferences",
 }
 
 

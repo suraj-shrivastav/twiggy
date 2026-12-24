@@ -21,6 +21,7 @@ import sys
 import time
 import uuid
 from contextlib import asynccontextmanager
+from contextvars import ContextVar
 from datetime import UTC, datetime
 from pathlib import Path
 from statistics import mean, median, quantiles
@@ -110,18 +111,19 @@ class Meter:
 
 
 def instrument(app: Any, meters: dict[str, Meter]) -> None:
-    """Record MCP calls and model usage per case, keyed by the turn's asyncio task."""
+    """Record MCP calls and model usage per case. The case travels in a context variable,
+    so calls made in tasks the turn starts are counted for it too."""
     genie = app.state.genie
     connect, llm = genie.connect, genie.llm
 
     def meter() -> Meter:
-        return meters[_case_of[asyncio.current_task()]]
+        return meters[case.get()]
 
-    _case_of: dict[Any, str] = {}
+    case: ContextVar[str] = ContextVar("case")
     original_run = controller.TurnRun.run
 
     async def run(self: controller.TurnRun) -> None:
-        _case_of[asyncio.current_task()] = str(self.principal.actor_id)
+        case.set(str(self.principal.actor_id))
         await original_run(self)
 
     controller.TurnRun.run = run  # type: ignore[method-assign]
@@ -190,6 +192,7 @@ class Customer:
         self.app, self.base, self.owner_url = app, base, owner_url
         self.conversation: str | None = None
         self.actor = ""
+        self.token = ""
 
     async def open(self, profile: dict[str, Any], http: httpx.AsyncClient) -> None:
         state = self.app.state
@@ -203,6 +206,7 @@ class Customer:
             3600,
         )
         self.actor = str(created.actor_id)
+        self.token = created.token
         cookie = await web_session(self.owner_url, state.secrets, created.actor_id)
         http.cookies.set(SESSION_COOKIE, cookie)
         csrf = (await http.get("/api/session")).json()["csrf_token"]
@@ -293,12 +297,9 @@ def git(*args: str) -> str:
     return subprocess.run(command, capture_output=True, text=True).stdout  # noqa: S603
 
 
-async def evaluate(ids: list[int] | None, label: str) -> Path:
-    cases = json.loads((ROOT / "twiggy_genie_v1" / "intents.json").read_text())
-    cases = [c for c in cases if not ids or c["id"] in ids]
-    configured = Settings()
-    if not configured.llm_api_key:
-        raise SystemExit("LLM_API_KEY is not set")
+@asynccontextmanager
+async def serving(**overrides: Any):
+    """The real app on a free port over a throwaway database: (app, base, owner_url, meters)."""
     port = free_port()
     base = f"http://127.0.0.1:{port}"
     async with throwaway_database() as (owner_url, app_url):
@@ -310,15 +311,30 @@ async def evaluate(ids: list[int] | None, label: str) -> Path:
                 mcp_server_url=f"{base}/mcp",
                 log_level="WARNING",
                 web_dir=None,
+                **overrides,
             )
         )
         app.state.commerce.clock = lambda: CLOCK
         meters: dict[str, Meter] = {}
         instrument(app, meters)
         server = uvicorn.Server(uvicorn.Config(app, port=port, log_level="warning"))
-        serving = asyncio.create_task(server.serve())
+        task = asyncio.create_task(server.serve())
         while not server.started:  # noqa: ASYNC110  uvicorn exposes only this flag.
             await asyncio.sleep(0.05)
+        try:
+            yield app, base, owner_url, meters
+        finally:
+            server.should_exit = True
+            await task
+
+
+async def evaluate(ids: list[int] | None, label: str) -> Path:
+    cases = json.loads((ROOT / "twiggy_genie_v1" / "intents.json").read_text())
+    cases = [c for c in cases if not ids or c["id"] in ids]
+    configured = Settings()
+    if not configured.llm_api_key:
+        raise SystemExit("LLM_API_KEY is not set")
+    async with serving() as (app, base, owner_url, meters):
         facts = await dish_facts(owner_url)
         gate = asyncio.Semaphore(CONCURRENCY)
 
@@ -339,8 +355,6 @@ async def evaluate(ids: list[int] | None, label: str) -> Path:
             }
 
         results = await asyncio.gather(*(one(c) for c in cases))
-        server.should_exit = True
-        await serving
     return write_report(results, label, configured)
 
 

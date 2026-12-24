@@ -7,6 +7,7 @@ import type {
   SessionState,
 } from "@/lib/generated/contracts";
 import { AuthForm } from "@/features/account/AuthForm";
+import { MemoryPanel } from "@/features/account/MemoryPanel";
 import { ProfileForm } from "@/features/account/ProfileForm";
 import { TokenPanel } from "@/features/account/TokenPanel";
 import { Workspace } from "@/features/Workspace";
@@ -199,6 +200,7 @@ export default function Page() {
   const settings = (
     <>
       <ProfileForm api={api} profile={profile} saved={saved} />
+      {session.features.memory === true && <MemoryPanel api={api} />}
       <TokenPanel api={api} />
       <Button variant="ghost" onClick={logout}>
         Sign out
@@ -218,6 +220,7 @@ export default function Page() {
           notice={notice}
           voice={session.features.voice === true}
           speech={session.features.speech === true}
+          memory={session.features.memory === true}
         />
       </>
     );

@@ -796,6 +796,40 @@
         "title": "DishFilters",
         "type": "object"
       },
+      "DishHabit": {
+        "additionalProperties": false,
+        "properties": {
+          "dish_id": {
+            "title": "Dish Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "restaurant_name": {
+            "title": "Restaurant Name",
+            "type": "string"
+          },
+          "times": {
+            "title": "Times",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dish_id",
+          "name",
+          "restaurant_name",
+          "quantity",
+          "times"
+        ],
+        "title": "DishHabit",
+        "type": "object"
+      },
       "Done": {
         "additionalProperties": false,
         "properties": {
@@ -1044,6 +1078,28 @@
         "title": "GetProfileInput",
         "type": "object"
       },
+      "Habits": {
+        "additionalProperties": false,
+        "properties": {
+          "meals": {
+            "items": {
+              "$ref": "#/components/schemas/MealHabit"
+            },
+            "title": "Meals",
+            "type": "array"
+          },
+          "orders_counted": {
+            "title": "Orders Counted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "orders_counted",
+          "meals"
+        ],
+        "title": "Habits",
+        "type": "object"
+      },
       "IssuedToken": {
         "additionalProperties": false,
         "properties": {
@@ -1152,6 +1208,87 @@
           "next_cursor"
         ],
         "title": "ListOrdersResult",
+        "type": "object"
+      },
+      "Meal": {
+        "enum": [
+          "breakfast",
+          "lunch",
+          "snack",
+          "dinner"
+        ],
+        "title": "Meal",
+        "type": "string"
+      },
+      "MealHabit": {
+        "additionalProperties": false,
+        "properties": {
+          "last": {
+            "items": {
+              "$ref": "#/components/schemas/DishHabit"
+            },
+            "title": "Last",
+            "type": "array"
+          },
+          "meal": {
+            "$ref": "#/components/schemas/Meal"
+          },
+          "orders": {
+            "title": "Orders",
+            "type": "integer"
+          },
+          "usual": {
+            "items": {
+              "$ref": "#/components/schemas/DishHabit"
+            },
+            "title": "Usual",
+            "type": "array"
+          },
+          "usual_spend_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usual Spend Paise"
+          }
+        },
+        "required": [
+          "meal",
+          "orders",
+          "usual",
+          "last",
+          "usual_spend_paise"
+        ],
+        "title": "MealHabit",
+        "type": "object"
+      },
+      "Memory": {
+        "additionalProperties": false,
+        "properties": {
+          "habits": {
+            "$ref": "#/components/schemas/Habits"
+          },
+          "meal_now": {
+            "$ref": "#/components/schemas/Meal"
+          },
+          "preferences": {
+            "items": {
+              "$ref": "#/components/schemas/Preference"
+            },
+            "title": "Preferences",
+            "type": "array"
+          }
+        },
+        "required": [
+          "meal_now",
+          "habits",
+          "preferences"
+        ],
+        "title": "Memory",
         "type": "object"
       },
       "Nothing": {
@@ -1539,6 +1676,34 @@
         ],
         "title": "PlaceOrderResult",
         "type": "object"
+      },
+      "Preference": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/PreferenceKind"
+          },
+          "term": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Term",
+            "type": "string"
+          }
+        },
+        "required": [
+          "term",
+          "kind"
+        ],
+        "title": "Preference",
+        "type": "object"
+      },
+      "PreferenceKind": {
+        "enum": [
+          "like",
+          "dislike"
+        ],
+        "title": "PreferenceKind",
+        "type": "string"
       },
       "PreviewOrderInput": {
         "additionalProperties": false,
@@ -5013,6 +5178,97 @@
         ]
       }
     },
+    "/api/memory": {
+      "get": {
+        "operationId": "get_memory_api_memory_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Memory"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get Memory",
+        "tags": [
+          "profile"
+        ]
+      }
+    },
     "/api/orders": {
       "get": {
         "operationId": "history_api_orders_get",
@@ -5353,6 +5609,110 @@
         "summary": "Cancel",
         "tags": [
           "orders"
+        ]
+      }
+    },
+    "/api/preferences": {
+      "delete": {
+        "operationId": "forget_preference_api_preferences_delete",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "term",
+            "required": true,
+            "schema": {
+              "maxLength": 40,
+              "minLength": 1,
+              "title": "Term",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Memory"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Forget Preference",
+        "tags": [
+          "profile"
         ]
       }
     },

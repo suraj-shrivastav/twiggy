@@ -4,7 +4,7 @@ from typing import Any
 
 from app.core.contracts import SEARCH_DESCRIPTION, TOOL_SCHEMAS
 
-PROMPT_REVISION = "genie-11"
+PROMPT_REVISION = "genie-12"
 
 SYSTEM = """You are Genie, the food ordering assistant of Twiggy. Delivery is simulated.
 
@@ -34,6 +34,16 @@ SYSTEM = """You are Genie, the food ordering assistant of Twiggy. Delivery is si
 - Money in tool results is in paise. Show rupees.
 - Call tools without writing anything first. After the tools, write only your answer to the
   person: no plans, notes or JSON.
+- Current state may have "memory": what this person ordered before and said they like or
+  dislike. "usual" is an order: a restaurant and its dishes with quantities. When they ask
+  for food without naming a dish, or ask for "my usual", search for those dishes at that
+  restaurant and show them first. When they ask to order their usual, add every dish of it
+  that the search returned, in its quantity, and say which dish is not available today. If
+  only last_order is given, call it their last order, not their usual. Prefer dishes that
+  fit a like and put dishes that fit a dislike last. Order only when they ask to order.
+  Memory never overrides a limit, and a dislike is not an allergy.
+- When the person asks to forget a like or dislike, call forget_preference with that term
+  as memory lists it, then tell them it is forgotten. Never call it otherwise.
 - Reply briefly in the language that reply_language in Current state names. "en": English.
   "hinglish": Hindi written in Roman letters, mixed with English food words, the way the
   person writes. "hi": Hindi in Devanagari script. Keep dish and restaurant names exactly
@@ -113,7 +123,25 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     ),  # fmt: skip
     _tool(
         "show_recommendations",
-        "Show dish cards for dishes returned by a search or menu in this turn, best first.",
-        _object({"dish_ids": {"type": "array", "items": _ID, "maxItems": 5}}, "dish_ids"),
+        "Show dish cards for dishes returned by a search or menu in this turn, best first. "
+        "In 'liked', name the saved like a dish was chosen for, if any.",
+        _object(
+            {
+                "dish_ids": {"type": "array", "items": _ID, "maxItems": 5},
+                "liked": {
+                    "type": "array",
+                    "items": _object(
+                        {"dish_id": _ID, "term": {"type": "string"}}, "dish_id", "term"
+                    ),
+                },
+            },
+            "dish_ids",
+        ),
+    ),
+    _tool(
+        "forget_preference",
+        "Forget one saved like or dislike that the person asked to forget. 'term' is one of "
+        "memory.likes or memory.dislikes, exactly as written there.",
+        _object({"term": {"type": "string"}}, "term"),
     ),
 ]

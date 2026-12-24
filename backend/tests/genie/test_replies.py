@@ -101,3 +101,13 @@ def test_the_review_line_names_every_dish_its_count_and_the_total() -> None:
         "आपका ऑर्डर है 1 Dal Makhani, कुल ₹228, Friday 25 December, 8:00 pm को ऑर्डर होगा। "
         'शेड्यूल करने के लिए "कन्फर्म" बोलिए या Approve दबाइए।'
     )
+
+
+def test_what_is_remembered_is_said_back_in_the_persons_language() -> None:
+    said = noted_line(Constraints(), None, likes=["paneer"], dislikes=["mushroom"])
+    assert said == (
+        "Noted: I will remember you like paneer, I will remember you do not like mushroom."
+    )
+    assert noted_line(Constraints(), None, None, "hinglish", dislikes=["mushroom"]) == (
+        "Note kar liya: yaad rahega ki aapko mushroom pasand nahi."
+    )

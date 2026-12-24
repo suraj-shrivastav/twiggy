@@ -4,7 +4,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Annotated, Any, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 MAX_PAISE = 10**12
 MAX_QUANTITY = 1000
@@ -348,6 +348,55 @@ class ProfileSummary(Strict):
     allergens: list[Allergen]
     default_budget_paise: int
     has_delivery_address: bool
+
+
+class Meal(StrEnum):
+    BREAKFAST = "breakfast"
+    LUNCH = "lunch"
+    SNACK = "snack"
+    DINNER = "dinner"
+
+
+class PreferenceKind(StrEnum):
+    LIKE = "like"
+    DISLIKE = "dislike"
+
+
+Term = Annotated[
+    str, StringConstraints(strip_whitespace=True, to_lower=True, min_length=1, max_length=40)
+]
+
+
+class Preference(Strict):
+    term: Term
+    kind: PreferenceKind
+
+
+class DishHabit(Strict):
+    dish_id: str
+    name: str
+    restaurant_name: str
+    quantity: int
+    times: int  # Orders that held the dish, at any time of day.
+
+
+class MealHabit(Strict):
+    meal: Meal
+    orders: int
+    usual: list[DishHabit]  # One restaurant's dishes. Empty when nothing repeats.
+    last: list[DishHabit]  # The dishes of the latest order.
+    usual_spend_paise: int | None
+
+
+class Habits(Strict):
+    orders_counted: int
+    meals: list[MealHabit]
+
+
+class Memory(Strict):
+    meal_now: Meal  # So that every reader agrees on which meal time it is.
+    habits: Habits
+    preferences: list[Preference]
 
 
 class ListOrdersInput(Strict):

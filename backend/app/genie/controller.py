@@ -48,10 +48,12 @@ from app.core.contracts import (
     DishFilters,
     ErrorBody,
     ErrorCode,
+    Memory,
     Order,
     PlaceOrderInput,
     PreviewOrderInput,
     Restaurant,
+    Term,
     TrackOrderInput,
     UpdateCartInput,
     ViewCartInput,
@@ -63,6 +65,7 @@ from app.core.telemetry import event
 from app.core.tokens import Principal, issue_delegated
 from app.core.turns import Turn, TurnStore
 from app.db.session import Role
+from app.genie import taste
 from app.genie.approval import is_affirmative
 from app.genie.prompts import PROMPT_REVISION, SYSTEM, TOOL_DEFINITIONS
 from app.genie.reading import Reading, read
@@ -92,6 +95,7 @@ LABELS = {
     "request_review": "Preparing the review",
     "cancel_order": "Cancelling the order",
     "show_recommendations": "Choosing suggestions",
+    "forget_preference": "Updating what Genie remembers",
 }
 _UNAVAILABLE = ErrorBody(
     code=ErrorCode.TEMPORARILY_UNAVAILABLE, message="Genie is temporarily unavailable."
@@ -168,6 +172,23 @@ def _refusal(code: str, message: str) -> dict[str, Any]:
     return {"error": {"code": code, "message": message}}
 
 
+# What the model sends to a tool of ours, read into a type before use.
+
+
+class Liked(BaseModel):
+    dish_id: str
+    term: str
+
+
+class Shown(BaseModel):
+    dish_ids: list[str]
+    liked: list[Liked] = []
+
+
+class Forgotten(BaseModel):
+    term: Term
+
+
 class Genie:
     """What outlives a turn. Tests replace `llm` and `connect`."""
 
@@ -226,6 +247,7 @@ class TurnRun:
         self.unsure: set[str] = set()  # Found by a loose match: ask before adding.
         self.limits = Constraints()
         self.reading = Reading()
+        self.memory: Memory | None = None  # None when switched off or not readable.
         self.seen: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {}
         self.writes = 0
         self.shown: list[str] = []
@@ -463,8 +485,9 @@ class TurnRun:
         # The reader gets the person's words and Genie's own question. Never tool data.
         asked = history[-1]["content"] if answering else None
         before = next((m["content"] for m in reversed(history) if m["role"] == "user"), None)
-        self.reading = await read(
-            ask, self.words, asked, self.commerce.clock(), before if answering else None
+        self.reading, _ = await asyncio.gather(
+            read(ask, self.words, asked, self.commerce.clock(), before if answering else None),
+            self._read_memory(),
         )
         if self.reading.language:  # A message too short to tell keeps the one before.
             self.genie.language[key] = self.reading.language
@@ -488,7 +511,7 @@ class TurnRun:
             self.genie.order_at.pop(key, None)
         # Only a message that asks nothing else is answered here. An order, a cancellation or
         # a stated allergy goes the usual way, so nothing the person said is dropped.
-        other = self.reading.wants_cart_change or self.reading.wants_cancel
+        other = self.reading.wants_cart_change or self.reading.wants_cancel or self._about_taste()
         if self.reading.asks_address and not other and not self.reading.excluded_allergens:
             await self._say_address()
             # The model reads the history, so the address itself is not kept in it.
@@ -502,7 +525,10 @@ class TurnRun:
             cart = await self._save_limits(cart)
             budget = self.reading.budget() if self.may_change else None
             # Said back, so a wrong reading is seen.
-            if noted := noted_line(limits, budget, self.reading.order_at, self.language):
+            likes, dislikes = await self._save_tastes()
+            if noted := noted_line(
+                limits, budget, self.reading.order_at, self.language, likes, dislikes
+            ):
                 await self._say(noted)
                 self.new_paragraph = True
             self.city = profile["city"]
@@ -514,6 +540,8 @@ class TurnRun:
                 "may_change_cart": self.may_change,
                 "reply_language": self.language,
             }
+            if self.memory:
+                state["memory"] = taste.for_model(self.memory)
             wanted = self.reading.portions or 1
             if wanted > 1:  # So that the suggestions fit the budget at that quantity.
                 left = max(cart.max_total_paise - cart.total_paise, 0)
@@ -532,6 +560,35 @@ class TurnRun:
         self.genie.known.move_to_end(key)
         while len(self.genie.known) > CONVERSATIONS:
             self.genie.known.popitem(last=False)
+
+    def _about_taste(self) -> bool:
+        """Whether the message states a like or dislike, or asks to forget one."""
+        said = self.reading
+        return self.genie.settings.enable_preference_memory and bool(
+            said.likes or said.dislikes or said.wants_forget
+        )
+
+    async def _read_memory(self) -> None:
+        """Habits and likes for this turn. A failure leaves the turn without them."""
+        if not self.genie.settings.enable_preference_memory:
+            return
+        try:
+            self.memory = await self.commerce.memory(self.principal)
+        except Exception as error:
+            event("memory_read_failed", reason=type(error).__name__)
+
+    async def _save_tastes(self) -> tuple[list[str], list[str]]:
+        """Save what the person just said they like. Returns only what was saved."""
+        likes, dislikes = self.reading.likes, self.reading.dislikes
+        if not self.genie.settings.enable_preference_memory or not (likes or dislikes):
+            return [], []
+        try:
+            await self.commerce.remember(self.principal, likes, dislikes)
+        except Exception as error:  # A lost wish must not break the order.
+            event("preference_save_failed", reason=type(error).__name__)
+            return [], []
+        await self._read_memory()
+        return likes, dislikes
 
     async def _say_address(self) -> None:
         """Read by code and written to the person's own screen. The model never sees it."""
@@ -703,7 +760,10 @@ class TurnRun:
             self.known |= dict.fromkeys(i["dish_id"] for o in orders for i in o["items"])
             return found
         if name == "show_recommendations":
-            return await self._recommend(arguments["dish_ids"])
+            shown = Shown.model_validate(arguments)
+            return await self._recommend(shown.dish_ids, shown.liked)
+        if name == "forget_preference":
+            return await self._forget(Forgotten.model_validate(arguments).term)
         if name == "cancel_order":
             if not self.reading.wants_cancel:
                 return _refusal("NOT_REQUESTED", "The person did not ask to cancel.")
@@ -807,19 +867,24 @@ class TurnRun:
         self.unsure.update(d["dish_id"] for m in near for d in m["matching_dishes"])
         return near
 
-    async def _recommend(self, dish_ids: list[str]) -> dict[str, Any]:
+    async def _recommend(self, dish_ids: list[str], liked: list[Liked]) -> dict[str, Any]:
         known = [self.seen[i] for i in dish_ids[:5] if i in self.seen]
-        cards = [
-            Recommendation(
-                restaurant=Restaurant.model_validate(restaurant),
-                dish=Dish.model_validate(dish),
-                rank=rank,
-                reason="Matches your request.",
+        chosen_for = {one.dish_id: one.term for one in liked}
+        cards: list[Recommendation] = []
+        for restaurant, dish in known:
+            if dish["availability"] != "AVAILABLE":
+                continue
+            key, values = taste.reason(
+                self.memory, dish["dish_id"], chosen_for.get(dish["dish_id"])
             )
-            for rank, (restaurant, dish) in enumerate(
-                (pair for pair in known if pair[1]["availability"] == "AVAILABLE"), start=1
+            cards.append(
+                Recommendation(
+                    restaurant=Restaurant.model_validate(restaurant),
+                    dish=Dish.model_validate(dish),
+                    rank=len(cards) + 1,
+                    reason=say(key, self.language, **values),
+                )
             )
-        ]
         if cards:
             await self.emit(
                 "recommendations",
@@ -827,6 +892,17 @@ class TurnRun:
             )
         self.shown = [card.dish.dish_id for card in cards]
         return {"shown": self.shown}
+
+    async def _forget(self, term: str) -> dict[str, Any]:
+        if not self.reading.wants_forget:
+            return _refusal("NOT_REQUESTED", "The person did not ask to forget anything.")
+        if self.memory is None or term not in {p.term for p in self.memory.preferences}:
+            return _refusal(
+                "NOT_FOUND", "That is not a saved like or dislike. Use a term from memory."
+            )
+        await self.commerce.forget(self.principal, term)
+        await self._read_memory()
+        return {"forgotten": term}
 
     async def _change(self, changes: list[dict[str, Any]]) -> dict[str, Any]:
         """The model names the dish and the kind of change. The sum is done here."""

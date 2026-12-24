@@ -115,6 +115,7 @@ async def _state(request: Request, session: WebSession) -> SessionState:
         features={
             "voice": request.app.state.transcriber is not None,
             "speech": request.app.state.speaker is not None,
+            "memory": request.app.state.settings.enable_preference_memory,
         },
     )
 

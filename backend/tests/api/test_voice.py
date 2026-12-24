@@ -57,6 +57,7 @@ async def test_a_recording_comes_back_as_text_and_is_not_logged(voice, capsys, c
     assert (await client.get("/api/session")).json()["features"] == {
         "voice": True,
         "speech": False,
+        "memory": False,
     }
 
 
@@ -112,6 +113,7 @@ async def test_voice_is_off_without_the_flag_and_every_setting(
         assert (await client.get("/api/session")).json()["features"] == {
             "voice": False,
             "speech": False,
+            "memory": False,
         }
 
 
@@ -172,6 +174,7 @@ async def test_a_reply_comes_back_as_sound_and_is_not_logged(speaking, capsys, c
     assert (await client.get("/api/session")).json()["features"] == {
         "voice": False,
         "speech": True,
+        "memory": False,
     }
 
 

@@ -36,6 +36,7 @@ export function Workspace({
   initialCart,
   voice,
   speech,
+  memory,
 }: {
   api: Api;
   profile: ProfileView;
@@ -44,6 +45,7 @@ export function Workspace({
   initialCart?: Promise<Cart>;
   voice?: boolean;
   speech?: boolean;
+  memory?: boolean;
 }) {
   const {
     cart,
@@ -235,6 +237,7 @@ export function Workspace({
           reviewControl={reviewControl}
           voice={voice}
           speech={speech}
+          memory={memory}
         />
       )}
       {!cart && (
