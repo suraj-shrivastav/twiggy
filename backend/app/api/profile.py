@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, FastAPI, Request
+from fastapi import APIRouter, FastAPI, Query, Request
 from pydantic import StringConstraints, model_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
@@ -19,7 +19,8 @@ from app.commerce.profile import (
     write_address,
     write_profile,
 )
-from app.core.contracts import Aliases, Allergen, City, Diet, ErrorCode, Paise, Strict
+from app.commerce.service import Commerce
+from app.core.contracts import Aliases, Allergen, City, Diet, ErrorCode, Memory, Paise, Strict
 from app.core.crypto import Secrets
 from app.core.errors import DomainError
 from app.core.tokens import gated, issue_external, list_external, revoke_external
@@ -177,6 +178,29 @@ async def put_profile(body: ProfileInput, request: Request, session: WritingSess
         profile = await profile_view(tx, request.app.state.secrets, actor)
     assert profile
     return profile
+
+
+def _memory_on(request: Request) -> Commerce:
+    if not request.app.state.settings.enable_preference_memory:
+        raise DomainError(ErrorCode.NOT_FOUND)
+    commerce: Commerce = request.app.state.commerce
+    return commerce
+
+
+@router.get("/memory")
+async def get_memory(request: Request, session: Session) -> Memory:
+    return await _memory_on(request).memory(session.principal)
+
+
+@router.delete("/preferences")
+async def forget_preference(
+    term: Annotated[str, Query(min_length=1, max_length=40)],
+    request: Request,
+    session: WritingSession,
+) -> Memory:
+    commerce = _memory_on(request)
+    await commerce.forget(session.principal, term)
+    return await commerce.memory(session.principal)
 
 
 @router.get("/mcp-tokens")

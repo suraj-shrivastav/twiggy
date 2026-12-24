@@ -125,6 +125,13 @@ export type DishFilters = {
   max_spice_level?: number | null;
   min_spice_level?: number | null;
 };
+export type DishHabit = {
+  dish_id: string;
+  name: string;
+  quantity: number;
+  restaurant_name: string;
+  times: number;
+};
 export type Done = {
   language?: "en" | "hinglish" | "hi" | null;
   state: "completed" | "failed";
@@ -208,6 +215,7 @@ export type GetMenuResult = {
   restaurant: Restaurant;
 };
 export type GetProfileInput = {};
+export type Habits = { meals: Array<MealHabit>; orders_counted: number };
 export type IssuedToken = { expires_at: string; id: string; token: string };
 export type ItemInput = { dish_id: string; quantity: number };
 export type ListOrdersInput = {
@@ -218,6 +226,20 @@ export type ListOrdersInput = {
 export type ListOrdersResult = {
   next_cursor: string | null;
   orders: Array<OrderSummary>;
+};
+export type Meal = "breakfast" | "lunch" | "snack" | "dinner";
+export const MealValues = ["breakfast", "lunch", "snack", "dinner"] as const;
+export type MealHabit = {
+  last: Array<DishHabit>;
+  meal: Meal;
+  orders: number;
+  usual: Array<DishHabit>;
+  usual_spend_paise: number | null;
+};
+export type Memory = {
+  habits: Habits;
+  meal_now: Meal;
+  preferences: Array<Preference>;
 };
 export type Nothing = {};
 export type Order = {
@@ -288,6 +310,9 @@ export type PlaceOrderResult = {
   outcome: "PLACED" | "HIGH_VALUE_CONFIRMATION_REQUIRED";
   total_paise?: number | null;
 };
+export type Preference = { kind: PreferenceKind; term: string };
+export type PreferenceKind = "like" | "dislike";
+export const PreferenceKindValues = ["like", "dislike"] as const;
 export type PreviewOrderInput = {
   cart_id?: string | null;
   idempotency_key?: string | null;
