@@ -6,7 +6,8 @@ from sqlalchemy import text
 from app.commerce.similar import DishQuery
 from app.connectors.embeddings import EmbeddingError
 from app.connectors.llm import LlmError
-from app.genie.controller import TurnRun
+from app.core.contracts import Cart
+from app.genie.controller import TurnRun, review_line
 from app.genie.prompts import TOOL_DEFINITIONS
 from tests.genie.support import (  # noqa: F401
     REAL_OFFERED,
@@ -172,8 +173,49 @@ async def test_the_reply_after_a_review_is_written_by_code(chat, owner_engine):
         events = await c.send("order this")
 
         said = "".join(t["text"] for t in payloads(events, "text_delta"))
-        assert said == "Please check the review and confirm it to place the order."
+        (review,) = payloads(events, "review_required")
+        (line,) = review["cart"]["items"]
+        assert said == review_line(Cart.model_validate(review["cart"]))
+        assert line["name"] in said and "Placed" not in said
         assert len(c.llm.seen) == 2
+
+
+def test_the_review_line_names_every_dish_its_count_and_the_total():
+    def cart(*items: tuple[str, int], total: int) -> Cart:
+        return Cart.model_validate(
+            {
+                "cart_id": "c1",
+                "cart_version": 2,
+                "restaurant_id": "R001",
+                "items": [
+                    {
+                        "dish_id": f"D{n}",
+                        "name": name,
+                        "quantity": quantity,
+                        "unit_price_paise": 100,
+                        "line_total_paise": 100 * quantity,
+                    }
+                    for n, (name, quantity) in enumerate(items)
+                ],
+                "subtotal_paise": total,
+                "fees_paise": 0,
+                "total_paise": total,
+                "eta_minutes": 30,
+                "constraints": {},
+                "max_total_paise": 500_000,
+                "blockers": [],
+            }
+        )
+
+    assert review_line(cart(("Dal Makhani", 1), total=22_800)) == (
+        'Your order is 1 Dal Makhani, total ₹228. Say "confirm" or tap Approve to place it.'
+    )
+    assert review_line(
+        cart(("Masala Dosa (Large)", 2), ("Rasmalai", 1), ("Idli Sambar", 3), total=45_650)
+    ) == (
+        "Your order is 2 Masala Dosa (Large), 1 Rasmalai and 3 Idli Sambar, total ₹456.50. "
+        'Say "confirm" or tap Approve to place it.'
+    )
 
 
 async def test_a_typed_yes_on_the_visible_review_places_one_order(chat, owner_engine):

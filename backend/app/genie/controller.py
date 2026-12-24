@@ -158,6 +158,16 @@ def _refusal(code: str, message: str) -> dict[str, Any]:
     return {"error": {"code": code, "message": message}}
 
 
+def review_line(cart: Cart) -> str:
+    """What the person is about to approve, in fixed words. It is shown and read aloud, so
+    the dishes, counts and total come from the cart and never from the model."""
+    dishes = [f"{item.quantity} {item.name}" for item in cart.items]
+    listed = " and ".join([", ".join(dishes[:-1]), dishes[-1]] if len(dishes) > 1 else dishes)
+    rupees, paise = divmod(cart.total_paise, 100)
+    total = f"₹{rupees:,}.{paise:02d}" if paise else f"₹{rupees:,}"
+    return f'Your order is {listed}, total {total}. Say "confirm" or tap Approve to place it.'
+
+
 class Genie:
     """What outlives a turn. Tests replace `llm` and `connect`."""
 
@@ -541,7 +551,7 @@ class TurnRun:
                     {"role": "tool", "tool_call_id": call.call_id, "content": json.dumps(output)}
                 )
             if "review" in self.result:  # Nothing left for the model to add or claim.
-                await self._say("Please check the review and confirm it to place the order.")
+                await self._say(review_line(Cart.model_validate(self.result["review"]["cart"])))
                 return
             shown_only = all(call.name == "show_recommendations" for call in reply.tool_calls)
             if reply.text.strip() and shown_only and self.shown:
