@@ -404,6 +404,7 @@ export type ReviewRequiredEvent = {
   turn_id: string;
   type: "review_required";
 };
+export type Said = { text: string };
 export type SearchRestaurantsInput = {
   city?: City | null;
   cuisine?: string | null;
@@ -426,6 +427,7 @@ export type SessionState = {
   profile_complete: boolean;
 };
 export type SignupResult = { verification_required: boolean };
+export type Speech = { speech_id: string };
 export type StreamError = { error: ErrorBody; recoverable: boolean };
 export type StreamErrorEvent = {
   conversation_id: string;

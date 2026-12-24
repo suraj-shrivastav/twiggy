@@ -54,7 +54,10 @@ async def test_a_recording_comes_back_as_text_and_is_not_logged(voice, capsys, c
     output = capsys.readouterr()
     logged = output.out + output.err + caplog.text
     assert "private words" not in logged and "private-audio" not in logged
-    assert (await client.get("/api/session")).json()["features"] == {"voice": True}
+    assert (await client.get("/api/session")).json()["features"] == {
+        "voice": True,
+        "speech": False,
+    }
 
 
 async def test_it_needs_a_session_and_the_csrf_token(voice):
@@ -106,4 +109,126 @@ async def test_voice_is_off_without_the_flag_and_every_setting(
     async with running_app(database_urls[1], owner_engine, **overrides) as (app, client):
         headers = await signed_in(app, client)
         assert (await client.post(PATH, content=b"a", headers=headers)).status_code == 404
-        assert (await client.get("/api/session")).json()["features"] == {"voice": False}
+        assert (await client.get("/api/session")).json()["features"] == {
+            "voice": False,
+            "speech": False,
+        }
+
+
+SPEECH = "/api/voice/speech"
+SPEAKS = {
+    "enable_voice": True,
+    "tts_api_key": "test-key",
+    "tts_base_url": "https://speech.test/v1",
+    "tts_model": "aura-2-thalia-en",
+}
+
+
+class FakeVoice:
+    def __init__(self) -> None:
+        self.said: list[str] = []
+        self.fails = False
+
+    async def stream(self, text: str):
+        self.said.append(text)
+        if self.fails:
+            raise SpeechError
+        yield b"mp3-"
+        yield b"bytes"
+
+    async def close(self) -> None:
+        pass
+
+
+@pytest.fixture
+async def speaking(database_urls, owner_engine):
+    async with running_app(database_urls[1], owner_engine, **SPEAKS) as (app, client):
+        app.state.speaker = voice = FakeVoice()
+        yield app, client, voice
+
+
+async def asked(client, headers, text="private reply") -> str:
+    """The words go up in a body. The address that comes back plays them once."""
+    response = await client.post(SPEECH, json={"text": text}, headers=headers)
+    assert response.status_code == 200, response.text
+    return f"{SPEECH}/{response.json()['speech_id']}"
+
+
+async def test_a_reply_comes_back_as_sound_and_is_not_logged(speaking, capsys, caplog):
+    app, client, voice = speaking
+    url = await asked(client, await register(app, client))
+    assert voice.said == []  # Nothing is bought until the page plays it.
+    response = await client.get(url)
+
+    assert response.status_code == 200, response.text
+    assert response.content == b"mp3-bytes"
+    assert response.headers["content-type"] == "audio/mpeg"
+    assert response.headers["cache-control"] == "no-store"
+    assert voice.said == ["private reply"]
+    assert "private" not in url
+    output = capsys.readouterr()
+    assert "private reply" not in output.out + output.err + caplog.text
+    # Reading replies aloud needs no microphone, so it is on without speech to text.
+    assert (await client.get("/api/session")).json()["features"] == {
+        "voice": False,
+        "speech": True,
+    }
+
+
+async def test_the_sound_plays_once_and_only_for_the_person_who_asked(speaking):
+    app, client, voice = speaking
+    url = await asked(client, await register(app, client))
+    await register(app, client, "someone-else@example.test")
+    assert (await client.get(url)).status_code == 404
+    assert voice.said == []
+
+    mine = await asked(client, await register(app, client, "third@example.test"))
+    assert (await client.get(mine)).status_code == 200
+    assert (await client.get(mine)).status_code == 404
+    assert (await client.get(f"{SPEECH}/unknown")).status_code == 404
+
+
+async def test_speech_needs_a_session_and_the_csrf_token(speaking):
+    app, client, voice = speaking
+    assert (await client.post(SPEECH, json={"text": "a"})).status_code == 401
+    assert (await client.get(f"{SPEECH}/x")).status_code == 401
+    await register(app, client)
+    assert (await client.post(SPEECH, json={"text": "a"})).status_code == 403
+
+
+@pytest.mark.parametrize("text", ["", "   ", "a" * 2001])
+async def test_only_words_of_a_bounded_length_are_spoken(speaking, text):
+    app, client, voice = speaking
+    refused = await client.post(SPEECH, json={"text": text}, headers=await register(app, client))
+    assert refused.status_code == 422 and app.state.speech_waiting == {}
+
+
+async def test_speech_shares_the_voice_limit_and_a_failure_can_be_retried(speaking):
+    app, client, voice = speaking
+    headers = await register(app, client)
+    voice.fails = True
+    failed = await client.get(await asked(client, headers))
+    assert failed.status_code == 503
+    assert failed.json()["error"]["code"] == "TEMPORARILY_UNAVAILABLE"
+    voice.fails = False
+    for _ in range(19):
+        assert (await client.get(await asked(client, headers))).status_code == 200
+    assert (await client.post(SPEECH, json={"text": "a"}, headers=headers)).status_code == 429
+
+
+async def test_words_nobody_played_are_forgotten(speaking, monkeypatch):
+    app, client, voice = speaking
+    url = await asked(client, await register(app, client))
+    monkeypatch.setattr("app.api.voice.monotonic", lambda: 10**9)
+    assert (await client.get(url)).status_code == 404
+    assert app.state.speech_waiting == {} and voice.said == []
+
+
+@pytest.mark.parametrize("overrides", [{}, SPEAKS | {"enable_voice": False}])
+async def test_speech_is_off_without_the_flag_and_its_settings(
+    database_urls, owner_engine, overrides
+):
+    async with running_app(database_urls[1], owner_engine, **overrides) as (app, client):
+        headers = await register(app, client)
+        assert (await client.post(SPEECH, json={"text": "a"}, headers=headers)).status_code == 404
+        assert (await client.get(f"{SPEECH}/x")).status_code == 404

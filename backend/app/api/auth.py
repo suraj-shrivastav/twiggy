@@ -112,7 +112,10 @@ async def _state(request: Request, session: WebSession) -> SessionState:
         actor_id=session.principal.actor_id,
         profile_complete=profile is not None,
         csrf_token=session.csrf_token,
-        features={"voice": request.app.state.transcriber is not None},
+        features={
+            "voice": request.app.state.transcriber is not None,
+            "speech": request.app.state.speaker is not None,
+        },
     )
 
 

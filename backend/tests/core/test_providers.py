@@ -11,7 +11,6 @@ TTS = {
     "tts_base_url": "https://tts.test/v1",
     "tts_api_key": "k",
     "tts_model": "m",
-    "tts_voice": "v",
 }
 EMBEDDING = {
     "embedding_provider": "p",
@@ -43,7 +42,7 @@ def test_complete_clients_are_enabled_independently():
         LLM | {"llm_base_url": "http://llm.test/v1"},
         LLM | {"llm_base_url": None},
         LLM | {"llm_model": None},
-        TTS | {"tts_voice": None},
+        TTS | {"tts_model": None},
         EMBEDDING | {"embedding_model_revision": None},
         EMBEDDING | {"embedding_dimensions": None},
     ],

@@ -39,6 +39,7 @@ type Props = {
   lock: (busy: boolean) => void;
   reviewControl: React.Ref<() => void>;
   voice?: boolean;
+  speech?: boolean; // The server reads replies in a natural voice.
 };
 type Phase =
   "idle" | "submitting" | "streaming" | "reconciling" | "pending" | "terminal";
@@ -66,6 +67,7 @@ export function Conversation({
   lock,
   reviewControl,
   voice,
+  speech,
 }: Props) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [history, setHistory] = useState<Exchange[]>([]);
@@ -250,15 +252,18 @@ export function Conversation({
         else frame ||= requestAnimationFrame(draw);
         if (e.type === "cart_updated" && !apply(e.payload.cart)) reread = true;
       });
+      const last = events.at(-1);
+      const language = last?.type === "done" ? last.payload.language : null;
+      saveLanguage(language);
       // Only a spoken turn is answered aloud.
       if (spoken && !api.signal.aborted)
         speak(
           events
             .map((e) => (e.type === "text_delta" ? e.payload.text : ""))
             .join(""),
+          speech ? api : undefined,
+          language,
         );
-      const last = events.at(-1);
-      if (last?.type === "done") saveLanguage(last.payload.language);
       const problem = events.some((e) => e.type === "error");
       const clean =
         last?.type === "done" && last.payload.state === "completed" && !problem;

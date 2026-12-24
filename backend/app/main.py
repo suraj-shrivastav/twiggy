@@ -20,7 +20,7 @@ from app.commerce.orders import Timeline
 from app.commerce.service import Commerce
 from app.commerce.similar import DishQuery
 from app.connectors.embeddings import Embedder
-from app.connectors.speech import Transcriber
+from app.connectors.speech import Speaker, Transcriber
 from app.core import jobs
 from app.core.contracts import ErrorCode, ErrorEnvelope
 from app.core.crypto import Secrets
@@ -86,6 +86,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await app.state.auth_provider.close()
     if app.state.transcriber:
         await app.state.transcriber.close()
+    if app.state.speaker:
+        await app.state.speaker.close()
     if app.state.dish_query:
         await app.state.dish_query.embedder.close()
     if app.state.db:
@@ -132,6 +134,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             settings.stt_api_key.get_secret_value(),
             settings.stt_model,
             settings.stt_language,
+        )
+    app.state.speaker = None
+    app.state.speech_waiting = {}
+    if settings.speech_on():
+        assert settings.tts_base_url and settings.tts_api_key and settings.tts_model
+        app.state.speaker = Speaker(
+            settings.tts_base_url, settings.tts_api_key.get_secret_value(), settings.tts_model
         )
     if settings.database_url:
         app.state.db = Database(settings.database_url.get_secret_value())
