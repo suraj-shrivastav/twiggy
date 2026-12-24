@@ -666,6 +666,7 @@ Done, at the owner's request (the look the owner approved from mock-ups):
 - The main cart action is a pill with a round arrow.
 - Line art (`frontend/src/components/Art.tsx`): a pot on the welcome, a laid table behind the conversation, a covered dish or place setting in the cart, small food drawings in the page margins on wide screens. It is decoration only, hidden from assistive technology, and fainter than in the mock-ups, as the owner asked.
 - Miso keeps its cream plush and now wears a chilli neckerchief. It is smaller and stands on the composer's top edge with no gap.
+- Miso's mood marks beside the head (thinking dots, question mark, steam, sleep letters and the like) are drawn in bone. In ink they could not be seen on the dark stage.
 - The welcome names the city and says what Genie does.
 
 Tests: `tests/theme.test.ts` now expects 29 colour values in the stylesheet instead of 23, because the palette changed. No test was deleted, skipped or weakened.

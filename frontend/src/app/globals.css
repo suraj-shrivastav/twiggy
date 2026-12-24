@@ -1433,6 +1433,16 @@
     stroke-width: 2.4;
     stroke-linecap: round;
   }
+  /* Marks beside the head sit on the dark stage, so they are drawn in bone. */
+  .miso-extra .miso-line {
+    stroke: var(--bone-hi);
+  }
+  .miso-extra .miso-ink {
+    fill: var(--bone-hi);
+  }
+  .miso-extra .miso-ice-line {
+    stroke: var(--sky);
+  }
   .miso-flame-core {
     fill: var(--butter);
   }
