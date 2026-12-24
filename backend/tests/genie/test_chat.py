@@ -1,10 +1,25 @@
 """Whole chat turns: constraints, carts, approval and placement (PRD sections 2 and 5)."""
 
 import pytest
+from sqlalchemy import text
 
+from app.commerce.similar import DishQuery
+from app.connectors.embeddings import EmbeddingError
 from app.connectors.llm import LlmError
-from tests.genie.support import chatting, payloads, told
-from tests.support.commerce import has_allergen, open_dishes
+from app.core.contracts import Cart
+from app.genie.controller import TurnRun, review_line
+from app.genie.prompts import TOOL_DEFINITIONS
+from tests.genie.support import (  # noqa: F401
+    ORDER,
+    REAL_OFFERED,
+    chatting,
+    payloads,
+    searched_earlier,
+    told,
+)
+from tests.support.commerce import has_allergen, open_dishes, rows
+
+pytestmark = pytest.mark.usefixtures("searched_earlier")
 
 
 @pytest.fixture
@@ -17,7 +32,12 @@ async def cheap(owner_engine, where="true"):
 
 
 def adds(dish_id, quantity=1):
-    return [("change_cart", {"set": [{"dish_id": dish_id, "quantity": quantity}]})]
+    return changes(dish_id, "set", quantity)
+
+
+def changes(dish_id, action, quantity=None):
+    line = {"dish_id": dish_id, "action": action} | ({"quantity": quantity} if quantity else {})
+    return [("change_cart", {"changes": [line]})]
 
 
 REVIEW = [("request_review", {})]
@@ -26,7 +46,7 @@ REVIEW = [("request_review", {})]
 async def reviewed(c, dish_id):
     """Order one dish and get to the visible review. Returns the prompt."""
     c.llm.then(adds(dish_id), REVIEW)
-    events = await c.send("order this dish for me")
+    events = await c.send("order this dish for me", read=ORDER)
     (prompt,) = payloads(events, "review_required")
     return prompt
 
@@ -39,14 +59,18 @@ def approve(prompt):
     }
 
 
-async def test_a_recommendation_reads_only_and_carries_the_stated_limits(chat, owner_engine):
+async def test_a_recommendation_adds_nothing_but_keeps_the_stated_allergy(chat, owner_engine):
+    peanut = await cheap(owner_engine, has_allergen("peanut"))
     async with chat() as c:
         c.llm.then(
             [("search_restaurants", {})],
             adds("D0001"),  # Refused: nothing was ordered.
             "Here are some ideas.",
         )
-        events = await c.send("suggest something without peanuts")
+        events = await c.send(
+            "suggest something veg without peanuts under ₹300",
+            read={"excluded_allergens": ["peanut"], "diet": "veg", "budget_rupees": 300},
+        )
 
         searched, refused = told(c.llm.seen[-1])
         assert searched["restaurants"]
@@ -54,46 +78,148 @@ async def test_a_recommendation_reads_only_and_carries_the_stated_limits(chat, o
             assert all("peanut" not in d["allergens"] for d in match["matching_dishes"])
         assert "error" in refused
         cart = await c.cart()
-        assert cart["items"] == [] and cart["constraints"]["excluded_allergens"] in (None, [])
-        assert payloads(events, "cart_updated") == []
-        assert payloads(events, "text_delta") == [{"text": "Here are some ideas."}]
+        # The allergy outlives the question. The diet and budget of a question do not.
+        assert cart["items"] == [] and cart["max_total_paise"] == 500_000
+        assert cart["constraints"]["excluded_allergens"] == ["peanut"]
+        assert cart["constraints"]["diet"] == "nonveg"
+        assert payloads(events, "text_delta") == [
+            {"text": "Noted: no peanut, veg only."},
+            {"text": "\nHere are some ideas."},
+        ]
         assert payloads(events, "done") == [{"state": "completed"}]
         assert "place_order" not in c.llm.tools
+
+        c.llm.then(adds(peanut.id), "That dish has peanuts.")
+        await c.send("order that one", read=ORDER)
+        assert told(c.llm.seen[-1])[-1]["error"]["code"] == "ALLERGEN_BLOCKED"
+        assert (await c.cart())["items"] == []
+
+
+async def test_a_question_with_no_allergy_writes_nothing(chat):
+    async with chat() as c:
+        c.llm.then("Here.")
+        events = await c.send("suggest veg under ₹300", read={"diet": "veg", "budget_rupees": 300})
+
+        assert payloads(events, "cart_updated") == []
+        assert (await c.cart())["cart_version"] == 1
 
 
 async def test_ordering_saves_the_stated_limits_before_the_add_even_if_it_fails(chat, owner_engine):
     peanut = await cheap(owner_engine, has_allergen("peanut"))
     async with chat() as c:
         c.llm.then(adds(peanut.id), "That dish has peanuts, so I did not add it.")
-        events = await c.send("add that dish, no peanuts, under ₹800")
+        events = await c.send(
+            "add that dish, no peanuts, under ₹800",
+            read=ORDER
+            | {"excluded_allergens": ["peanut"], "budget_rupees": 800, "budget_exclusive": True},
+        )
 
         cart = await c.cart()
         assert cart["items"] == []
         assert cart["constraints"]["excluded_allergens"] == ["peanut"]
         assert cart["max_total_paise"] == 79_999
+        assert payloads(events, "text_delta")[0] == {"text": "Noted: no peanut, total under ₹800."}
         assert payloads(events, "tool_finished")[-1]["outcome"] == "failed"
         assert told(c.llm.seen[-1])[-1]["error"]["code"] == "ALLERGEN_BLOCKED"
 
 
 async def test_an_unrecognized_allergy_asks_and_changes_nothing(chat):
     async with chat() as c:
-        events = await c.send("order dinner, I am allergic to xyz")
+        events = await c.send(
+            "order dinner, I am allergic to xyz", read=ORDER | {"unlisted_allergy": "xyz"}
+        )
 
         assert "xyz" in payloads(events, "text_delta")[0]["text"]
         assert c.llm.seen == []
         assert (await c.cart())["cart_version"] == 1
 
 
-async def test_the_typed_quantity_wins_over_the_model(chat, owner_engine):
+async def test_the_model_names_the_change_and_the_app_does_the_sum(chat, owner_engine):
+    dish, other = await open_dishes(owner_engine, limit=2)
+
+    def quantities(events):
+        (updated,) = payloads(events, "cart_updated")
+        return {i["dish_id"]: i["quantity"] for i in updated["cart"]["items"]}
+
+    async with chat() as c:
+        c.llm.then(changes(dish.id, "add", 1), "Added.")
+        assert quantities(await c.send("ek plate daal do", read=ORDER)) == {dish.id: 1}
+        c.llm.then(changes(dish.id, "add", 6), "Now seven.")
+        assert quantities(await c.send("छह प्लेट और डाल दो", read=ORDER)) == {dish.id: 7}
+        c.llm.then(changes(dish.id, "subtract", 2), "Now five.")
+        assert quantities(await c.send("a couple less", read=ORDER)) == {dish.id: 5}
+        c.llm.then(changes(dish.id, "set", 2) + changes(other.id, "add", 1), "Done.")
+        events = await c.send("make it two and add the other", read=ORDER)
+        assert payloads(events, "cart_updated")[-1]["cart"]["items"][0]["quantity"] == 2
+        assert len(payloads(events, "cart_updated")[-1]["cart"]["items"]) == 2
+        c.llm.then(changes(other.id, "remove"), "Removed.")
+        assert quantities(await c.send("remove the other", read=ORDER)) == {dish.id: 2}
+        c.llm.then(changes(dish.id, "subtract", 5), "Removed.")
+        assert quantities(await c.send("five less", read=ORDER)) == {}
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        {"action": "double"},
+        {"action": "add"},
+        {"action": "set", "quantity": 0},
+        {"action": "add", "quantity": "2"},
+    ],
+)
+async def test_a_change_that_does_not_fit_the_tool_is_refused(chat, owner_engine, line):
     dish = await cheap(owner_engine)
     async with chat() as c:
-        c.llm.then(adds(dish.id), "Added.")
-        await c.send("order one of those")
-        c.llm.then(adds(dish.id, 7), "Now two.")
-        events = await c.send("make it two")
+        c.llm.then([("change_cart", {"changes": [{"dish_id": dish.id} | line]})], "Sorry.")
+        await c.send("add it", read=ORDER)
 
-        (updated,) = payloads(events, "cart_updated")
-        assert [(i["dish_id"], i["quantity"]) for i in updated["cart"]["items"]] == [(dish.id, 2)]
+        assert told(c.llm.seen[-1])[-1]["error"]["code"] == "INVALID_ARGUMENT"
+        assert (await c.cart())["items"] == []
+
+
+async def test_the_words_alone_never_allow_a_change_or_a_cancel(chat, owner_engine):
+    dish = await cheap(owner_engine)
+    async with chat() as c:
+        c.llm.then(adds(dish.id), [("cancel_order", {"order_id": "O1"})], "I only looked.")
+        await c.send("order and cancel everything")  # The reading says: nothing asked.
+        c.llm.then([("cancel_order", {"order_id": "O1"})], "Not asked.")
+        await c.send("add it", read=ORDER)
+
+        codes = [r["error"]["code"] for seen in c.llm.seen for r in told(seen)]
+        assert set(codes) == {"NOT_REQUESTED"} and len(codes) >= 3
+        assert (await c.cart())["items"] == []
+
+
+async def test_asking_to_cancel_is_enough_to_cancel(chat, owner_engine):
+    dish = await cheap(owner_engine)
+    async with chat() as c:
+        prompt = await reviewed(c, dish.id)
+        (placed,) = payloads(await c.send(**approve(prompt)), "order_updated")
+        order_id = placed["order"]["order_id"]
+
+        c.llm.then([("cancel_order", {"order_id": order_id})], "Cancelled.")
+        events = await c.send("cancel that order", read={"wants_cancel": True})
+
+        assert payloads(events, "order_updated")[0]["order"]["status"] == "CANCELLED"
+
+
+async def test_a_message_that_cannot_be_read_fails_the_turn_and_changes_nothing(chat):
+    async with chat() as c:
+        events = await c.send("order dinner", read=LlmError("unreadable"))
+
+        assert payloads(events, "done") == [{"state": "failed"}]
+        assert c.llm.seen == [] and (await c.cart())["cart_version"] == 1
+
+
+async def test_the_reader_sees_genies_question_but_no_tool_data(chat):
+    async with chat() as c:
+        c.llm.then([("search_restaurants", {})], "Which one do you want?")
+        await c.send("show me dinner")
+        c.llm.then("Okay.")
+        await c.send("the first")
+
+        assert [m["role"] for m in c.llm.read[0]] == ["system", "user"]
+        assert [m["content"] for m in c.llm.read[1][1:]] == ["Which one do you want?", "the first"]
 
 
 async def test_the_next_turn_still_knows_which_dishes_were_shown(chat, owner_engine):
@@ -114,7 +240,7 @@ async def test_the_next_turn_still_knows_which_dishes_were_shown(chat, owner_eng
         )
         (shown,) = payloads(await c.send("suggest dinner"), "recommendations")
         c.llm.then("Which quantity?")
-        await c.send("order the first one")
+        await c.send("order the first one", read=ORDER)
 
         assert shown["cards"][0]["dish"]["dish_id"] in str(c.llm.seen[-1])
 
@@ -138,11 +264,52 @@ async def test_the_reply_after_a_review_is_written_by_code(chat, owner_engine):
     dish = await cheap(owner_engine)
     async with chat() as c:
         c.llm.then(adds(dish.id), REVIEW, "Placed already!")
-        events = await c.send("order this")
+        events = await c.send("order this", read=ORDER)
 
         said = "".join(t["text"] for t in payloads(events, "text_delta"))
-        assert said == "Please check the review and confirm it to place the order."
+        (review,) = payloads(events, "review_required")
+        (line,) = review["cart"]["items"]
+        assert said == review_line(Cart.model_validate(review["cart"]))
+        assert line["name"] in said and "Placed" not in said
         assert len(c.llm.seen) == 2
+
+
+def test_the_review_line_names_every_dish_its_count_and_the_total():
+    def cart(*items: tuple[str, int], total: int) -> Cart:
+        return Cart.model_validate(
+            {
+                "cart_id": "c1",
+                "cart_version": 2,
+                "restaurant_id": "R001",
+                "items": [
+                    {
+                        "dish_id": f"D{n}",
+                        "name": name,
+                        "quantity": quantity,
+                        "unit_price_paise": 100,
+                        "line_total_paise": 100 * quantity,
+                    }
+                    for n, (name, quantity) in enumerate(items)
+                ],
+                "subtotal_paise": total,
+                "fees_paise": 0,
+                "total_paise": total,
+                "eta_minutes": 30,
+                "constraints": {},
+                "max_total_paise": 500_000,
+                "blockers": [],
+            }
+        )
+
+    assert review_line(cart(("Dal Makhani", 1), total=22_800)) == (
+        'Your order is 1 Dal Makhani, total ₹228. Say "confirm" or tap Approve to place it.'
+    )
+    assert review_line(
+        cart(("Masala Dosa (Large)", 2), ("Rasmalai", 1), ("Idli Sambar", 3), total=45_650)
+    ) == (
+        "Your order is 2 Masala Dosa (Large), 1 Rasmalai and 3 Idli Sambar, total ₹456.50. "
+        'Say "confirm" or tap Approve to place it.'
+    )
 
 
 async def test_a_typed_yes_on_the_visible_review_places_one_order(chat, owner_engine):
@@ -193,7 +360,11 @@ async def test_above_two_thousand_a_second_separate_yes_is_needed(chat, owner_en
     async with chat() as c:
         c.llm.then(adds(dish.id, quantity), REVIEW)
         (first,) = payloads(
-            await c.send(f"order {quantity} of these, budget is ₹50000"), "review_required"
+            await c.send(
+                f"order {quantity} of these, budget is ₹50000",
+                read=ORDER | {"budget_rupees": 50000},
+            ),
+            "review_required",
         )
 
         events = await c.send(**approve(first))
@@ -212,11 +383,11 @@ async def test_a_repeated_turn_runs_once_and_status_shows_it(chat, owner_engine)
     async with chat() as c:
         turn = "11111111-1111-4111-8111-111111111111"
         c.llm.then(adds(dish.id), "Added.")
-        await c.send("order this", turn_id=turn)
+        await c.send("order this", read=ORDER, turn_id=turn)
         calls = len(c.llm.seen)
 
         c.conversation = None  # The retry is byte for byte the first request.
-        replay = await c.send("order this", turn_id=turn)
+        replay = await c.send("order this", read=ORDER, turn_id=turn)
         assert len(c.llm.seen) == calls
         assert payloads(replay, "text_delta") == [{"text": "Added."}]
         assert (await c.cart())["items"][0]["quantity"] == 1
@@ -230,7 +401,7 @@ async def test_a_provider_failure_keeps_what_was_committed(chat, owner_engine):
     dish = await cheap(owner_engine)
     async with chat() as c:
         c.llm.then(adds(dish.id), LlmError("unavailable"))
-        events = await c.send("order this")
+        events = await c.send("order this", read=ORDER)
 
         assert payloads(events, "cart_updated")
         assert payloads(events, "error")[0]["recoverable"] is True
@@ -292,9 +463,126 @@ async def test_a_search_that_no_limit_can_meet_says_which_and_offers_nothing(cha
 async def test_the_model_is_told_the_price_that_fits_the_budget_for_several_portions(chat):
     async with chat() as c:
         c.llm.then("Here.", "Here.")
-        await c.send("chicken biryani for two")
+        await c.send("chicken biryani for two", read={"portions": 2})
         state = c.llm.seen[-1][1]["content"]
         assert '"portions_asked": 2' in state
         assert '"price_each_to_fit_budget_paise": 250000' in state
         await c.send("something nice")
         assert "portions_asked" not in c.llm.seen[-1][1]["content"]
+
+
+class FakeEmbed:
+    """Every query points the same way, so the one stored vector along it is the match."""
+
+    def __init__(self, fails: bool = False) -> None:
+        self.asked: list[str] = []
+        self.fails = fails
+
+    async def embed(self, texts):
+        self.asked += texts
+        if self.fails:
+            raise EmbeddingError
+        return [[1.0, 0.0] for _ in texts]
+
+    async def close(self) -> None:
+        pass
+
+
+async def stored_vectors(owner_engine, near: str) -> None:
+    """Vectors for every dish: the sizes of `near` point at the query, the rest away."""
+    async with owner_engine.begin() as connection:
+        await connection.execute(
+            text(
+                "INSERT INTO twiggy.dish_embeddings (dish_id, model_revision, dimensions, "
+                "input_version, input_hash, embedding) SELECT d.id, :m, 2, 'test', 'test', "
+                "CAST(CASE WHEN d.id = ANY(:near) THEN '[1,0]' ELSE '[0,1]' END "
+                "AS extensions.vector) FROM twiggy.dishes d ON CONFLICT DO NOTHING"
+            ),
+            {
+                "m": f"test-{near}",
+                "near": [
+                    r.id
+                    for r in await rows(
+                        owner_engine,
+                        "SELECT b.id FROM twiggy.dishes a JOIN twiggy.dishes b "
+                        "ON b.name = a.name WHERE a.id = :i",
+                        i=near,
+                    )
+                ],
+            },
+        )
+
+
+MISSPELT = [("search_restaurants", {"dish_name": "zzqx"})]
+
+
+async def test_a_loose_match_is_offered_and_not_added_until_the_person_agrees(chat, owner_engine):
+    dish = await cheap(owner_engine)
+    await stored_vectors(owner_engine, dish.id)
+    async with chat() as c:
+        embed = FakeEmbed()
+        c.app.state.dish_query = DishQuery(embed, f"test-{dish.id}")
+
+        def guess(messages):
+            found = told(messages)[-1]
+            assert "Ask the person" in found["note"] and found["restaurants"] == []
+            return adds(found["alternatives"][0]["matching_dishes"][0]["dish_id"])
+
+        c.llm.then(MISSPELT, guess, "Did you mean this one?")
+        await c.send("order zzqx", read=ORDER)
+
+        assert told(c.llm.seen[-1])[-1]["error"]["code"] == "ASK_FIRST"
+        assert (await c.cart())["items"] == []
+        assert embed.asked[0].endswith("Query: zzqx")
+        offered = told(c.llm.seen[1])[-1]["alternatives"][0]["matching_dishes"][0]["dish_id"]
+
+        c.llm.then(adds(offered), "Added.")
+        await c.send("haan")
+        assert [i["dish_id"] for i in (await c.cart())["items"]] == [offered]
+
+
+@pytest.mark.parametrize("dish_query", [None, DishQuery(FakeEmbed(fails=True), "any")])
+async def test_without_loose_search_an_unknown_name_is_just_not_found(chat, dish_query):
+    async with chat() as c:
+        c.app.state.dish_query = dish_query
+        c.llm.then(MISSPELT, "Not available.")
+        events = await c.send("order zzqx", read=ORDER)
+
+        assert "Nothing open in this city matches" in told(c.llm.seen[-1])[-1]["note"]
+        assert payloads(events, "done") == [{"state": "completed"}]
+
+
+async def test_only_a_dish_the_database_returned_can_be_added(chat, owner_engine, monkeypatch):
+    monkeypatch.setattr(TurnRun, "_offered", REAL_OFFERED)
+    dish = await cheap(owner_engine)
+    async with chat() as c:
+        c.llm.then(adds(dish.id), "I need to search first.")
+        await c.send("order that for me", read=ORDER)
+
+        assert told(c.llm.seen[-1])[-1]["error"]["code"] == "UNKNOWN_DISH"
+        assert (await c.cart())["items"] == []
+
+        c.llm.then([("search_restaurants", {})], "Which one?")
+        await c.send("show me dinner")
+        found = told(c.llm.seen[-1])[-1]["restaurants"][0]["matching_dishes"][0]["dish_id"]
+        c.llm.then(adds(found), "Added.")
+        await c.send("order it", read=ORDER)
+
+        assert [i["dish_id"] for i in (await c.cart())["items"]] == [found]
+
+
+async def test_the_search_stays_in_the_persons_city(chat, owner_engine):
+    (elsewhere,) = await open_dishes(owner_engine, city="Mumbai", limit=1)
+    async with chat() as c:
+        c.llm.then(
+            [("search_restaurants", {"city": "Mumbai"})],
+            [("get_menu", {"restaurant_id": elsewhere.restaurant_id})],
+            "Only your city.",
+        )
+        await c.send("suggest dinner from Mumbai")
+
+        searched, menu = told(c.llm.seen[-1])
+        assert {m["restaurant"]["city"] for m in searched["restaurants"]} == {"Pune"}
+        assert menu["error"]["code"] == "OTHER_CITY"
+        search = next(t for t in TOOL_DEFINITIONS if t["function"]["name"] == "search_restaurants")
+        assert "city" not in search["function"]["parameters"]["properties"]

@@ -163,3 +163,19 @@ async def test_root_key_and_model_are_only_configuration() -> None:
     assert str(sent.url) == "https://other.test/api/chat/completions"
     assert sent.headers["authorization"] == "Bearer k2"
     assert json.loads(sent.content)["model"] == "m2"
+
+
+async def test_a_forced_tool_is_named_in_the_request() -> None:
+    endpoint = Endpoint((200, sse(chunk({"content": "ok"}, "stop"))))
+    forced = {"type": "function", "function": {"name": "get_menu"}}
+
+    async def quiet(text: str) -> None:
+        pass
+
+    await client(endpoint).complete(
+        MESSAGES, TOOLS, on_text=quiet, max_output_tokens=50, tool_choice=forced
+    )
+    await complete(client(second := Endpoint((200, sse(chunk({"content": "ok"}, "stop"))))))
+
+    assert json.loads(endpoint.requests[0].content)["tool_choice"] == forced
+    assert "tool_choice" not in json.loads(second.requests[0].content)

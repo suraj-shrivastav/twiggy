@@ -12,8 +12,10 @@ from contextlib import contextmanager
 import pytest
 from sqlalchemy import event
 
-from tests.genie.support import chatting, payloads
+from tests.genie.support import ORDER, chatting, payloads, searched_earlier  # noqa: F401
 from tests.genie.test_chat import REVIEW, adds, approve, cheap
+
+pytestmark = pytest.mark.usefixtures("searched_earlier")
 
 
 class Trips:
@@ -59,7 +61,7 @@ async def test_round_trips_stay_within_their_limits(chat, owner_engine):
 
         with counted(c.app, "chat_order_to_review", 117):
             c.llm.then(adds(dish.id), REVIEW)
-            events = await c.send("order this dish for me")
+            events = await c.send("order this dish for me", read=ORDER)
         (prompt,) = payloads(events, "review_required")
 
         with counted(c.app, "chat_approve", 82):

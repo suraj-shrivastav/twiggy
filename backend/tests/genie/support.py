@@ -6,8 +6,10 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 import httpx2
+import pytest
 
 from app.connectors.llm import Completion, ToolCall, Usage
+from app.genie.controller import TurnRun
 from app.genie.tool_client import http_connect
 from tests.support.app import register, running_app
 from tests.support.commerce import Clock
@@ -28,11 +30,18 @@ class ScriptedLlm:
         self.steps: list[Any] = []
         self.seen: list[list[dict[str, Any]]] = []
         self.tools: list[str] = []
+        self.reading: Any = {}  # What the model reads from the next message.
+        self.read: list[list[dict[str, Any]]] = []
 
     def then(self, *steps: Any) -> None:
         self.steps.extend(steps)
 
-    async def complete(self, messages, tools, *, on_text, max_output_tokens):
+    async def complete(self, messages, tools, *, on_text, max_output_tokens, tool_choice=None):
+        if tool_choice:
+            self.read.append([dict(m) for m in messages])
+            if isinstance(self.reading, Exception):
+                raise self.reading
+            return Completion("", [ToolCall("read_1", "read_message", self.reading)], None)
         self.seen.append([dict(m) for m in messages])
         self.tools = [t["function"]["name"] for t in tools]
         step = self.steps.pop(0)
@@ -57,13 +66,27 @@ def told(messages) -> list[dict[str, Any]]:
     return [json.loads(m["content"]) for m in messages if m["role"] == "tool"]
 
 
+ORDER = {"wants_cart_change": True}
+
+REAL_OFFERED = TurnRun._offered
+
+
+@pytest.fixture
+def searched_earlier(monkeypatch):
+    """For tests about something else: their scripted dish IDs count as already searched."""
+    monkeypatch.setattr(TurnRun, "_offered", lambda self, dish_id: True)
+
+
 class Chat:
     def __init__(self, app, http, headers, llm) -> None:
         self.app, self.http, self.headers, self.llm = app, http, headers, llm
         self.conversation: str | None = None
 
-    async def send(self, text: str | None = None, **body: Any) -> list[dict[str, Any]]:
-        """One turn. Returns the stream events."""
+    async def send(
+        self, text: str | None = None, read: Any = None, **body: Any
+    ) -> list[dict[str, Any]]:
+        """One turn. `read` is what the model reads from the words. Returns the stream events."""
+        self.llm.reading = read or {}
         body = {"turn_id": str(uuid.uuid4()), **body}
         if text is not None:
             body["text"] = text

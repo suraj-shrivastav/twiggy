@@ -5,6 +5,7 @@ from collections import defaultdict, deque
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, nullcontext, suppress
 
+import httpx
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -17,6 +18,8 @@ from app.api import eval as eval_api
 from app.api.web import WebApp
 from app.commerce.orders import Timeline
 from app.commerce.service import Commerce
+from app.commerce.similar import DishQuery
+from app.connectors.embeddings import Embedder
 from app.connectors.speech import Transcriber
 from app.core import jobs
 from app.core.contracts import ErrorCode, ErrorEnvelope
@@ -81,6 +84,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await app.state.auth_provider.close()
     if app.state.transcriber:
         await app.state.transcriber.close()
+    if app.state.dish_query:
+        await app.state.dish_query.embedder.close()
     if app.state.db:
         await app.state.db.dispose()
 
@@ -99,6 +104,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.db = app.state.secrets = app.state.auth_provider = app.state.readiness = None
     app.state.commerce = app.state.mcp = app.state.genie = None
+    app.state.dish_query = None
+    if "embedding" in settings.enabled_providers():
+        assert settings.embedding_base_url and settings.embedding_api_key
+        assert settings.embedding_model and settings.embedding_model_revision
+        assert settings.embedding_dimensions
+        app.state.dish_query = DishQuery(
+            Embedder(
+                settings.embedding_base_url,
+                settings.embedding_api_key.get_secret_value(),
+                settings.embedding_model,
+                settings.embedding_dimensions,
+                settings.embedding_send_dimensions,
+                # A search waits for this, so it gives up early and finds nothing instead.
+                httpx.AsyncClient(timeout=5),
+            ),
+            settings.embedding_model_revision,
+        )
     app.state.transcriber = None
     app.state.voice_calls = defaultdict(deque)
     if settings.voice_on():
