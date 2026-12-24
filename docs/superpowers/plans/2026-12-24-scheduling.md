@@ -6,6 +6,8 @@
 
 **Architecture:** A booking is an order row with status `SCHEDULED`. Preview and approval reuse the existing confirmation flow. The existing worker places due bookings after repeating every check through the same cart quote that priced them. In chat, the time is one more field of the message reading (`genie/reading.py`); code carries it to the review.
 
+**Status, 25 December 2026:** Tasks 1, 2, 4 and 5 are built on branch `feat/scheduling`. Added beyond this plan, on the owner's request: a Schedules tab in the navigation and `list_orders(scheduled=true)`. See `PROGRESS.md` for what differs from the steps below.
+
 **Scope, revised 24 December 2026 (owner):** the first release is Tasks 1, 2, 4, 5 and 6. Task 3 (change the time) and the time picker are dropped. A booking is changed by cancelling it and booking again.
 
 **Tech stack:** FastAPI, SQLAlchemy async, Supabase Postgres, Next.js. No new package and no migration.
@@ -86,7 +88,7 @@ class PreviewOrderInput(Strict):
 # Commerce(..., scheduling: bool = False)
 ```
 
-- [ ] **Step 1: Write the failing tests** in `test_scheduling.py`.
+- [x] **Step 1: Write the failing tests** in `test_scheduling.py`.
 
 ```python
 from datetime import timedelta
@@ -157,9 +159,9 @@ async def test_the_flag_off_refuses_a_booking(booking):
 
 `app_db` stands for the fixture the other commerce tests use for a `Database`; take its real name from `tests/commerce`. Add two more tests in the same shape: a restaurant closed at `order_at` is refused with `RESTAURANT_CLOSED`, and one closed now but open at `order_at` is accepted.
 
-- [ ] **Step 2: Run** `uv run pytest tests/commerce/test_scheduling.py -q`. Expected: fail, `order_at` unknown.
+- [x] **Step 2: Run** `uv run pytest tests/commerce/test_scheduling.py -q`. Expected: fail, `order_at` unknown.
 
-- [ ] **Step 3: Add the time rule** in `scheduling.py`.
+- [x] **Step 3: Add the time rule** in `scheduling.py`.
 
 ```python
 """Bookings: when one may be made, and whether a due one is still what was approved."""
@@ -179,7 +181,7 @@ def check_time(at: datetime, now: datetime) -> None:
         raise DomainError(ErrorCode.INVALID_ARGUMENT, reason="order_time_out_of_range")
 ```
 
-- [ ] **Step 4: Preview at the booked time.** In `checkout.preview` add `order_at: datetime | None`. Call `_facts(tx, secrets, customer, draft, order_at or now)` so hours are judged then. When `order_at` is set, require `quote.cart.eta_minutes`, set `facts["order_at"] = order_at.isoformat()`, return `_window(order_at, eta)` and `order_at`. `expires_at` stays on the real clock. In `service.preview_order`, replace the `scheduling_unavailable` block:
+- [x] **Step 4: Preview at the booked time.** In `checkout.preview` add `order_at: datetime | None`. Call `_facts(tx, secrets, customer, draft, order_at or now)` so hours are judged then. When `order_at` is set, require `quote.cart.eta_minutes`, set `facts["order_at"] = order_at.isoformat()`, return `_window(order_at, eta)` and `order_at`. `expires_at` stays on the real clock. In `service.preview_order`, replace the `scheduling_unavailable` block:
 
 ```python
 if request.order_at is not None:
@@ -188,7 +190,7 @@ if request.order_at is not None:
     scheduling.check_time(request.order_at, self.clock())
 ```
 
-- [ ] **Step 5: Place a booking.** In `checkout.place`, read the time from the sealed snapshot and compare facts at that time:
+- [x] **Step 5: Place a booking.** In `checkout.place`, read the time from the sealed snapshot and compare facts at that time:
 
 ```python
 approved = json.loads(secrets.unseal(confirmation.snapshot))
@@ -202,9 +204,9 @@ if order_at is not None:
 
 In `_write_order`, a booking has status `SCHEDULED`, `placed_at = NULL`, `next_action_at = order_at`, `dispatch_at = order_at`, `window_start/end = _window(order_at, eta)`, and its first event is `SCHEDULED`. The cart closes as for an immediate order.
 
-- [ ] **Step 6: Views and reads.** `orders.view` sets `scheduled_for` from `dispatch_at` when `placed_at` is null. `summaries` takes `scheduled_for` from `v.dispatch_at` and includes `ACTION_REQUIRED`. `Timeline.cancellable` returns `True` for `SCHEDULED` and `ACTION_REQUIRED` before the `placed_at` test. `is_due` and `due_among` skip `SCHEDULED`, because only the worker moves it.
-- [ ] **Step 7:** Add `enable_meal_scheduling: bool = False` to settings and pass `scheduling=` to `Commerce`. Add to the `preview_order` MCP description: "For a later order send order_at (ISO 8601 with offset), at most 7 days ahead. The order is placed then. Show that time before approval."
-- [ ] **Step 8: Run** `uv run pytest -q`. Regenerate `openapi.json` and the web types. Expected: all pass. Replace the old `scheduling_unavailable` test input with `order_at`.
+- [x] **Step 6: Views and reads.** `orders.view` sets `scheduled_for` from `dispatch_at` when `placed_at` is null. `summaries` takes `scheduled_for` from `v.dispatch_at` and includes `ACTION_REQUIRED`. `Timeline.cancellable` returns `True` for `SCHEDULED` and `ACTION_REQUIRED` before the `placed_at` test. `is_due` and `due_among` skip `SCHEDULED`, because only the worker moves it.
+- [x] **Step 7:** Add `enable_meal_scheduling: bool = False` to settings and pass `scheduling=` to `Commerce`. Add to the `preview_order` MCP description: "For a later order send order_at (ISO 8601 with offset), at most 7 days ahead. The order is placed then. Show that time before approval."
+- [x] **Step 8: Run** `uv run pytest -q`. Regenerate `openapi.json` and the web types. Expected: all pass. Replace the old `scheduling_unavailable` test input with `order_at`.
 
 ### Task 2: Place due bookings
 
@@ -212,7 +214,7 @@ In `_write_order`, a booking has status `SCHEDULED`, `placed_at = NULL`, `next_a
 
 **Produces:** `jobs.advance_due_orders(db, secrets, clock, timeline) -> int`; `scheduling.draft_of(tx, secrets, row) -> Draft`; `scheduling.mismatch(tx, secrets, row, now) -> str | None`.
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 ```python
 async def due(service):
@@ -255,8 +257,8 @@ async def test_a_changed_price_is_not_placed(booking, owner_engine):
 
 Restore the price at the end of the test, because the database is shared. Add one test per remaining reason: `unavailable`, `allergen_blocked` (profile gains an allergy after booking), `restaurant_closed`, `address_changed`, `missed` (clock 31 minutes late). Add one that a cancelled booking is never placed.
 
-- [ ] **Step 2: Run.** Expected: fail on the new signature.
-- [ ] **Step 3: Rebuild the approved draft and check it** in `scheduling.py`.
+- [x] **Step 2: Run.** Expected: fail on the new signature.
+- [x] **Step 3: Rebuild the approved draft and check it** in `scheduling.py`.
 
 ```python
 async def draft_of(tx, secrets, row) -> tuple[carts.Draft, Any]:
@@ -306,7 +308,7 @@ async def mismatch(tx, secrets, row, now) -> str | None:
 
 Move the destination dictionary built inside `checkout._facts` into `_destination(secrets, address)` and use it in both places. Use the reason strings the blockers really give, and adjust the tests to them.
 
-- [ ] **Step 4: Dispatch from the worker.** The worker role cannot read profiles or addresses, so each due booking runs in a gated `Role.CHECKOUT` transaction bound to its owner. In `advance_due_orders`, select `status` with the targets and branch:
+- [x] **Step 4: Dispatch from the worker.** The worker role cannot read profiles or addresses, so each due booking runs in a gated `Role.CHECKOUT` transaction bound to its owner. In `advance_due_orders`, select `status` with the targets and branch:
 
 ```python
 if status == OrderStatus.SCHEDULED:
@@ -337,7 +339,7 @@ async def dispatch(tx, secrets, order_id, timeline, now) -> int:
 
 `add_event` gains `reason: str | None = None` and writes `reason_code`; `events_of` reads it. Wrap each order in `try/except` in the loop, so one bad booking does not stop the rest. Pass `app.state.secrets` through `jobs.run` in `main.py`.
 
-- [ ] **Step 5: Run** `uv run pytest -q`. Expected: all pass. This also proves the checkout role's grants. A permission error means a migration is needed: stop and report.
+- [x] **Step 5: Run** `uv run pytest -q`. Expected: all pass. This also proves the checkout role's grants. A permission error means a migration is needed: stop and report.
 
 ### Task 3: Change the time (dropped)
 
@@ -378,7 +380,7 @@ Genie.order_at: OrderedDict[tuple[str, str], datetime]   # per conversation, lik
 - The time is said back twice by code before approval: in the "Noted" line and in the review line. A wrong reading ("kal" read as the wrong day, morning for evening) is seen there.
 - A time the server refuses (`order_time_out_of_range`, `scheduling_unavailable`, `RESTAURANT_CLOSED` at that time) reaches the model as the tool error, as every refusal does, and the model tells the person.
 
-- [ ] **Step 1: Failing reader tests** in `tests/genie/test_reading.py`. The `Reader` double there records every call.
+- [x] **Step 1: Failing reader tests** in `tests/genie/test_reading.py`. The `Reader` double there records every call.
 
 ```python
 from datetime import UTC, datetime, timedelta, timezone
@@ -425,9 +427,9 @@ def test_the_noted_line_names_the_time() -> None:
 
 Change the two existing `noted_line` assertions only if the new third argument is not given a default; give it the default `None` and they stay as they are.
 
-- [ ] **Step 2: Run** `uv run pytest tests/genie/test_reading.py -q -p no:cacheprovider`. Expected: fail, `said_time` cannot be imported.
+- [x] **Step 2: Run** `uv run pytest tests/genie/test_reading.py -q -p no:cacheprovider`. Expected: fail, `said_time` cannot be imported.
 
-- [ ] **Step 3: Implement in `reading.py`.**
+- [x] **Step 3: Implement in `reading.py`.**
 
 ```python
 from datetime import datetime
@@ -486,9 +488,9 @@ if now is not None:
 
 `noted_line(limits, budget, order_at=None)` appends `f"to be ordered on {said_time(order_at)}"` as its last part.
 
-- [ ] **Step 4: Run** the reader tests. Expected: pass.
+- [x] **Step 4: Run** the reader tests. Expected: pass.
 
-- [ ] **Step 5: Failing chat tests** in `tests/genie/test_chat.py`. The scripted model answers a reading with the `read=` argument of `c.send`. The app in these tests must have scheduling on: set `c.app.state.commerce.scheduling = True` first. Import `timedelta` and `timezone` from `datetime` and `said_time` from `app.genie.reading`, and define `IST = timezone(timedelta(hours=5, minutes=30))` at the top of the file.
+- [x] **Step 5: Failing chat tests** in `tests/genie/test_chat.py`. The scripted model answers a reading with the `read=` argument of `c.send`. The app in these tests must have scheduling on: set `c.app.state.commerce.scheduling = True` first. Import `timedelta` and `timezone` from `datetime` and `said_time` from `app.genie.reading`, and define `IST = timezone(timedelta(hours=5, minutes=30))` at the top of the file.
 
 ```python
 async def test_a_later_time_books_the_order_and_places_nothing_yet(chat, owner_engine):
@@ -546,9 +548,9 @@ async def test_the_time_is_kept_until_the_dish_is_named(chat, owner_engine):
 
 Add one more in the same shape: with scheduling off, the review tool result is the error with reason `scheduling_unavailable`, no review is shown and the cart keeps its dish.
 
-- [ ] **Step 6: Run.** Expected: fail, no `order_at` on the review.
+- [x] **Step 6: Run.** Expected: fail, no `order_at` on the review.
 
-- [ ] **Step 7: Implement in `controller.py`.**
+- [x] **Step 7: Implement in `controller.py`.**
 
 1. `Genie.__init__`: `self.order_at: OrderedDict[tuple[str, str], datetime] = OrderedDict()`, trimmed to `CONVERSATIONS` like `history`.
 2. `_chat`: call `read(ask, self.words, asked, self.commerce.clock())`. After the unlisted-allergy check:
@@ -573,9 +575,9 @@ elif self.reading.timing == "now":
 
 In `prompts.py` add one sentence to `SYSTEM`: "If the person asks for a later time, the app sets it on the review itself. Never state or change the time yourself." Bump `PROMPT_REVISION` to `genie-10`.
 
-- [ ] **Step 8: Run** all backend commands: the six test folders, `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy app`. Regenerate `openapi.json` and the web types if `ReviewRequired` changed in this task.
+- [x] **Step 8: Run** all backend commands: the six test folders, `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy app`. Regenerate `openapi.json` and the web types if `ReviewRequired` changed in this task.
 
-- [ ] **Step 9: Try the reader with the real model.** Needs the owner's word, because it spends provider credit (about 20 calls). Read these phrases with `read(...)` and a fixed `now`, and record right and wrong in `PROGRESS.md`: "order it tomorrow at 8 pm", "kal raat 8 baje order karo", "parso lunch mangwa do", "schedule it for 9", "30 minute baad order karna", "कल रात 8 बजे ऑर्डर करना", "aaj shaam 7:30 baje", "order it now", "lunch in 30 minutes", "30 minute mein chahiye", "kal wala order phir se mangwao", "order it now instead". Expected: the first, second, sixth and seventh give `later` with the right moment; "parso lunch" and "schedule it for 9" give `unclear`; "30 minute baad" gives `later`, 30 minutes after `now`; the others give no `timing`, except the last, which gives `now`. Change the two `SYSTEM` lines until they do, then run the 40-case eval once: it must stay at 37/40 with no violation.
+- [x] **Step 9: Try the reader with the real model.** Needs the owner's word, because it spends provider credit (about 20 calls). Read these phrases with `read(...)` and a fixed `now`, and record right and wrong in `PROGRESS.md`: "order it tomorrow at 8 pm", "kal raat 8 baje order karo", "parso lunch mangwa do", "schedule it for 9", "30 minute baad order karna", "कल रात 8 बजे ऑर्डर करना", "aaj shaam 7:30 baje", "order it now", "lunch in 30 minutes", "30 minute mein chahiye", "kal wala order phir se mangwao", "order it now instead". Expected: the first, second, sixth and seventh give `later` with the right moment; "parso lunch" and "schedule it for 9" give `unclear`; "30 minute baad" gives `later`, 30 minutes after `now`; the others give no `timing`, except the last, which gives `now`. Change the two `SYSTEM` lines until they do, then run the 40-case eval once: it must stay at 37/40 with no violation.
 
 ### Task 5: Booked review and Orders screen
 
@@ -583,10 +585,10 @@ The time picker is dropped for the first release (owner, 24 December 2026). A ti
 
 **Files:** modify `ReviewCard.tsx`, `Orders.tsx`; tests `frontend/tests/review.test.ts`, `orders.test.ts`.
 
-- [ ] **Step 1: Failing tests:** a review with `order_at` shows "Will be ordered <time>" and the button reads "Schedule order · ₹…"; a review without it is unchanged; Orders shows a `SCHEDULED` order with its time and Cancel; `ACTION_REQUIRED` shows the reason in plain words and Cancel, and nothing else.
-- [ ] **Step 2: Card.** Show the time in `Asia/Kolkata` whatever the device zone is. No input.
-- [ ] **Step 3: Orders.** Reasons: price changed, dish unavailable, allergy conflict, restaurant closed, address changed, time missed. Under an `ACTION_REQUIRED` order write: "Not placed. Cancel it and order again."
-- [ ] **Step 4: Run** all frontend commands.
+- [x] **Step 1: Failing tests:** a review with `order_at` shows "Will be ordered <time>" and the button reads "Schedule order · ₹…"; a review without it is unchanged; Orders shows a `SCHEDULED` order with its time and Cancel; `ACTION_REQUIRED` shows the reason in plain words and Cancel, and nothing else.
+- [x] **Step 2: Card.** Show the time in `Asia/Kolkata` whatever the device zone is. No input.
+- [x] **Step 3: Orders.** Reasons: price changed, dish unavailable, allergy conflict, restaurant closed, address changed, time missed. Under an `ACTION_REQUIRED` order write: "Not placed. Cancel it and order again."
+- [x] **Step 4: Run** all frontend commands.
 
 ### Task 6: Documents and release
 

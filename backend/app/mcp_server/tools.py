@@ -48,7 +48,10 @@ DESCRIPTIONS = {
     ),
     "track_order": "Simulated delivery status and its history.",
     "cancel_order": "Cancel an order that is still eligible.",
-    "list_orders": "The signed-in person's orders, newest first.",
+    "list_orders": (
+        "The signed-in person's orders, newest first. With scheduled=true, only orders booked "
+        "for a later time that are not placed yet."
+    ),
 }
 
 TOOLS = [

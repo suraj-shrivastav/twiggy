@@ -205,11 +205,17 @@ async def cancel(tx: AsyncConnection, row: Any, timeline: Timeline, now: datetim
 
 
 async def summaries(
-    tx: AsyncConnection, owner: uuid.UUID, after: tuple[datetime, uuid.UUID] | None, limit: int
+    tx: AsyncConnection,
+    owner: uuid.UUID,
+    after: tuple[datetime, uuid.UUID] | None,
+    limit: int,
+    booked: bool = False,
 ) -> list[tuple[OrderSummary, datetime, uuid.UUID]]:
     """Newest first. One row more than asked tells the caller there is another page."""
     values: dict[str, object] = {"a": owner, "n": limit + 1}
     where = "o.owner_id = :a"
+    if booked:
+        where += " AND o.status IN ('SCHEDULED','ACTION_REQUIRED')"
     if after:
         where += " AND (o.created_at, o.id) < (:at, :id)"
         values |= {"at": after[0], "id": after[1]}

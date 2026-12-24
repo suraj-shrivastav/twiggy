@@ -1098,6 +1098,11 @@
             "minimum": 1,
             "title": "Limit",
             "type": "integer"
+          },
+          "scheduled": {
+            "default": false,
+            "title": "Scheduled",
+            "type": "boolean"
           }
         },
         "title": "ListOrdersInput",
@@ -4989,6 +4994,16 @@
               "default": 10,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scheduled",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Scheduled",
+              "type": "boolean"
             }
           }
         ],

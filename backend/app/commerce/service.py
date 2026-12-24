@@ -394,13 +394,17 @@ class Commerce:
         if position:
             after = (datetime.fromisoformat(str(position[0])), uuid.UUID(str(position[1])))
         async with self.db.transaction(Role.ACTOR, principal.actor_id) as tx:
-            found = await orders.summaries(tx, principal.actor_id, after, request.limit)
+            found = await orders.summaries(
+                tx, principal.actor_id, after, request.limit, request.scheduled
+            )
             due = await orders.due_among(tx, [ident for _, _, ident in found], self.clock())
         if due:
             async with self._write(principal) as tx:
                 for order_id in due:
                     await self._current_order(tx, principal, str(order_id))
-                found = await orders.summaries(tx, principal.actor_id, after, request.limit)
+                found = await orders.summaries(
+                    tx, principal.actor_id, after, request.limit, request.scheduled
+                )
         page = found[: request.limit]
         next_cursor = None
         if len(found) > request.limit:

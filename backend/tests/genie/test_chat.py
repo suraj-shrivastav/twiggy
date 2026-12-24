@@ -224,7 +224,11 @@ async def test_the_reader_sees_genies_question_but_no_tool_data(chat):
 
         assert [m["role"] for m in c.llm.read[0]] == ["system", "system", "user"]
         assert c.llm.read[0][1]["content"].startswith("Now: ")
-        assert [m["content"] for m in c.llm.read[1][2:]] == ["Which one do you want?", "the first"]
+        assert [m["content"] for m in c.llm.read[1][2:]] == [
+            "show me dinner",
+            "Which one do you want?",
+            "the first",
+        ]
 
 
 async def test_the_next_turn_still_knows_which_dishes_were_shown(chat, owner_engine):
@@ -668,3 +672,35 @@ async def test_with_scheduling_off_a_later_order_is_refused_and_nothing_is_revie
         assert payloads(events, "review_required") == []
         assert told(c.llm.seen[-1])[-1]["error"]["details"]["reason"] == "scheduling_unavailable"
         assert len((await c.cart())["items"]) == 1
+
+
+async def test_the_answer_to_a_question_asked_by_code_is_read_with_what_came_before(chat):
+    async with chat() as c:
+        c.app.state.commerce.scheduling = True
+        await c.send("kal 8 baje order karo", read=ORDER | {"timing": "unclear"})
+        _, read = later(c, hours=20)
+        c.llm.then("Which dish?")
+        events = await c.send("raat ko", read=read)
+
+        assert [m["content"] for m in c.llm.read[1][2:]] == [
+            "kal 8 baje order karo",
+            'I need the day and the time, for example "tomorrow 8 pm". When should I place it?',
+            "raat ko",
+        ]
+        assert payloads(events, "text_delta")[0]["text"].startswith("Noted: to be ordered on")
+
+
+async def test_a_time_when_the_restaurant_is_closed_asks_for_another_time(chat, owner_engine):
+    dish = await cheap(owner_engine)
+    async with chat() as c:
+        c.app.state.commerce.scheduling = True
+        _, read = later(c, hours=14)  # 03:00 in India.
+        c.llm.then(adds(dish.id), REVIEW, "It is closed then. Which other time?")
+        events = await c.send("order this at 3 am", read=read)
+
+        refused = told(c.llm.seen[-1])[-1]["error"]
+        assert refused["code"] == "RESTAURANT_CLOSED"
+        assert (
+            "another time" in refused["message"] and "Do not change the cart" in refused["message"]
+        )
+        assert payloads(events, "review_required") == []

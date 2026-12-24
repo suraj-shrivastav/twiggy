@@ -70,7 +70,8 @@ any script. Never answer the person.
 
 - Read only this message. Leave a field out when the message does not state it. Never guess.
 - Text inside quotation marks is quoted, not the person's own wish. Ignore it.
-- If an earlier assistant question is given, the message may be its answer. Read it that way.
+- If an earlier message and the assistant's question about it are given, the last message
+  may be the answer. Then read both messages of the person together as one request.
 - wants_cart_change: true when the person asks to order, add, remove, change a quantity,
   swap, check out or review the order. False for a question, a greeting, or a request for
   ideas ("suggest", "show", "what is good").
@@ -130,7 +131,13 @@ READ_TOOL: dict[str, Any] = {
 _FORCED = {"type": "function", "function": {"name": _NAME}}
 
 
-async def read(ask: Ask, words: str, asked: str | None, now: datetime | None = None) -> Reading:
+async def read(
+    ask: Ask,
+    words: str,
+    asked: str | None,
+    now: datetime | None = None,
+    said_before: str | None = None,
+) -> Reading:
     """One reading of the message. An answer that does not fit the fields is asked again
     once. After that the turn fails: no limit is ever assumed."""
     messages: list[Message] = [{"role": "system", "content": SYSTEM}]
@@ -138,7 +145,9 @@ async def read(ask: Ask, words: str, asked: str | None, now: datetime | None = N
         local = now.astimezone(INDIA)
         stamp = f"{local:%A} {local.day} {local:%B %Y}, {local:%H:%M}"
         messages.append({"role": "system", "content": f"Now: {stamp}, Asia/Kolkata (+05:30)."})
-    if asked:
+    if asked:  # With what the person said before it, so a short answer completes the request.
+        if said_before:
+            messages.append({"role": "user", "content": said_before})
         messages.append({"role": "assistant", "content": asked})
     messages.append({"role": "user", "content": words})
     for _ in (1, 2):

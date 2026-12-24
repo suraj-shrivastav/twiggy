@@ -353,6 +353,7 @@ class ProfileSummary(Strict):
 class ListOrdersInput(Strict):
     cursor: Annotated[str, Field(max_length=512)] | None = None
     limit: Limit = 10
+    scheduled: bool = False  # Only bookings that are not placed yet.
 
 
 class OrderedDish(Strict):

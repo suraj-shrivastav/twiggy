@@ -466,16 +466,21 @@ class TurnRun:
 
         # The reader gets the person's words and Genie's own question. Never tool data.
         asked = history[-1]["content"] if answering else None
-        self.reading = await read(ask, self.words, asked, self.commerce.clock())
+        before = next((m["content"] for m in reversed(history) if m["role"] == "user"), None)
+        self.reading = await read(
+            ask, self.words, asked, self.commerce.clock(), before if answering else None
+        )
         if unlisted := self.reading.unlisted_allergy:
             await self._say(
                 f'I do not recognise "{unlisted}" as an allergen. Which one do you mean?'
             )
+            self._remember(key, history)
             return
         if self.reading.timing == "unclear":
             await self._say(
-                'When should I place it? Tell me the day and the time, for example "tomorrow 8 pm".'
+                'I need the day and the time, for example "tomorrow 8 pm". When should I place it?'
             )
+            self._remember(key, history)
             return
         if self.reading.order_at:
             self.genie.order_at[key] = self.reading.order_at
@@ -516,6 +521,15 @@ class TurnRun:
                 {"role": "user", "content": self.words},
             ]
             await self._converse(llm, messages)
+        self._remember(key, history)
+        known = self.known | dict.fromkeys(self.seen)
+        self.genie.known[key] = dict.fromkeys(list(known)[-KNOWN_DISHES:])
+        self.genie.known.move_to_end(key)
+        while len(self.genie.known) > CONVERSATIONS:
+            self.genie.known.popitem(last=False)
+
+    def _remember(self, key: tuple[str, str], history: list[Message]) -> None:
+        """Keep this exchange, also when code asked the question: its answer needs it."""
         self.genie.history[key] = [
             *history,
             {"role": "user", "content": self.words},
@@ -525,11 +539,6 @@ class TurnRun:
         self.genie.history.move_to_end(key)
         while len(self.genie.history) > CONVERSATIONS:
             self.genie.history.popitem(last=False)
-        known = self.known | dict.fromkeys(self.seen)
-        self.genie.known[key] = dict.fromkeys(list(known)[-KNOWN_DISHES:])
-        self.genie.known.move_to_end(key)
-        while len(self.genie.known) > CONVERSATIONS:
-            self.genie.known.popitem(last=False)
 
     def _shown(self) -> list[Message]:
         """The cards of this turn, so that "the first one" still means something next turn."""
@@ -691,7 +700,17 @@ class TurnRun:
         if not self.may_change:
             return _refusal("NOT_REQUESTED", "The person did not ask for this. Ask them first.")
         if name == "request_review":
-            return await self._review((await self._known_cart()).cart_id)
+            try:
+                return await self._review((await self._known_cart()).cart_id)
+            except ToolError as error:
+                booked = self.genie.order_at.get(self.key)
+                if booked and error.code == ErrorCode.RESTAURANT_CLOSED:
+                    return _refusal(
+                        ErrorCode.RESTAURANT_CLOSED,
+                        "The restaurant is closed at the time the person asked for. Tell them "
+                        "and ask for another time. Do not change the cart.",
+                    )
+                raise
         return await self._change(arguments["changes"])
 
     async def _browse(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:

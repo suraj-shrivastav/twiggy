@@ -28,9 +28,21 @@ const time = (value: string) =>
     timeStyle: "short",
   });
 const offlineMessage = "Offline. Order information may be out of date.";
-type Props = { api: Api; initialId: string };
+// Why a booking was not placed at its time.
+const reasons: Record<string, string> = {
+  price_changed: "the price changed",
+  dish_unavailable: "a dish is no longer available",
+  allergen_blocked: "a dish conflicts with your allergens",
+  diet_blocked: "a dish conflicts with your diet",
+  restaurant_closed: "the restaurant was closed",
+  address_changed: "your delivery address changed",
+  budget_exceeded: "the total went over your budget",
+  eta_exceeded: "delivery would take longer than you allowed",
+  missed: "its time was missed",
+};
+type Props = { api: Api; initialId: string; scheduled?: boolean };
 
-export function Orders({ api, initialId }: Props) {
+export function Orders({ api, initialId, scheduled }: Props) {
   const [id, select] = useState(initialId);
   function open(next: string) {
     const url = new URL(location.href);
@@ -49,14 +61,21 @@ export function Orders({ api, initialId }: Props) {
   return id ? (
     <OrderDetail key={id} api={api} id={id} back={() => open("")} />
   ) : (
-    <History api={api} open={open} />
+    <History api={api} open={open} scheduled={scheduled} />
   );
 }
 
-function History({ api, open }: { api: Api; open: (id: string) => void }) {
-  const [page, setPage] = useState(() =>
-    recall<ListOrdersResult>(api, "/orders"),
-  );
+function History({
+  api,
+  open,
+  scheduled,
+}: {
+  api: Api;
+  open: (id: string) => void;
+  scheduled?: boolean;
+}) {
+  const path = scheduled ? "/orders?scheduled=true" : "/orders";
+  const [page, setPage] = useState(() => recall<ListOrdersResult>(api, path));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(true);
   const seq = useRef(0);
@@ -67,10 +86,13 @@ function History({ api, open }: { api: Api; open: (id: string) => void }) {
       setError("");
       try {
         const next = await api.request<ListOrdersResult>(
-          "/orders" + (cursor ? "?cursor=" + encodeURIComponent(cursor) : ""),
+          path +
+            (cursor
+              ? (scheduled ? "&" : "?") + "cursor=" + encodeURIComponent(cursor)
+              : ""),
         );
         if (run !== seq.current) return;
-        if (!cursor) keep(api, "/orders", next);
+        if (!cursor) keep(api, path, next);
         setPage((previous) =>
           cursor && previous
             ? { ...next, orders: [...previous.orders, ...next.orders] }
@@ -79,7 +101,7 @@ function History({ api, open }: { api: Api; open: (id: string) => void }) {
       } catch (e) {
         if (run !== seq.current) return;
         if (e instanceof Failure && [401, 403, 404].includes(e.status)) {
-          keep(api, "/orders");
+          keep(api, path);
           setPage(undefined);
         }
         setError(message(e));
@@ -87,7 +109,7 @@ function History({ api, open }: { api: Api; open: (id: string) => void }) {
         if (run === seq.current) setBusy(false);
       }
     },
-    [api],
+    [api, path, scheduled],
   );
   useEffect(() => {
     const refresh = () => void load();
@@ -109,13 +131,26 @@ function History({ api, open }: { api: Api; open: (id: string) => void }) {
   }, [load]);
   return (
     <div className="stack">
-      <p className="meta">Simulated orders · Newest first</p>
+      <p className="meta">
+        {scheduled
+          ? "Each order is placed at its time only if nothing you approved has changed."
+          : "Simulated orders · Newest first"}
+      </p>
       <Button variant="outline" disabled={busy} onClick={() => load()}>
-        Refresh orders
+        {scheduled ? "Refresh schedule" : "Refresh orders"}
       </Button>
       {busy && <p role="status">Checking orders…</p>}
       {error && <p role="alert">{error}</p>}
-      {!busy && page?.orders.length === 0 && <p>No orders yet.</p>}
+      {!busy &&
+        page?.orders.length === 0 &&
+        (scheduled ? (
+          <p>
+            Nothing is scheduled. Ask Genie, for example: “order masala dosa
+            tomorrow at 8 pm”.
+          </p>
+        ) : (
+          <p>No orders yet.</p>
+        ))}
       {page?.orders.map((o) => (
         <article className="line" key={o.order_id}>
           <h3>{o.restaurant_name}</h3>
@@ -128,7 +163,12 @@ function History({ api, open }: { api: Api; open: (id: string) => void }) {
             <small>Placed {time(o.placed_at)}</small>
           ) : (
             o.scheduled_for && (
-              <small>Scheduled for {time(o.scheduled_for)}</small>
+              <small>
+                {o.status === "ACTION_REQUIRED"
+                  ? "Was due "
+                  : "Will be ordered "}
+                {time(o.scheduled_for)}
+              </small>
             )
           )}
           <Button
@@ -274,8 +314,21 @@ function OrderDetail({
               {stale ? "Last known status" : "Status updated"} ·{" "}
               {time(order.updated_at)}
             </small>
+            {order.status === "SCHEDULED" && order.scheduled_for && (
+              <p>Will be ordered {time(order.scheduled_for)}</p>
+            )}
+            {order.status === "ACTION_REQUIRED" && (
+              <p role="alert">
+                Not placed:{" "}
+                {reasons[snapshot.events.at(-1)?.reason ?? ""] ??
+                  "something you approved changed"}
+                . Cancel it and order again.
+              </p>
+            )}
             {order.delivery_window &&
-              !["CANCELLED", "DELIVERED"].includes(order.status) && (
+              !["CANCELLED", "DELIVERED", "ACTION_REQUIRED"].includes(
+                order.status,
+              ) && (
                 <p>
                   Estimated delivery {time(order.delivery_window.start)} –{" "}
                   {time(order.delivery_window.end)}

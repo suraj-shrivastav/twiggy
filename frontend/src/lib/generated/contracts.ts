@@ -207,7 +207,11 @@ export type GetMenuResult = {
 export type GetProfileInput = {};
 export type IssuedToken = { expires_at: string; id: string; token: string };
 export type ItemInput = { dish_id: string; quantity: number };
-export type ListOrdersInput = { cursor?: string | null; limit?: number };
+export type ListOrdersInput = {
+  cursor?: string | null;
+  limit?: number;
+  scheduled?: boolean;
+};
 export type ListOrdersResult = {
   next_cursor: string | null;
   orders: Array<OrderSummary>;

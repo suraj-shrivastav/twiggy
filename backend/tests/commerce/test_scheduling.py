@@ -220,3 +220,19 @@ async def test_a_worker_that_is_too_late_does_not_place(booking):
     await due(service)
     found = await tracked(service, person, order)
     assert found.order.status == "ACTION_REQUIRED" and found.events[-1].reason == "missed"
+
+
+async def test_the_schedule_lists_only_orders_not_yet_placed(booking):
+    service, person, clock, dish = booking
+    _, order = await book(service, person, clock() + timedelta(hours=1))
+    await service.add_to_cart(person, AddToCartInput(dish_id=dish.id, quantity=1))
+    now = await service.preview_order(person, PreviewOrderInput())
+    await service.place_order(person, PlaceOrderInput(confirmation_id=now.confirmation_id))
+
+    assert len((await service.list_orders(person, ListOrdersInput())).orders) == 2
+    booked = (await service.list_orders(person, ListOrdersInput(scheduled=True))).orders
+    assert [o.order_id for o in booked] == [order.order_id]
+
+    clock.advance(hours=1)
+    await due(service)
+    assert (await service.list_orders(person, ListOrdersInput(scheduled=True))).orders == []

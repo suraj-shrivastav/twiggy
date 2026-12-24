@@ -41,7 +41,10 @@ _READS = {
     "search_restaurants": SEARCH_DESCRIPTION,
     "get_menu": "The dishes of one restaurant. Use restaurant_id from a search.",
     "view_cart": "The current cart.",
-    "list_orders": "Past orders, newest first.",
+    "list_orders": (
+        "Orders, newest first. With scheduled=true, only orders booked for a later time that "
+        "are not placed yet."
+    ),
     "track_order": "The status of one order.",
 }
 
