@@ -21,6 +21,7 @@ import sys
 import time
 import uuid
 from contextlib import asynccontextmanager
+from contextvars import ContextVar
 from datetime import UTC, datetime
 from pathlib import Path
 from statistics import mean, median, quantiles
@@ -110,18 +111,19 @@ class Meter:
 
 
 def instrument(app: Any, meters: dict[str, Meter]) -> None:
-    """Record MCP calls and model usage per case, keyed by the turn's asyncio task."""
+    """Record MCP calls and model usage per case. The case travels in a context variable,
+    so calls made in tasks the turn starts are counted for it too."""
     genie = app.state.genie
     connect, llm = genie.connect, genie.llm
 
     def meter() -> Meter:
-        return meters[_case_of[asyncio.current_task()]]
+        return meters[case.get()]
 
-    _case_of: dict[Any, str] = {}
+    case: ContextVar[str] = ContextVar("case")
     original_run = controller.TurnRun.run
 
     async def run(self: controller.TurnRun) -> None:
-        _case_of[asyncio.current_task()] = str(self.principal.actor_id)
+        case.set(str(self.principal.actor_id))
         await original_run(self)
 
     controller.TurnRun.run = run  # type: ignore[method-assign]

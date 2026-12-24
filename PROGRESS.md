@@ -873,3 +873,33 @@ Branch `feat/reply-voice` in the worktree `../twiggy-tts`, from `main` (d3be5fb)
 - Trial with the real voice: one English and one Hinglish review line through the real app over HTTP, both returned as mp3, a second request for the same address refused.
 - Not done: nobody has listened to the sound yet, so the Hinglish accent is unjudged; no trial in a browser, on a phone or in Safari, where sound that starts after a wait may be refused (the fallback then speaks); no check on the live app. The tests for the two-step route were written together with it, not before. If the provider fails after the first sound, the reply ends early with no fallback. The provider's price per character is not known.
 - Open: Render needs `TTS_BASE_URL=https://api.deepgram.com/v1`, `TTS_API_KEY` (the STT key works) and `TTS_MODEL`.
+
+## Preference memory · 25 December 2026
+
+Branch `feat/preference-memory`, not pushed. Plan: `docs/superpowers/plans/2026-12-25-preference-memory.md` (in the owner's workspace, not committed).
+
+Done:
+- Readiness accepts a database revision at or beyond the one the code needs, so a migration can be applied before a deploy (own commit, to ship first).
+- Habits are calculated from placed orders when read and are never stored. The usual order of a meal time is the dish ordered most often and every dish ordered with it at least twice, each in its most common quantity.
+- Said likes and dislikes are stored in `twiggy.preferences` (migration 0006, forced RLS, at most 30 for one person).
+- `GET /api/memory`, `DELETE /api/preferences?term=`, `features.memory`. All behind `ENABLE_PREFERENCE_MEMORY` (default false).
+- Genie: the reading has `likes`, `dislikes` and `wants_forget`. A taste is saved before it is said back. The model is given the usual order of the current meal time by name. `show_recommendations` takes a typed `liked` list and code writes the reason on each card from what it can check. `forget_preference` works only when the reader says the person asked and the term is saved. `PROMPT_REVISION` is `genie-12`.
+- Web: "Your food habits" in settings, and the usual order as the first starter on the empty chat, in three languages.
+- `backend/scripts/seed_history.py` gives a demo account a history. `evals/memory.py` is a six-case eval with a seeded history.
+- The eval's cost meter now follows the turn through a context variable. It was keyed by the asyncio task and failed every turn once the memory was read beside the reading call.
+
+Checks on the branch: backend 575 tests passed (api 92, commerce 111, connectors 30, core 156, genie 139, mcp_server 47), ruff, ruff format and mypy passed; frontend lint, typecheck, 138 tests and build passed. Memory eval 6/6 (`evals/reports/20261224T193026-memory.json`). 40-case eval with the switch off 37/40, 37/38 feasible, no violation, failed 5, 6 and 34 as before (`evals/reports/20261224T193225-memory.md`).
+
+Open items:
+- Migration 0006 has run only on the local test database. The hosted database needs it before the deploy, and that needs the owner's word.
+- `ENABLE_PREFERENCE_MEMORY=true` is not set on Render.
+- Not tried in a browser. `seed_history.py` has not been run.
+- prd.md still describes preference memory as planned.
+
+Known limits:
+- The order of the cards and which saved term is forgotten are the model's choice. Code guarantees the limits, the reason text, that the person asked, and that the term was saved.
+- A person with two regular orders at one meal time is offered the more frequent one. A new account has no usual until a dish is ordered twice.
+- A message that asks for the address and also states a taste goes to the model, which does not have the address.
+- With the switch off the model still sees the new prompt rule and the `forget_preference` tool; the tool then answers `NOT_FOUND`.
+- External MCP clients do not get the memory. The memory eval is six cases with one model: it catches a broken rule and is not a measure of quality.
+- Tests and code were written together, so the new tests were not seen failing first.
