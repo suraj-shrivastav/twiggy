@@ -7,6 +7,7 @@ import re
 
 from app.commerce.policy import ALLERGEN_ALIASES
 from app.core.contracts import Constraints, Diet
+from app.genie.hindi import romanise
 
 _AFFIRMATIVES = frozenset(
     {"yes", "confirm", "place the order", "haan", "haan ji", "haanji", "haan kar do"}
@@ -56,11 +57,13 @@ _BEFORE_ONE = re.compile(r"\b(?:order|add|get|get me|want|make it|make that|just
 
 def is_affirmative(text: str) -> bool:
     """A standalone approval. A question mark is not stripped: "confirm?" asks."""
+    text = romanise(text)
     return text.strip().casefold().rstrip(".! ") in _AFFIRMATIVES
 
 
 def budget_cap_paise(text: str) -> int | None:
     """The one whole-order cap the person typed, in paise."""
+    text = romanise(text)
     plain = _QUOTED.sub(" ", text).casefold()
     # "under 300 tak" states one cap twice, so a number counts once.
     by_number = {
@@ -80,6 +83,7 @@ def budget_cap_paise(text: str) -> int | None:
 
 def stated_quantity(text: str) -> int | None:
     """The one item count in the words. Money, times and head counts are not counts."""
+    text = romanise(text)
     plain = _AMOUNT.sub(" ", _HINGLISH_AMOUNT.sub(" ", _QUOTED.sub(" ", text).casefold()))
     counts = {_PLATES[m["count"]] for m in _PLATE.finditer(plain)}
     for found in _COUNT.finditer(plain):
@@ -114,6 +118,7 @@ _STEPS = [
 def stated_step(text: str) -> int | None:
     """How many more (or fewer, as a negative number) the words ask for. The app adds this
     to the quantity in the cart, so the model never does the sum. Two steps mean: ask."""
+    text = romanise(text)
     plain = _AMOUNT.sub(" ", _HINGLISH_AMOUNT.sub(" ", _QUOTED.sub(" ", text).casefold()))
     steps = []
     for pattern, sign in _STEPS:
@@ -135,6 +140,7 @@ def portions(text: str) -> int | None:
 
     Only for narrowing what is suggested. A cart quantity still needs `stated_quantity`.
     """
+    text = romanise(text)
     plain = _AMOUNT.sub(" ", _QUOTED.sub(" ", text).casefold())
     people = {_NUMBERS.get(m["count"]) or int(m["count"]) for m in _FOR.finditer(plain)}
     return stated_quantity(text) or (people.pop() if len(people) == 1 else None) or None
@@ -164,12 +170,13 @@ _CUE = re.compile(r"\b(?:nahi|nahin|mat|bina|allergy)\b")
 _CLAUSE = re.compile(r"[.;!?]|\b(?:lekin|magar|but|par)\b")  # Not commas: they list items.
 _NAMED = re.compile(rf"\b(?:{'|'.join(sorted(ALLERGEN_ALIASES, key=len, reverse=True))})\b")
 # Only to ask about an allergy that no alias matches.
-_ALLERGIC = re.compile(r"\b(?P<item>[a-z_]+)\s+(?:se|ki) allergy\b")
+_ALLERGIC = re.compile(r"(?P<item>[^\s,]+)\s+(?:se|ki) allergy\b")
 _NUTS = re.compile(r"\bnuts?\b")
 
 
 def stated_limits(text: str) -> tuple[Constraints, str | None]:
     """Limits typed by the person, and the first allergy word that was not recognised."""
+    text = romanise(text)
     plain = _QUOTED.sub(" ", text).casefold()
     found: set[str] = set()
     unknown: str | None = None
@@ -212,6 +219,7 @@ def stated_limits(text: str) -> tuple[Constraints, str | None]:
 
 def asks_for_change(text: str) -> bool:
     """Whether the words ask to build or edit an order, not just to hear about food."""
+    text = romanise(text)
     plain = _QUOTED.sub(" ", text).casefold()
     if _REFUSING.search(plain) or (_ASKING.search(plain) and not _REQUEST.search(plain)):
         return False

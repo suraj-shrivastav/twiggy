@@ -50,3 +50,13 @@ it("rejects stale replacement offers", () => {
     false,
   );
 });
+
+it("reads a spoken Hindi yes beside a review as approval", async () => {
+  const { approves } = await import("../src/features/checkout/approval");
+  const beside = { turn_id: "t", display_ref: "d", step: "review" as const };
+  for (const text of ["हाँ", "हां जी।", "हाँ कर दो", "कन्फर्म"])
+    expect(approves({ ...beside, text })).toBe(true);
+  for (const text of ["नहीं", "हाँ और एक डोसा"])
+    expect(approves({ ...beside, text })).toBe(false);
+  expect(approves({ turn_id: "t", text: "हाँ" })).toBe(false);
+});

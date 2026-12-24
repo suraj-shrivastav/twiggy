@@ -64,6 +64,7 @@ from app.core.tokens import Principal, issue_delegated
 from app.core.turns import Turn, TurnStore
 from app.db.session import Role
 from app.genie import intent
+from app.genie.hindi import romanise
 from app.genie.prompts import PROMPT_REVISION, SYSTEM, TOOL_DEFINITIONS
 from app.genie.tool_client import Connect, ToolError, Tools
 
@@ -599,7 +600,7 @@ class TurnRun:
         if name == "request_review":
             return await self._review((await self._known_cart()).cart_id)
         if name == "cancel_order":
-            if "cancel" not in self.words.casefold():
+            if "cancel" not in romanise(self.words).casefold():
                 return _refusal("NOT_REQUESTED", "The person did not ask to cancel.")
             done = await self._write(
                 "cancel_order",

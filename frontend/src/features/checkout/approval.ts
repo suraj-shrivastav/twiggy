@@ -36,11 +36,20 @@ export function approves({ action, text, display_ref }: TurnRequest) {
         "haan ji",
         "haanji",
         "haan kar do",
+        // Speech to text writes spoken Hindi in its own script.
+        "हाँ",
+        "हां",
+        "हाँ जी",
+        "हां जी",
+        "हाँ कर दो",
+        "हां कर दो",
+        "कन्फर्म",
+        "कंफर्म",
       ].includes(
         (text ?? "")
           .trim()
           .toLowerCase()
-          .replace(/[.! ]+$/, ""),
+          .replace(/[.!। ]+$/, ""),
       ))
   );
 }
