@@ -321,6 +321,26 @@ async def test_readiness_reports_database_and_migration(app_client):
     assert response.json() == {"status": "ok", "checks": {"database": "ok", "schema": "ok"}}
 
 
+@pytest.mark.parametrize(("applied", "schema"), [("9999", "ok"), ("0001", "outdated")])
+async def test_readiness_accepts_a_database_ahead_of_the_code(
+    app_client, owner_engine, applied, schema
+):
+    _, client = app_client
+    async with owner_engine.begin() as tx:
+        before = (
+            await tx.execute(text("SELECT version_num FROM twiggy.alembic_version"))
+        ).scalar_one()
+        await tx.execute(text("UPDATE twiggy.alembic_version SET version_num = :v"), {"v": applied})
+    try:
+        checks = (await client.get("/api/health/ready")).json()["checks"]
+    finally:
+        async with owner_engine.begin() as tx:
+            await tx.execute(
+                text("UPDATE twiggy.alembic_version SET version_num = :v"), {"v": before}
+            )
+    assert checks["schema"] == schema
+
+
 async def test_cleanup_removes_expired_synthetic_credentials_but_keeps_history(
     app_client, owner_engine
 ):

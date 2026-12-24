@@ -63,7 +63,9 @@ def _readiness(db: Database):  # type: ignore[no-untyped-def]
                 ).scalar_one_or_none()
         except Exception:
             return {"database": "unavailable"}
-        return {"database": "ok", "schema": "ok" if applied == SCHEMA_REVISION else "outdated"}
+        # Migrations are applied before a deploy and only add. Revisions are numbered in order.
+        ready = applied is not None and int(applied) >= int(SCHEMA_REVISION)
+        return {"database": "ok", "schema": "ok" if ready else "outdated"}
 
     return check
 
