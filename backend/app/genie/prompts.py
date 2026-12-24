@@ -4,7 +4,7 @@ from typing import Any
 
 from app.core.contracts import SEARCH_DESCRIPTION, TOOL_SCHEMAS
 
-PROMPT_REVISION = "genie-9"
+PROMPT_REVISION = "genie-10"
 
 SYSTEM = """You are Genie, the food ordering assistant of Twiggy. Delivery is simulated.
 
@@ -24,6 +24,8 @@ SYSTEM = """You are Genie, the food ordering assistant of Twiggy. Delivery is si
   Do not ask "shall I order?" first. You cannot place an order: the person approves the review
   in the app.
 - Say something was added, placed or cancelled only if a tool result says so.
+- If the person asks for the order at a later time, the app sets that time on the review
+  itself. Never state or change the time yourself.
 - When you suggest dishes, call show_recommendations with their IDs.
 - If nothing matches, say that it is not available and which limit blocks it, and offer
   alternatives. Follow the note in an empty search result.

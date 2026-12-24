@@ -6,9 +6,11 @@ the limits back so that a wrong reading is seen before anything is ordered.
 """
 
 from collections.abc import Awaitable, Callable
-from typing import Annotated, Any
+from datetime import datetime
+from typing import Annotated, Any, Literal, Self
+from zoneinfo import ZoneInfo
 
-from pydantic import Field, ValidationError
+from pydantic import AwareDatetime, Field, ValidationError, model_validator
 
 from app.connectors.llm import Completion, LlmError, Message
 from app.core.contracts import Allergen, Constraints, Diet, Strict
@@ -16,6 +18,7 @@ from app.core.contracts import Allergen, Constraints, Diet, Strict
 Ask = Callable[[list[Message], list[dict[str, Any]], dict[str, Any]], Awaitable[Completion]]
 
 _NAME = "read_message"
+INDIA = ZoneInfo("Asia/Kolkata")
 _NOT_SAID: tuple[Any, ...] = (None, "", "null", "None", "none", 0, [])
 
 
@@ -29,6 +32,17 @@ class Reading(Strict):
     budget_exclusive: bool = False
     max_eta_minutes: Annotated[int, Field(ge=1, le=1440)] | None = None
     portions: Annotated[int, Field(ge=1, le=99)] | None = None
+    timing: Literal["now", "later", "unclear"] | None = None
+    order_at: AwareDatetime | None = None
+
+    @model_validator(mode="after")
+    def a_later_order_needs_its_time(self) -> Self:
+        """A time is never guessed: "later" without one is unclear, and is asked about."""
+        if self.timing == "later" and self.order_at is None:
+            self.timing = "unclear"
+        if self.timing != "later":
+            self.order_at = None
+        return self
 
     def limits(self) -> Constraints:
         return Constraints(
@@ -73,7 +87,16 @@ any script. Never answer the person.
 - budget_exclusive: true for "under", "below", "less than", "se kam". False for "within",
   "up to", "at most", "tak", "ke andar".
 - max_eta_minutes: the longest delivery time the person accepts.
-- portions: how many portions, plates or people the order is for, when one number is stated."""
+- portions: how many portions, plates or people the order is for, when one number is stated.
+- timing: "later" when the person asks for the order to be placed at a later time and both
+  the day and the hour are clear. "unclear" when they ask for a later time but the day, the
+  hour, or morning against evening is not stated ("kal 8 baje", "schedule it for 9",
+  "later"). "now" when they ask to order at once instead of at a time set before. Leave it
+  out when the message says nothing about when. "In 30 minutes" as a limit on delivery time
+  is max_eta_minutes, not timing.
+- order_at: only with timing "later": that moment as ISO 8601 with the offset +05:30,
+  worked out from the "Now" line. "kal" with "raat", "shaam", "subah" or a meal means
+  tomorrow. "30 minute baad" means 30 minutes after now. Never guess a missing part."""
 
 _ALLERGENS = [a.value for a in Allergen]
 READ_TOOL: dict[str, Any] = {
@@ -96,6 +119,8 @@ READ_TOOL: dict[str, Any] = {
                 "budget_exclusive": {"type": "boolean"},
                 "max_eta_minutes": {"type": "integer"},
                 "portions": {"type": "integer"},
+                "timing": {"type": "string", "enum": ["now", "later", "unclear"]},
+                "order_at": {"type": "string"},
             },
             "required": ["wants_cart_change"],
             "additionalProperties": False,
@@ -105,10 +130,14 @@ READ_TOOL: dict[str, Any] = {
 _FORCED = {"type": "function", "function": {"name": _NAME}}
 
 
-async def read(ask: Ask, words: str, asked: str | None) -> Reading:
+async def read(ask: Ask, words: str, asked: str | None, now: datetime | None = None) -> Reading:
     """One reading of the message. An answer that does not fit the fields is asked again
     once. After that the turn fails: no limit is ever assumed."""
     messages: list[Message] = [{"role": "system", "content": SYSTEM}]
+    if now is not None:  # So that "tomorrow at 8" can be worked out.
+        local = now.astimezone(INDIA)
+        stamp = f"{local:%A} {local.day} {local:%B %Y}, {local:%H:%M}"
+        messages.append({"role": "system", "content": f"Now: {stamp}, Asia/Kolkata (+05:30)."})
     if asked:
         messages.append({"role": "assistant", "content": asked})
     messages.append({"role": "user", "content": words})
@@ -129,7 +158,16 @@ def _rupees(paise: int) -> str:
     return f"₹{rupees:,}.{rest:02d}" if rest else f"₹{rupees:,}"
 
 
-def noted_line(limits: Constraints, budget: str | None) -> str | None:
+def said_time(at: datetime) -> str:
+    """A moment in the words shown and read aloud, in India time."""
+    local = at.astimezone(INDIA)
+    hour, half = local.hour % 12 or 12, "am" if local.hour < 12 else "pm"
+    return f"{local:%A} {local.day} {local:%B}, {hour}:{local:%M} {half}"
+
+
+def noted_line(
+    limits: Constraints, budget: str | None, order_at: datetime | None = None
+) -> str | None:
     """The limits the app now enforces, in fixed words, so the person can correct them."""
     parts = [f"no {name.replace('_', ' ')}" for name in limits.excluded_allergens or []]
     if limits.diet:
@@ -138,4 +176,6 @@ def noted_line(limits: Constraints, budget: str | None) -> str | None:
         parts.append(budget)
     if limits.max_eta_minutes:
         parts.append(f"within {limits.max_eta_minutes} minutes")
+    if order_at:
+        parts.append(f"to be ordered on {said_time(order_at)}")
     return f"Noted: {', '.join(parts)}." if parts else None

@@ -9,7 +9,7 @@ import json
 import secrets as random
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable
-from datetime import timedelta
+from datetime import datetime, timedelta
 from time import monotonic
 from typing import Any
 
@@ -65,7 +65,7 @@ from app.core.turns import Turn, TurnStore
 from app.db.session import Role
 from app.genie.approval import is_affirmative
 from app.genie.prompts import PROMPT_REVISION, SYSTEM, TOOL_DEFINITIONS
-from app.genie.reading import Reading, noted_line, read
+from app.genie.reading import Reading, noted_line, read, said_time
 from app.genie.tool_client import Connect, ToolError, Tools
 
 Emit = Callable[[str, BaseModel], Awaitable[None]]
@@ -167,14 +167,19 @@ def _refusal(code: str, message: str) -> dict[str, Any]:
     return {"error": {"code": code, "message": message}}
 
 
-def review_line(cart: Cart) -> str:
+def review_line(cart: Cart, order_at: datetime | None = None) -> str:
     """What the person is about to approve, in fixed words. It is shown and read aloud, so
     the dishes, counts and total come from the cart and never from the model."""
     dishes = [f"{item.quantity} {item.name}" for item in cart.items]
     listed = " and ".join([", ".join(dishes[:-1]), dishes[-1]] if len(dishes) > 1 else dishes)
     rupees, paise = divmod(cart.total_paise, 100)
     total = f"₹{rupees:,}.{paise:02d}" if paise else f"₹{rupees:,}"
-    return f'Your order is {listed}, total {total}. Say "confirm" or tap Approve to place it.'
+    if order_at is None:
+        return f'Your order is {listed}, total {total}. Say "confirm" or tap Approve to place it.'
+    return (
+        f"Your order is {listed}, total {total}, to be placed on {said_time(order_at)}. "
+        'Say "confirm" or tap Approve to schedule it.'
+    )
 
 
 class Genie:
@@ -193,6 +198,8 @@ class Genie:
         self.history: OrderedDict[tuple[str, str], list[Message]] = OrderedDict()
         # Dish IDs the database returned in each conversation. Only these may be added.
         self.known: OrderedDict[tuple[str, str], dict[str, None]] = OrderedDict()
+        # The later time asked for in each conversation. The dish often comes a message later.
+        self.order_at: OrderedDict[tuple[str, str], datetime] = OrderedDict()
 
     @property
     def commerce(self) -> Commerce:
@@ -253,6 +260,10 @@ class TurnRun:
             event("genie_turn_failed", reason=type(error).__name__)
             await self._error(_UNAVAILABLE, recoverable=True)
         await self._finish(state)
+
+    @property
+    def key(self) -> tuple[str, str]:
+        return (str(self.principal.actor_id), str(self.turn.conversation_id))
 
     async def _finish(self, state: str) -> None:
         last = self.sent() + 1  # The done event that follows.
@@ -361,13 +372,19 @@ class TurnRun:
             destination_label=shown["destination_label"],
             expires_at=prompt.expires_at,
             delivery_window=shown["delivery_window"],
+            order_at=shown.get("order_at"),
         )
         self.result["review"] = review.model_dump(mode="json")
         await self.emit("review_required", review)
 
     async def _review(self, cart_id: str | None) -> dict[str, Any]:
         preview = await self._write(
-            "preview_order", PreviewOrderInput(cart_id=cart_id, idempotency_key=self._key())
+            "preview_order",
+            PreviewOrderInput(
+                cart_id=cart_id,
+                order_at=self.genie.order_at.get(self.key),  # Set by code, never by the model.
+                idempotency_key=self._key(),
+            ),
         )
         cart = Cart.model_validate(preview["cart"])
         await self._offer(
@@ -377,6 +394,7 @@ class TurnRun:
             {
                 "destination_label": preview["destination_label"],
                 "delivery_window": preview["delivery_window"],
+                "order_at": preview.get("order_at"),
             },
         )
         return {"review": "shown to the person", "total_paise": cart.total_paise}
@@ -396,9 +414,15 @@ class TurnRun:
             ),
         )
         if placed["outcome"] == "PLACED":
-            await self._ordered(Order.model_validate(placed["order"]))
+            order = Order.model_validate(placed["order"])
+            await self._ordered(order)
             await self._cart_changed(await self._cart())
-            await self._say("Your simulated order is placed.")
+            self.genie.order_at.pop(self.key, None)
+            if order.scheduled_for:
+                at = said_time(order.scheduled_for)
+                await self._say(f"Your order is scheduled for {at}. It will be placed then.")
+            else:
+                await self._say("Your simulated order is placed.")
             return
         cart = await self._cart()
         credentials["high_value_challenge"] = placed["high_value_challenge"]
@@ -430,7 +454,7 @@ class TurnRun:
         llm = self.genie.llm
         if llm is None or self.genie.spent_usd >= SPEND_CAP_USD:
             raise LlmError("unavailable")
-        key = (str(self.principal.actor_id), str(self.turn.conversation_id))
+        key = self.key
         history = self.genie.history.get(key, [])
         # A short answer to Genie's own question continues the request.
         answering = bool(history) and history[-1]["content"].rstrip().endswith("?")
@@ -441,12 +465,25 @@ class TurnRun:
             return await self._model(llm, messages, tools, READING_TOKENS, choice)
 
         # The reader gets the person's words and Genie's own question. Never tool data.
-        self.reading = await read(ask, self.words, history[-1]["content"] if answering else None)
+        asked = history[-1]["content"] if answering else None
+        self.reading = await read(ask, self.words, asked, self.commerce.clock())
         if unlisted := self.reading.unlisted_allergy:
             await self._say(
                 f'I do not recognise "{unlisted}" as an allergen. Which one do you mean?'
             )
             return
+        if self.reading.timing == "unclear":
+            await self._say(
+                'When should I place it? Tell me the day and the time, for example "tomorrow 8 pm".'
+            )
+            return
+        if self.reading.order_at:
+            self.genie.order_at[key] = self.reading.order_at
+            self.genie.order_at.move_to_end(key)
+            while len(self.genie.order_at) > CONVERSATIONS:
+                self.genie.order_at.popitem(last=False)
+        elif self.reading.timing == "now":
+            self.genie.order_at.pop(key, None)
         self.may_change = self.reading.wants_cart_change or answering
         limits = self.limits = self.reading.limits()
         async with self._connected():
@@ -454,7 +491,9 @@ class TurnRun:
             profile, cart = await asyncio.gather(self.tools.call("get_profile", {}), self._cart())
             cart = await self._save_limits(cart)
             budget = self.reading.budget_words() if self.may_change else None
-            if noted := noted_line(limits, budget):  # Said back, so a wrong reading is seen.
+            if noted := noted_line(
+                limits, budget, self.reading.order_at
+            ):  # Said back, so a wrong reading is seen.
                 await self._say(noted)
                 self.new_paragraph = True
             self.city = profile["city"]
@@ -596,7 +635,8 @@ class TurnRun:
                     {"role": "tool", "tool_call_id": call.call_id, "content": json.dumps(output)}
                 )
             if "review" in self.result:  # Nothing left for the model to add or claim.
-                await self._say(review_line(Cart.model_validate(self.result["review"]["cart"])))
+                review = ReviewRequired.model_validate(self.result["review"])
+                await self._say(review_line(review.cart, review.order_at))
                 return
             shown_only = all(call.name == "show_recommendations" for call in reply.tool_calls)
             if reply.text.strip() and shown_only and self.shown:
