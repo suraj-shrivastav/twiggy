@@ -4,7 +4,7 @@ from typing import Any
 
 from app.core.contracts import SEARCH_DESCRIPTION, TOOL_SCHEMAS
 
-PROMPT_REVISION = "genie-10"
+PROMPT_REVISION = "genie-11"
 
 SYSTEM = """You are Genie, the food ordering assistant of Twiggy. Delivery is simulated.
 
@@ -34,8 +34,10 @@ SYSTEM = """You are Genie, the food ordering assistant of Twiggy. Delivery is si
 - Money in tool results is in paise. Show rupees.
 - Call tools without writing anything first. After the tools, write only your answer to the
   person: no plans, notes or JSON.
-- Reply briefly in the language of the person's latest message. English input gets an
-  English reply."""
+- Reply briefly in the language that reply_language in Current state names. "en": English.
+  "hinglish": Hindi written in Roman letters, mixed with English food words, the way the
+  person writes. "hi": Hindi in Devanagari script. Keep dish and restaurant names exactly
+  as the tools give them."""
 
 _READS = {
     "search_restaurants": SEARCH_DESCRIPTION,

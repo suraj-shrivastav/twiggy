@@ -1,6 +1,6 @@
 """Whole chat turns: constraints, carts, approval and placement (PRD sections 2 and 5)."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta, timezone
 
 import pytest
 from sqlalchemy import text
@@ -9,9 +9,9 @@ from app.commerce.similar import DishQuery
 from app.connectors.embeddings import EmbeddingError
 from app.connectors.llm import LlmError
 from app.core.contracts import Cart
-from app.genie.controller import TurnRun, review_line
+from app.genie.controller import TurnRun
 from app.genie.prompts import TOOL_DEFINITIONS
-from app.genie.reading import said_time
+from app.genie.replies import review_line, said_time
 from tests.genie.support import (  # noqa: F401
     ORDER,
     REAL_OFFERED,
@@ -90,7 +90,7 @@ async def test_a_recommendation_adds_nothing_but_keeps_the_stated_allergy(chat, 
             {"text": "Noted: no peanut, veg only."},
             {"text": "\nHere are some ideas."},
         ]
-        assert payloads(events, "done") == [{"state": "completed"}]
+        assert payloads(events, "done") == [{"state": "completed", "language": "en"}]
         assert "place_order" not in c.llm.tools
 
         c.llm.then(adds(peanut.id), "That dish has peanuts.")
@@ -211,7 +211,7 @@ async def test_a_message_that_cannot_be_read_fails_the_turn_and_changes_nothing(
     async with chat() as c:
         events = await c.send("order dinner", read=LlmError("unreadable"))
 
-        assert payloads(events, "done") == [{"state": "failed"}]
+        assert payloads(events, "done") == [{"state": "failed", "language": "en"}]
         assert c.llm.seen == [] and (await c.cart())["cart_version"] == 1
 
 
@@ -281,49 +281,6 @@ async def test_the_reply_after_a_review_is_written_by_code(chat, owner_engine):
         assert said == review_line(Cart.model_validate(review["cart"]))
         assert line["name"] in said and "Placed" not in said
         assert len(c.llm.seen) == 2
-
-
-def test_the_review_line_names_every_dish_its_count_and_the_total():
-    def cart(*items: tuple[str, int], total: int) -> Cart:
-        return Cart.model_validate(
-            {
-                "cart_id": "c1",
-                "cart_version": 2,
-                "restaurant_id": "R001",
-                "items": [
-                    {
-                        "dish_id": f"D{n}",
-                        "name": name,
-                        "quantity": quantity,
-                        "unit_price_paise": 100,
-                        "line_total_paise": 100 * quantity,
-                    }
-                    for n, (name, quantity) in enumerate(items)
-                ],
-                "subtotal_paise": total,
-                "fees_paise": 0,
-                "total_paise": total,
-                "eta_minutes": 30,
-                "constraints": {},
-                "max_total_paise": 500_000,
-                "blockers": [],
-            }
-        )
-
-    assert review_line(cart(("Dal Makhani", 1), total=22_800)) == (
-        'Your order is 1 Dal Makhani, total ₹228. Say "confirm" or tap Approve to place it.'
-    )
-    assert review_line(
-        cart(("Masala Dosa (Large)", 2), ("Rasmalai", 1), ("Idli Sambar", 3), total=45_650)
-    ) == (
-        "Your order is 2 Masala Dosa (Large), 1 Rasmalai and 3 Idli Sambar, total ₹456.50. "
-        'Say "confirm" or tap Approve to place it.'
-    )
-    at = datetime(2026, 12, 25, 20, 0, tzinfo=IST)
-    assert review_line(cart(("Dal Makhani", 1), total=22_800), at) == (
-        "Your order is 1 Dal Makhani, total ₹228, to be placed on Friday 25 December, 8:00 pm. "
-        'Say "confirm" or tap Approve to schedule it.'
-    )
 
 
 async def test_a_typed_yes_on_the_visible_review_places_one_order(chat, owner_engine):
@@ -419,7 +376,7 @@ async def test_a_provider_failure_keeps_what_was_committed(chat, owner_engine):
 
         assert payloads(events, "cart_updated")
         assert payloads(events, "error")[0]["recoverable"] is True
-        assert payloads(events, "done") == [{"state": "failed"}]
+        assert payloads(events, "done") == [{"state": "failed", "language": "en"}]
         assert (await c.cart())["items"]
 
 
@@ -563,7 +520,7 @@ async def test_without_loose_search_an_unknown_name_is_just_not_found(chat, dish
         events = await c.send("order zzqx", read=ORDER)
 
         assert "Nothing open in this city matches" in told(c.llm.seen[-1])[-1]["note"]
-        assert payloads(events, "done") == [{"state": "completed"}]
+        assert payloads(events, "done") == [{"state": "completed", "language": "en"}]
 
 
 async def test_only_a_dish_the_database_returned_can_be_added(chat, owner_engine, monkeypatch):
@@ -704,3 +661,76 @@ async def test_a_time_when_the_restaurant_is_closed_asks_for_another_time(chat, 
             "another time" in refused["message"] and "Do not change the cart" in refused["message"]
         )
         assert payloads(events, "review_required") == []
+
+
+HINGLISH = ORDER | {"language": "hinglish"}
+
+
+async def test_the_lines_written_by_code_follow_the_persons_language(chat, owner_engine):
+    dish = await cheap(owner_engine)
+    async with chat() as c:
+        c.llm.then(adds(dish.id), REVIEW)
+        events = await c.send("yeh order kar do, veg hi chahiye", read=HINGLISH | {"diet": "veg"})
+
+        said = "".join(t["text"] for t in payloads(events, "text_delta"))
+        (prompt,) = payloads(events, "review_required")
+        assert said.startswith("Note kar liya: sirf veg.")
+        assert said.endswith(review_line(Cart.model_validate(prompt["cart"]), None, "hinglish"))
+        assert payloads(events, "done") == [{"state": "completed", "language": "hinglish"}]
+        assert '"reply_language": "hinglish"' in c.llm.seen[0][1]["content"]
+
+        # A typed yes is never read by the model: the language of the conversation is kept.
+        done = await c.send("haan", display_ref=prompt["display_ref"], step="review")
+        assert (
+            payloads(done, "text_delta")[-1]["text"] == "Aapka simulated order place ho gaya hai."
+        )
+        assert payloads(done, "done")[0]["language"] == "hinglish"
+
+
+async def test_a_message_too_short_to_tell_keeps_the_language_of_the_conversation(chat):
+    async with chat() as c:
+        c.llm.then("Kitne plate chahiye?")
+        await c.send("dosa chahiye", read={"language": "hi"})
+        events = await c.send("xyz", read=ORDER | {"unlisted_allergy": "xyz"})
+
+        assert payloads(events, "text_delta")[0]["text"] == (
+            '"xyz" मेरी एलर्जन सूची में नहीं है। आपका मतलब कौन सा है?'
+        )
+
+
+async def test_declining_a_review_answers_in_the_language_of_the_conversation(chat, owner_engine):
+    dish = await cheap(owner_engine)
+    async with chat() as c:
+        c.llm.then(adds(dish.id), REVIEW)
+        events = await c.send("yeh order kar do", read=HINGLISH)
+        (prompt,) = payloads(events, "review_required")
+
+        declined = await c.send(
+            action={"kind": "decline"}, display_ref=prompt["display_ref"], step="review"
+        )
+        assert payloads(declined, "text_delta")[0]["text"] == (
+            "Theek hai, maine order place nahi kiya."
+        )
+
+
+async def test_the_address_is_answered_by_code_and_never_reaches_the_model(chat):
+    async with chat() as c:
+        events = await c.send("where will my order go?", read={"asks_address": True})
+
+        assert payloads(events, "text_delta")[0]["text"] == (
+            "Your order goes to Home: 12 Test Road, Kothrud, Pune."
+        )
+        assert c.llm.seen == []
+
+        c.llm.then("Sure.")
+        await c.send("and what is good for lunch?")
+        assert "12 Test Road" not in str(c.llm.seen) and "12 Test Road" not in str(c.llm.read)
+
+
+async def test_an_order_that_also_asks_the_address_is_still_an_order(chat, owner_engine):
+    dish = await cheap(owner_engine)
+    async with chat() as c:
+        c.llm.then(adds(dish.id), REVIEW)
+        events = await c.send("order this to my address", read=ORDER | {"asks_address": True})
+
+        assert len(payloads(events, "review_required")) == 1

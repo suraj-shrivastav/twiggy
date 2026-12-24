@@ -14,6 +14,7 @@ import type {
 } from "@/lib/generated/contracts";
 import { Button } from "@/components/ui/button";
 import { Composer } from "./Composer";
+import { saveLanguage, useGreeting } from "./greeting";
 import { hush, speak } from "../voice/speak";
 import { Transcript, type Exchange } from "./Transcript";
 import { Receipt, ReviewCard } from "../checkout/ReviewCard";
@@ -68,6 +69,7 @@ export function Conversation({
 }: Props) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [history, setHistory] = useState<Exchange[]>([]);
+  const greeting = useGreeting();
   const [review, setReview] = useState<ReviewRequired>();
   const [offer, setOffer] = useState<ReplacementRequired>();
   const [receipt, setReceipt] = useState<Order>();
@@ -256,6 +258,7 @@ export function Conversation({
             .join(""),
         );
       const last = events.at(-1);
+      if (last?.type === "done") saveLanguage(last.payload.language);
       const problem = events.some((e) => e.type === "error");
       const clean =
         last?.type === "done" && last.payload.state === "completed" && !problem;
@@ -317,12 +320,11 @@ export function Conversation({
       >
         {!history.length && (
           <div className="hero">
-            <p className="where">{profile.city} · Orders here are simulated</p>
-            <h1>What are you craving today?</h1>
-            <p>
-              Tell Genie what you feel like. It searches menus, respects your
-              diet and budget, and waits for your approval before any order.
+            <p className="where">
+              {profile.city} · {greeting.simulated}
             </p>
+            <h1>{greeting.title}</h1>
+            <p>{greeting.about}</p>
           </div>
         )}
         <Transcript

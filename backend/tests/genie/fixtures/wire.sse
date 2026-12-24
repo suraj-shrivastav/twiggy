@@ -31,5 +31,5 @@ id: 10
 data: {"turn_id":"00000000-0000-4000-8000-000000000001","conversation_id":"00000000-0000-4000-8000-000000000001","seq":10,"type":"error","payload":{"error":{"code":"CART_CONFLICT","message":"The cart changed. Refresh and retry.","details":null},"recoverable":true}}
 
 id: 11
-data: {"turn_id":"00000000-0000-4000-8000-000000000001","conversation_id":"00000000-0000-4000-8000-000000000001","seq":11,"type":"done","payload":{"state":"completed"}}
+data: {"turn_id":"00000000-0000-4000-8000-000000000001","conversation_id":"00000000-0000-4000-8000-000000000001","seq":11,"type":"done","payload":{"state":"completed","language":null}}
 

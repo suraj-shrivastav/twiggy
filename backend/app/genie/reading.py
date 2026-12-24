@@ -8,17 +8,16 @@ the limits back so that a wrong reading is seen before anything is ordered.
 from collections.abc import Awaitable, Callable
 from datetime import datetime
 from typing import Annotated, Any, Literal, Self
-from zoneinfo import ZoneInfo
 
 from pydantic import AwareDatetime, Field, ValidationError, model_validator
 
 from app.connectors.llm import Completion, LlmError, Message
 from app.core.contracts import Allergen, Constraints, Diet, Strict
+from app.genie.replies import INDIA, LANGUAGES, Language
 
 Ask = Callable[[list[Message], list[dict[str, Any]], dict[str, Any]], Awaitable[Completion]]
 
 _NAME = "read_message"
-INDIA = ZoneInfo("Asia/Kolkata")
 _NOT_SAID: tuple[Any, ...] = (None, "", "null", "None", "none", 0, [])
 
 
@@ -34,6 +33,8 @@ class Reading(Strict):
     portions: Annotated[int, Field(ge=1, le=99)] | None = None
     timing: Literal["now", "later", "unclear"] | None = None
     order_at: AwareDatetime | None = None
+    language: Language | None = None
+    asks_address: bool = False
 
     @model_validator(mode="after")
     def a_later_order_needs_its_time(self) -> Self:
@@ -51,11 +52,11 @@ class Reading(Strict):
             max_eta_minutes=self.max_eta_minutes,
         )
 
-    def budget_words(self) -> str | None:
+    def budget(self) -> tuple[int, bool] | None:
+        """The stated amount in paise, and whether the order must stay under it."""
         if self.budget_rupees is None:
             return None
-        amount = _rupees(round(self.budget_rupees * 100))
-        return f"total {'under' if self.budget_exclusive else 'up to'} {amount}"
+        return round(self.budget_rupees * 100), self.budget_exclusive
 
     def cap_paise(self) -> int | None:
         """The whole-order cap. "Under 300" stops one paisa below it."""
@@ -122,6 +123,8 @@ READ_TOOL: dict[str, Any] = {
                 "portions": {"type": "integer"},
                 "timing": {"type": "string", "enum": ["now", "later", "unclear"]},
                 "order_at": {"type": "string"},
+                "language": {"type": "string", "enum": list(LANGUAGES)},
+                "asks_address": {"type": "boolean"},
             },
             "required": ["wants_cart_change"],
             "additionalProperties": False,
@@ -160,31 +163,3 @@ async def read(
         except ValidationError:
             continue
     raise LlmError("unreadable")
-
-
-def _rupees(paise: int) -> str:
-    rupees, rest = divmod(paise, 100)
-    return f"₹{rupees:,}.{rest:02d}" if rest else f"₹{rupees:,}"
-
-
-def said_time(at: datetime) -> str:
-    """A moment in the words shown and read aloud, in India time."""
-    local = at.astimezone(INDIA)
-    hour, half = local.hour % 12 or 12, "am" if local.hour < 12 else "pm"
-    return f"{local:%A} {local.day} {local:%B}, {hour}:{local:%M} {half}"
-
-
-def noted_line(
-    limits: Constraints, budget: str | None, order_at: datetime | None = None
-) -> str | None:
-    """The limits the app now enforces, in fixed words, so the person can correct them."""
-    parts = [f"no {name.replace('_', ' ')}" for name in limits.excluded_allergens or []]
-    if limits.diet:
-        parts.append(f"{limits.diet.value} only")
-    if budget:
-        parts.append(budget)
-    if limits.max_eta_minutes:
-        parts.append(f"within {limits.max_eta_minutes} minutes")
-    if order_at:
-        parts.append(f"to be ordered on {said_time(order_at)}")
-    return f"Noted: {', '.join(parts)}." if parts else None
