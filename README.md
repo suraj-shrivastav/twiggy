@@ -50,6 +50,30 @@ curl -X POST http://localhost:8000/api/eval/token \
 
 `budget` is in rupees. Every other amount in the API is integer paise. Each call creates a new synthetic customer that lasts 24 hours.
 
+## Preference memory
+
+Genie can remember what a person usually orders at each meal time, worked out from their placed orders, and the likes and dislikes they state in chat. It never overrides allergies, diet or budget, and never orders anything by itself.
+
+It is off by default. Set `ENABLE_PREFERENCE_MEMORY=true` to turn it on. Then:
+
+- The empty chat offers the usual order of the current meal time as its first starter.
+- "Your food habits" under Profile lists the habits and tastes, each taste with a Forget button.
+- A taste can also be forgotten by chat: "Forget that I do not like mushroom."
+
+A habit needs two orders. To give a demo account a history, put its MCP token in `TWIGGY_DEMO_TOKEN`. The account needs an address and an empty cart, and each basket needs dishes of one restaurant that is open at 13:00 or 20:00. This writes real rows to the database in `DATABASE_URL`:
+
+```bash
+cd backend
+PYTHONPATH=. uv run python scripts/seed_history.py --lunch DISH_ID,DISH_ID:2 --dinner DISH_ID --days 4 --yes
+```
+
+The memory eval runs six cases on a throwaway local database with the real model, so it makes paid calls:
+
+```bash
+cd backend
+uv run python ../evals/memory.py
+```
+
 ## Supabase settings
 
 - Add `SUPABASE_AUTH_REDIRECT_URL` to the Auth redirect allow list, or verification and recovery links will not return to the app.
