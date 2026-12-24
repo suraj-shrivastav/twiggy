@@ -33,9 +33,6 @@ class FakeRecorder {
 }
 const stopTrack = vi.fn();
 const getUserMedia = vi.fn();
-const spoken: { text: string; lang?: string }[] = [];
-const cancel = vi.fn();
-let voices = [{ lang: "en-US" }, { lang: "hi-IN" }, { lang: "en_IN" }];
 
 const stored = new Map<string, string>();
 // The page keeps one player, so every test gets this one. The silent unlock plays too.
@@ -65,27 +62,11 @@ beforeEach(() => {
     configurable: true,
     value: { getUserMedia },
   });
-  vi.stubGlobal(
-    "SpeechSynthesisUtterance",
-    class {
-      voice?: { lang: string };
-      lang = "";
-      constructor(public text: string) {}
-    },
-  );
-  vi.stubGlobal("speechSynthesis", {
-    getVoices: () => voices,
-    speak: (u: { text: string; voice?: { lang: string } }) =>
-      spoken.push({ text: u.text, lang: u.voice?.lang }),
-    cancel,
-  });
 });
 afterEach(() => {
   cleanup();
   stored.clear();
-  spoken.length = 0;
   played.length = 0;
-  voices = [{ lang: "en-US" }, { lang: "hi-IN" }, { lang: "en_IN" }];
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
@@ -183,29 +164,23 @@ it("says so when nothing was heard", async () => {
   expect((await screen.findByRole("alert")).textContent).toMatch(/hear/i);
 });
 
-it("reads with an Indian English voice and says rupees", () => {
-  speak("**Momos** are ₹150.");
-  expect(spoken).toEqual([{ text: "Momos are rupees 150.", lang: "en_IN" }]);
-});
-
-it("stays silent without an Indian voice, or when muted", async () => {
-  voices = [{ lang: "en-US" }];
-  speak("hello");
-  voices = [{ lang: "hi-IN" }];
-  setMuted(true);
-  speak("hello");
-  expect(spoken).toEqual([]);
-  setMuted(false);
-  speak("hello");
-  expect(spoken).toHaveLength(1);
-  hush();
-  expect(cancel).toHaveBeenCalled();
-});
+// The voice: the server turns the reply into sound and the page plays it.
+function voice() {
+  const api = new Api(vi.fn());
+  const send = vi.spyOn(api, "request");
+  send.mockResolvedValue({ speech_id: "abc" });
+  return { api, send };
+}
+const sentText = (send: ReturnType<typeof voice>["send"]) =>
+  (send.mock.calls[0][2] as { text: string }).text;
 
 it("remembers mute and stops the voice", async () => {
   mount();
+  speak("hello", voice().api);
+  await waitFor(() => expect(played).toHaveLength(1));
+  pause.mockClear();
   await click("Mute spoken replies");
-  expect(cancel).toHaveBeenCalled();
+  expect(pause).toHaveBeenCalled();
   cleanup();
   mount();
   expect(
@@ -213,64 +188,62 @@ it("remembers mute and stops the voice", async () => {
   ).toBeTruthy();
 });
 
-// The natural voice: the server turns the reply into sound and the page plays it.
-function natural() {
-  const api = new Api(vi.fn());
-  const send = vi.spyOn(api, "request");
-  send.mockResolvedValue({ speech_id: "abc" });
-  return { api, send, played, pause };
-}
-
-it("reads an English or Hinglish reply in the natural voice", async () => {
-  const { api, send, played } = natural();
-  speak("**Momos** are ₹150.", api, "hinglish");
+it.each([
+  ["English", "Momos are ₹150. Shall I add them?"],
+  ["Hinglish", "Momos ₹150 ke hain. Add kar doon?"],
+])("sends a %s reply to the voice as written", async (_name, reply) => {
+  const { api, send } = voice();
+  speak(reply, api);
   await waitFor(() => expect(played).toEqual(["/api/voice/speech/abc"]));
-  expect(send).toHaveBeenCalledWith("/voice/speech", "POST", {
-    text: "Momos are rupees 150.",
-  });
-  expect(spoken).toEqual([]);
+  expect(send).toHaveBeenCalledWith("/voice/speech", "POST", { text: reply });
 });
 
-it("keeps the browser voice for Hindi script, which the natural voice cannot read", () => {
-  const { api, send } = natural();
-  speak("आपका ऑर्डर हो गया है।", api, "hi");
-  expect(send).not.toHaveBeenCalled();
-  expect(spoken).toHaveLength(1);
+it("sends a Hindi reply to the same voice, ending sentences with a full stop", async () => {
+  const { api, send } = voice();
+  speak("कुल ₹289। ऑर्डर कर दूँ?", api);
+  await waitFor(() => expect(played).toHaveLength(1));
+  expect(sentText(send)).toBe("कुल ₹289. ऑर्डर कर दूँ?");
 });
 
-it("falls back to the browser voice when the natural voice fails", async () => {
-  const { api, send, played } = natural();
+it("leaves out the marks that only lay the reply out", async () => {
+  const { api, send } = voice();
+  speak("**Momos** are `₹150`.", api);
+  await waitFor(() => expect(send).toHaveBeenCalled());
+  expect(sentText(send)).toBe("Momos are ₹150.");
+});
+
+it("stays silent when the voice fails", async () => {
+  const { api, send } = voice();
   send.mockRejectedValue(new Error("down"));
-  speak("hello", api, "en");
-  await waitFor(() => expect(spoken).toHaveLength(1));
+  speak("hello", api);
+  await new Promise((r) => setTimeout(r, 0));
   expect(played).toEqual([]);
 });
 
 it("stays silent when the sound arrives after the person moved on", async () => {
-  const { api, send, played, pause } = natural();
+  const { api, send } = voice();
   let arrive: (r: unknown) => void = () => {};
   send.mockReturnValue(new Promise((done) => (arrive = done)));
-  speak("hello", api, "en");
+  speak("hello", api);
   hush();
   arrive({ speech_id: "late" });
   await new Promise((r) => setTimeout(r, 0));
   expect(played).toEqual([]);
-  expect(spoken).toEqual([]);
 
   send.mockResolvedValue({ speech_id: "abc" });
-  speak("hello again", api, "en");
+  speak("hello again", api);
   await waitFor(() => expect(played).toHaveLength(1));
   hush();
   expect(pause).toHaveBeenCalled();
 });
 
 it("sends no more words than the voice reads in one call, and nothing when muted", async () => {
-  const { api, send } = natural();
-  speak("a".repeat(2500), api, "en");
+  const { api, send } = voice();
+  speak("a".repeat(2500), api);
   await waitFor(() => expect(send).toHaveBeenCalled());
-  expect((send.mock.calls[0][2] as { text: string }).text).toHaveLength(2000);
+  expect(sentText(send)).toHaveLength(2000);
   send.mockClear();
   setMuted(true);
-  speak("hello", api, "en");
+  speak("hello", api);
   expect(send).not.toHaveBeenCalled();
 });

@@ -40,7 +40,7 @@ type Props = {
   lock: (busy: boolean) => void;
   reviewControl: React.Ref<() => void>;
   voice?: boolean;
-  speech?: boolean; // The server reads replies in a natural voice.
+  speech?: boolean; // The server reads replies aloud.
   memory?: boolean; // The server remembers what this person usually orders.
 };
 type Phase =
@@ -266,13 +266,12 @@ export function Conversation({
       const language = last?.type === "done" ? last.payload.language : null;
       saveLanguage(language);
       // Only a spoken turn is answered aloud.
-      if (spoken && !api.signal.aborted)
+      if (spoken && speech && !api.signal.aborted)
         speak(
           events
             .map((e) => (e.type === "text_delta" ? e.payload.text : ""))
             .join(""),
-          speech ? api : undefined,
-          language,
+          api,
         );
       const problem = events.some((e) => e.type === "error");
       const clean =

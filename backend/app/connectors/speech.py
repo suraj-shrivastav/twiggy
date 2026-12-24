@@ -45,7 +45,7 @@ class Transcriber:
 
 
 class Speaker:
-    """Reads a reply aloud. The model names the voice, for example aura-2-thalia-en."""
+    """Reads a reply aloud. The model names the voice, for example flux-anjali-hi."""
 
     def __init__(
         self, base_url: str, api_key: str, model: str, http: httpx.AsyncClient | None = None
@@ -53,7 +53,7 @@ class Speaker:
         self.url = f"{base_url.rstrip('/')}/speak"
         self.key = api_key
         self.params = {"model": model, "encoding": "mp3"}
-        # The person is waiting to hear it. Past this the browser's own voice is better.
+        # The person is waiting to hear it. Past this the reply stays unread.
         self.http = http or httpx.AsyncClient(timeout=10)
 
     async def stream(self, text: str) -> AsyncIterator[bytes]:

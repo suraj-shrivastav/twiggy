@@ -122,8 +122,8 @@ async def say(body: Said, request: Request, session: WritingSession) -> Speech:
     },
 )
 async def play(speech_id: str, request: Request, session: Session) -> StreamingResponse:
-    """The sound of one reply, sent on as the provider makes it. The browser falls back to its
-    own voice on any error."""
+    """The sound of one reply, sent on as the provider makes it. On any error the reply
+    stays on screen, unread."""
     speaker = _speaker(request)
     waiting = request.app.state.speech_waiting
     actor, text, until = waiting.get(speech_id, (None, "", 0.0))

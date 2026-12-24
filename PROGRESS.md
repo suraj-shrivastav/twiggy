@@ -903,3 +903,15 @@ Known limits:
 - With the switch off the model still sees the new prompt rule and the `forget_preference` tool; the tool then answers `NOT_FOUND`.
 - External MCP clients do not get the memory. The memory eval is six cases with one model: it catches a broken rule and is not a measure of quality.
 - Tests and code were written together, so the new tests were not seen failing first.
+
+## Reply voice reads Hindi and Hinglish · 25 December 2026
+
+Branch `fix/reply-voice-hindi` in the worktree `../twiggy-voicefix`, from `main` (5092b4c).
+
+- Fault: the reply voice was set to a Deepgram Aura voice, which reads English only. Hindi-script replies came out as noise and Hinglish in an American accent. A language switch sent Hindi script to the browser's voice instead, and picked an Indian-English browser voice that cannot read Hindi script either.
+- Fix: one voice reads every reply. Deepgram's Flux voices read Hindi, Hinglish and English; they are served at `/v2/speak`, so this is a settings change: `TTS_BASE_URL=https://api.deepgram.com/v2`, `TTS_MODEL=flux-anjali-hi`. The connector is unchanged.
+- Removed: the language switch, the browser's own voice and the rewriting of "₹" in [speak.ts](frontend/src/features/voice/speak.ts). The reply goes to the voice as written, less Markdown marks, and with the Hindi full stop "।" sent as "." because the voice spells a number digit by digit when "।" follows it.
+- Changed behaviour: without the three `TTS_*` settings, or when the voice fails, a spoken turn is answered on screen only. There is no browser-voice fallback.
+- Checks: backend 543 tests, ruff, mypy; frontend lint, typecheck, 131 unit tests, build. No eval run: nothing Genie reads or decides changed. Trial with the real voice: review lines in English, Hinglish and Hindi script were turned into sound and transcribed back; dishes, counts and totals came back right. Prices are spoken in Hindi words in every language.
+- Not done: no trial in a browser or on a phone by the agent; how natural the voice sounds is the owner's judgement.
+- Open: Render needs `TTS_BASE_URL=https://api.deepgram.com/v2` and `TTS_MODEL=flux-anjali-hi`. Flux costs US$0.045 per 1,000 characters (pricing page, 25 December 2026).

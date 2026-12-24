@@ -119,6 +119,7 @@ function mount(options: { cart?: Cart; latest?: Cart; voice?: boolean } = {}) {
       lock: vi.fn(),
       reviewControl: control,
       voice: options.voice,
+      speech: options.voice,
     }),
   );
   const answer = (...replies: ((r: TurnRequest) => Response | Error)[]) =>
@@ -464,16 +465,15 @@ it("waits for a resent turn that is still running", async () => {
 it("reads aloud only the reply to a spoken turn", async () => {
   const aloud: string[] = [];
   vi.stubGlobal(
-    "SpeechSynthesisUtterance",
+    "Audio",
     class {
-      constructor(public text: string) {}
+      src = "";
+      pause() {}
+      removeAttribute() {}
+      load() {}
+      async play() {}
     },
   );
-  vi.stubGlobal("speechSynthesis", {
-    getVoices: () => [{ lang: "en-IN" }],
-    speak: (u: { text: string }) => aloud.push(u.text),
-    cancel: vi.fn(),
-  });
   vi.stubGlobal(
     "MediaRecorder",
     class {
@@ -496,7 +496,11 @@ it("reads aloud only the reply to a spoken turn", async () => {
     value: { getUserMedia: async () => ({ getTracks: () => [] }) },
   });
   const chat = mount({ voice: true });
-  chat.request.mockResolvedValue({ text: "dinner" });
+  chat.request.mockImplementation(async (path, _method, body) => {
+    if (path !== "/voice/speech") return { text: "dinner" };
+    aloud.push((body as { text: string }).text);
+    return { speech_id: "abc" };
+  });
   chat.answer(
     (r) =>
       sse(r, [["text_delta", { text: "Here." }], done("completed")]).response,
@@ -506,7 +510,6 @@ it("reads aloud only the reply to a spoken turn", async () => {
   await waitFor(() =>
     expect(screen.queryByText(/genie is working/i)).toBeNull(),
   );
-  // Only the silent unlock may be spoken before a voice turn.
   expect(aloud).toEqual([]);
   fireEvent.click(await button("Start voice input"));
   fireEvent.click(await button("Stop recording"));
@@ -516,5 +519,5 @@ it("reads aloud only the reply to a spoken turn", async () => {
     ).toBe("dinner"),
   );
   fireEvent.click(screen.getByRole("button", { name: "Send message" }));
-  await waitFor(() => expect(aloud).toContain("Here."));
+  await waitFor(() => expect(aloud).toEqual(["Here."]));
 });

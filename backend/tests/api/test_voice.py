@@ -122,7 +122,7 @@ SPEAKS = {
     "enable_voice": True,
     "tts_api_key": "test-key",
     "tts_base_url": "https://speech.test/v1",
-    "tts_model": "aura-2-thalia-en",
+    "tts_model": "flux-anjali-hi",
 }
 
 

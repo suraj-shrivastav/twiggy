@@ -6706,7 +6706,7 @@
     },
     "/api/voice/speech/{speech_id}": {
       "get": {
-        "description": "The sound of one reply, sent on as the provider makes it. The browser falls back to its\nown voice on any error.",
+        "description": "The sound of one reply, sent on as the provider makes it. On any error the reply\nstays on screen, unread.",
         "operationId": "play_api_voice_speech__speech_id__get",
         "parameters": [
           {
