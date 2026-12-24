@@ -1,11 +1,11 @@
-# Eval 20261224T171629-search-branch-check
+# Eval 20261224T172231-reliability-fixes
 
 ## Configuration
 
-- run_at: 2026-12-24T17:16:29+00:00
-- label: search-branch-check
-- revision: fcfeaf3
-- uncommitted_changes: True
+- run_at: 2026-12-24T17:22:31+00:00
+- label: reliability-fixes
+- revision: e6c4eeb
+- uncommitted_changes: False
 - model: accounts/fireworks/models/deepseek-v4p1-flash-1214
 - endpoint: https://api.fireworks.ai/inference/v1
 - prompt_revision: genie-8
@@ -29,17 +29,17 @@
 - violations: {}
 - failed_ids: [5, 6, 34]
 - cases: 40
-- mean_tool_calls: 4.47
-- seconds_mean: 4.7
-- seconds_p50: 4.3
-- seconds_p95: 8.7
-- first_event_seconds_mean: 1.09
+- mean_tool_calls: 4.5
+- seconds_mean: 4.5
+- seconds_p50: 3.8
+- seconds_p95: 8.0
+- first_event_seconds_mean: 1.13
 - cost_usd_total: 0
 - cost_usd_per_case: 0.0
 - model_calls: 123
 - model_calls_with_unknown_cost: 123
-- input_tokens: 534178
-- output_tokens: 23681
+- input_tokens: 517055
+- output_tokens: 22710
 
 ## Failed cases
 
