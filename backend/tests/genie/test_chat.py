@@ -109,6 +109,24 @@ async def test_the_typed_quantity_wins_over_the_model(chat, owner_engine):
         assert [(i["dish_id"], i["quantity"]) for i in updated["cart"]["items"]] == [(dish.id, 2)]
 
 
+async def test_a_step_in_the_words_is_added_by_the_app_not_by_the_model(chat, owner_engine):
+    dish = await cheap(owner_engine)
+
+    def quantities(events):
+        (updated,) = payloads(events, "cart_updated")
+        return [(i["dish_id"], i["quantity"]) for i in updated["cart"]["items"]]
+
+    async with chat() as c:
+        c.llm.then(adds(dish.id), "Added.")
+        await c.send("order one of those")
+        c.llm.then(adds(dish.id, 9), "Now three.")
+        assert quantities(await c.send("add two more")) == [(dish.id, 3)]
+        c.llm.then(adds(dish.id, 9), "Now two.")
+        assert quantities(await c.send("one less")) == [(dish.id, 2)]
+        c.llm.then(adds(dish.id, 9), "Removed.")
+        assert quantities(await c.send("reduce by 2")) == []
+
+
 async def test_the_next_turn_still_knows_which_dishes_were_shown(chat, owner_engine):
     async with chat() as c:
         c.llm.then(

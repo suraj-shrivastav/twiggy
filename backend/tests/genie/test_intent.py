@@ -8,6 +8,7 @@ from app.genie.intent import (
     is_affirmative,
     stated_limits,
     stated_quantity,
+    stated_step,
 )
 
 
@@ -231,3 +232,33 @@ def test_hinglish_approval(words):
 @pytest.mark.parametrize("words", ["haan ji lekin do plate", "haan ji?", "haan kar do kya?"])
 def test_hinglish_approval_is_standalone(words):
     assert not is_affirmative(words)
+
+
+@pytest.mark.parametrize(
+    ("words", "step"),
+    [
+        ("add 2 more", 2),
+        ("two more please", 2),
+        ("one more", 1),
+        ("add another one", 1),
+        ("another", 1),
+        ("+2", 2),
+        ("plus 3", 3),
+        ("increase it by 2", 2),
+        ("increase the quantity", 1),
+        ("ek aur", 1),
+        ("do aur kar do", 2),
+        ("one less", -1),
+        ("reduce by 2", -2),
+        ("2 fewer", -2),
+        ("ek kam kar do", -1),
+        ("make it two", None),  # A total, not a step.
+        ("order two biryanis", None),
+        ("more spicy please", None),
+        ("anything more under ₹300", None),
+        ("add 2 more and then one less", None),  # Two steps: ask.
+        ("remove the dosa", None),
+    ],
+)
+def test_a_step_up_or_down_is_read_from_the_words(words, step):
+    assert stated_step(words) == step

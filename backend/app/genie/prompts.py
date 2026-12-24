@@ -76,7 +76,9 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     *(_tool(name, description, _read_schema(name)) for name, description in _READS.items()),
     _tool(
         "change_cart",
-        "Set the total quantity of dishes in the cart, or remove dishes. Other lines stay.",
+        "Set the total quantity of dishes in the cart, or remove dishes. Other lines stay. "
+        "For 'one more', 'two more' or 'one less', send the dish with any quantity: the app "
+        "adds or subtracts from the words itself.",
         _object(
             {"set": {"type": "array", "items": _LINE}, "remove": {"type": "array", "items": _ID}}
         ),

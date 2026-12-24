@@ -94,6 +94,36 @@ def stated_quantity(text: str) -> int | None:
     return counts.pop() or None
 
 
+_STEP_WORDS = _NUMBERS | _PLATES
+_N = rf"(\d{{1,2}}|{'|'.join(_STEP_WORDS)})"
+_NOT_THE_CART = r"(?!(?:\s+\w+){0,2}\s+(?:spice|budget|price|limit)\b)"
+# Each pattern is one way to say "more" or "less" of a dish, with the sign of the step.
+_STEPS = [
+    (re.compile(rf"(?<![\w₹.,]){_N}\s+(?:more|aur)\b"), 1),
+    (re.compile(rf"(?:(?<![\w.,])\+\s*|\bplus\s+){_N}(?![\w.,])"), 1),
+    (re.compile(rf"\bincrease\b{_NOT_THE_CART}(?:(?:\s+\w+){{0,3}}?\s+by\s+{_N}\b)?"), 1),
+    (re.compile(r"\banother(?:\s+(?:one|plate|portion)\b|\s*$)()"), 1),
+    (re.compile(rf"(?<![\w₹.,]){_N}\s+(?:less|fewer|kam)\b"), -1),
+    (
+        re.compile(rf"\b(?:reduce|decrease)\b{_NOT_THE_CART}(?:(?:\s+\w+){{0,3}}?\s+by\s+{_N}\b)?"),
+        -1,
+    ),
+]
+
+
+def stated_step(text: str) -> int | None:
+    """How many more (or fewer, as a negative number) the words ask for. The app adds this
+    to the quantity in the cart, so the model never does the sum. Two steps mean: ask."""
+    plain = _AMOUNT.sub(" ", _HINGLISH_AMOUNT.sub(" ", _QUOTED.sub(" ", text).casefold()))
+    steps = []
+    for pattern, sign in _STEPS:
+        for found in pattern.finditer(plain):
+            said = found[1]
+            count = 1 if not said else _STEP_WORDS.get(said) or int(said)
+            steps.append(sign * count)
+    return steps[0] if len(steps) == 1 and steps[0] else None
+
+
 _FOR = re.compile(
     rf"\bfor\s+(?P<count>\d{{1,2}}|{'|'.join(_NUMBERS)})(?:\s+(?:people|persons|of us))?"
     r"(?![\w.,])(?!\s*(?:min|minute|minutes|mins|km|rupees|rs|days?|hours?)\b)"
@@ -185,4 +215,4 @@ def asks_for_change(text: str) -> bool:
     plain = _QUOTED.sub(" ", text).casefold()
     if _REFUSING.search(plain) or (_ASKING.search(plain) and not _REQUEST.search(plain)):
         return False
-    return bool(_CHANGE.search(plain))
+    return bool(_CHANGE.search(plain)) or stated_step(text) is not None

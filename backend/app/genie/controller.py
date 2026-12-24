@@ -702,6 +702,7 @@ class TurnRun:
         cart = await self._known_cart()
         lines = {item.dish_id: item.quantity for item in cart.items}
         typed = intent.stated_quantity(self.words)
+        step = intent.stated_step(self.words)
         for line in wanted:
             dish_id = line["dish_id"]
             if dish_id in lines:
@@ -710,12 +711,15 @@ class TurnRun:
                 return _refusal("ASK_FIRST", "Ask the person if they meant this dish.")
             if not self._offered(dish_id):
                 return _refusal("UNKNOWN_DISH", "Search first and use a dish_id from the result.")
+        one = len(wanted) == 1 and not removed
         for line in wanted:
-            if typed is not None and len(wanted) == 1 and not removed:
+            if step is not None and one:  # "two more", "one less": the app does the sum.
+                lines[line["dish_id"]] = lines.get(line["dish_id"], 0) + step
+            elif typed is not None and one:
                 lines[line["dish_id"]] = typed
             else:
                 lines[line["dish_id"]] = line["quantity"]
-        for dish_id in removed:
+        for dish_id in [*removed, *(d for d, quantity in lines.items() if quantity < 1)]:
             lines.pop(dish_id, None)
         write = UpdateCartInput.model_validate(
             {
