@@ -72,9 +72,8 @@ class Settings(BaseSettings):
     enable_meal_scheduling: bool = False
     tts_base_url: str | None = None
     tts_api_key: SecretStr | None = None
+    # The model names the voice too, for example aura-2-thalia-en.
     tts_model: str | None = None
-    tts_voice: str | None = None
-    tts_response_format: str = "mp3"
 
     def enabled_providers(self) -> set[str]:
         """A client is on only when it has its own key. Nothing is inherited."""
@@ -89,12 +88,12 @@ class Settings(BaseSettings):
     def voice_on(self) -> bool:
         return bool(self.enable_voice and self.stt_api_key and self.stt_base_url and self.stt_model)
 
+    def speech_on(self) -> bool:
+        return bool(self.enable_voice and self.tts_api_key and self.tts_base_url and self.tts_model)
+
     @model_validator(mode="after")
     def enabled_providers_are_complete(self) -> Self:
-        extra = {
-            "embedding": ("provider", "model_revision", "dimensions"),
-            "tts": ("voice", "response_format"),
-        }
+        extra = {"embedding": ("provider", "model_revision", "dimensions")}
         for name in self.enabled_providers():
             fields = ("base_url", "model", *extra.get(name, ()))
             absent = [f"{name}_{f}" for f in fields if not getattr(self, f"{name}_{f}")]

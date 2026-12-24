@@ -217,6 +217,7 @@ export default function Page() {
           settings={settings}
           notice={notice}
           voice={session.features.voice === true}
+          speech={session.features.speech === true}
         />
       </>
     );

@@ -1,10 +1,13 @@
-"""Speech to text. Deepgram is not OpenAI-compatible, so it has its own small adapter."""
+"""Speech to text and text to speech. Deepgram is not OpenAI-compatible, so it has its own
+small adapter."""
+
+from collections.abc import AsyncIterator
 
 import httpx
 
 
 class SpeechError(Exception):
-    """The provider did not give a transcript. Its own words are not kept."""
+    """The provider gave no transcript or no sound. Its own words are not kept."""
 
 
 class Transcriber:
@@ -36,6 +39,40 @@ class Transcriber:
         if not isinstance(text, str):
             raise SpeechError
         return text.strip()
+
+    async def close(self) -> None:
+        await self.http.aclose()
+
+
+class Speaker:
+    """Reads a reply aloud. The model names the voice, for example aura-2-thalia-en."""
+
+    def __init__(
+        self, base_url: str, api_key: str, model: str, http: httpx.AsyncClient | None = None
+    ) -> None:
+        self.url = f"{base_url.rstrip('/')}/speak"
+        self.key = api_key
+        self.params = {"model": model, "encoding": "mp3"}
+        # The person is waiting to hear it. Past this the browser's own voice is better.
+        self.http = http or httpx.AsyncClient(timeout=10)
+
+    async def stream(self, text: str) -> AsyncIterator[bytes]:
+        """The sound as the provider makes it, so the reply starts after the first part."""
+        try:
+            async with self.http.stream(
+                "POST",
+                self.url,
+                params=self.params,
+                json={"text": text},
+                headers={"Authorization": f"Token {self.key}"},
+            ) as response:
+                kind = response.headers.get("content-type", "")
+                if response.status_code != 200 or not kind.startswith("audio/"):
+                    raise SpeechError
+                async for chunk in response.aiter_bytes():
+                    yield chunk
+        except httpx.HTTPError as error:
+            raise SpeechError from error
 
     async def close(self) -> None:
         await self.http.aclose()
