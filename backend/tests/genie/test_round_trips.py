@@ -12,8 +12,10 @@ from contextlib import contextmanager
 import pytest
 from sqlalchemy import event
 
-from tests.genie.support import chatting, payloads
+from tests.genie.support import chatting, payloads, searched_earlier  # noqa: F401
 from tests.genie.test_chat import REVIEW, adds, approve, cheap
+
+pytestmark = pytest.mark.usefixtures("searched_earlier")
 
 
 class Trips:

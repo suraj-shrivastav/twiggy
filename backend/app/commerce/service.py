@@ -13,7 +13,7 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.commerce import cart as carts
-from app.commerce import catalogue, checkout, data, events, orders, ranking
+from app.commerce import catalogue, checkout, data, events, orders, ranking, similar
 from app.commerce.idempotency import Retry
 from app.core.contracts import (
     AddToCartInput,
@@ -114,6 +114,12 @@ class Commerce:
                 result_count=len(result.restaurants),
             )
         return result
+
+    async def similar_dish_names(
+        self, principal: Principal, vector: list[float], model_revision: str
+    ) -> list[str]:
+        async with self.db.transaction(Role.CHECKOUT, principal.actor_id) as tx:
+            return await similar.close_names(tx, vector, model_revision)
 
     async def get_menu(self, principal: Principal, query: GetMenuInput) -> GetMenuResult:
         async with self.db.transaction(Role.ACTOR, principal.actor_id) as tx:

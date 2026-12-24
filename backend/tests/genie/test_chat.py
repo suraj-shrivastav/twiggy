@@ -1,10 +1,23 @@
 """Whole chat turns: constraints, carts, approval and placement (PRD sections 2 and 5)."""
 
 import pytest
+from sqlalchemy import text
 
+from app.commerce.similar import DishQuery
+from app.connectors.embeddings import EmbeddingError
 from app.connectors.llm import LlmError
-from tests.genie.support import chatting, payloads, told
-from tests.support.commerce import has_allergen, open_dishes
+from app.genie.controller import TurnRun
+from app.genie.prompts import TOOL_DEFINITIONS
+from tests.genie.support import (  # noqa: F401
+    REAL_OFFERED,
+    chatting,
+    payloads,
+    searched_earlier,
+    told,
+)
+from tests.support.commerce import has_allergen, open_dishes, rows
+
+pytestmark = pytest.mark.usefixtures("searched_earlier")
 
 
 @pytest.fixture
@@ -298,3 +311,120 @@ async def test_the_model_is_told_the_price_that_fits_the_budget_for_several_port
         assert '"price_each_to_fit_budget_paise": 250000' in state
         await c.send("something nice")
         assert "portions_asked" not in c.llm.seen[-1][1]["content"]
+
+
+class FakeEmbed:
+    """Every query points the same way, so the one stored vector along it is the match."""
+
+    def __init__(self, fails: bool = False) -> None:
+        self.asked: list[str] = []
+        self.fails = fails
+
+    async def embed(self, texts):
+        self.asked += texts
+        if self.fails:
+            raise EmbeddingError
+        return [[1.0, 0.0] for _ in texts]
+
+    async def close(self) -> None:
+        pass
+
+
+async def stored_vectors(owner_engine, near: str) -> None:
+    """Vectors for every dish: the sizes of `near` point at the query, the rest away."""
+    async with owner_engine.begin() as connection:
+        await connection.execute(
+            text(
+                "INSERT INTO twiggy.dish_embeddings (dish_id, model_revision, dimensions, "
+                "input_version, input_hash, embedding) SELECT d.id, :m, 2, 'test', 'test', "
+                "CAST(CASE WHEN d.id = ANY(:near) THEN '[1,0]' ELSE '[0,1]' END "
+                "AS extensions.vector) FROM twiggy.dishes d ON CONFLICT DO NOTHING"
+            ),
+            {
+                "m": f"test-{near}",
+                "near": [
+                    r.id
+                    for r in await rows(
+                        owner_engine,
+                        "SELECT b.id FROM twiggy.dishes a JOIN twiggy.dishes b "
+                        "ON b.name = a.name WHERE a.id = :i",
+                        i=near,
+                    )
+                ],
+            },
+        )
+
+
+MISSPELT = [("search_restaurants", {"dish_name": "zzqx"})]
+
+
+async def test_a_loose_match_is_offered_and_not_added_until_the_person_agrees(chat, owner_engine):
+    dish = await cheap(owner_engine)
+    await stored_vectors(owner_engine, dish.id)
+    async with chat() as c:
+        embed = FakeEmbed()
+        c.app.state.dish_query = DishQuery(embed, f"test-{dish.id}")
+
+        def guess(messages):
+            found = told(messages)[-1]
+            assert "Ask the person" in found["note"] and found["restaurants"] == []
+            return adds(found["alternatives"][0]["matching_dishes"][0]["dish_id"])
+
+        c.llm.then(MISSPELT, guess, "Did you mean this one?")
+        await c.send("order zzqx")
+
+        assert told(c.llm.seen[-1])[-1]["error"]["code"] == "ASK_FIRST"
+        assert (await c.cart())["items"] == []
+        assert embed.asked[0].endswith("Query: zzqx")
+        offered = told(c.llm.seen[1])[-1]["alternatives"][0]["matching_dishes"][0]["dish_id"]
+
+        c.llm.then(adds(offered), "Added.")
+        await c.send("haan")
+        assert [i["dish_id"] for i in (await c.cart())["items"]] == [offered]
+
+
+@pytest.mark.parametrize("dish_query", [None, DishQuery(FakeEmbed(fails=True), "any")])
+async def test_without_loose_search_an_unknown_name_is_just_not_found(chat, dish_query):
+    async with chat() as c:
+        c.app.state.dish_query = dish_query
+        c.llm.then(MISSPELT, "Not available.")
+        events = await c.send("order zzqx")
+
+        assert "Nothing open in this city matches" in told(c.llm.seen[-1])[-1]["note"]
+        assert payloads(events, "done") == [{"state": "completed"}]
+
+
+async def test_only_a_dish_the_database_returned_can_be_added(chat, owner_engine, monkeypatch):
+    monkeypatch.setattr(TurnRun, "_offered", REAL_OFFERED)
+    dish = await cheap(owner_engine)
+    async with chat() as c:
+        c.llm.then(adds(dish.id), "I need to search first.")
+        await c.send("order that for me")
+
+        assert told(c.llm.seen[-1])[-1]["error"]["code"] == "UNKNOWN_DISH"
+        assert (await c.cart())["items"] == []
+
+        c.llm.then([("search_restaurants", {})], "Which one?")
+        await c.send("show me dinner")
+        found = told(c.llm.seen[-1])[-1]["restaurants"][0]["matching_dishes"][0]["dish_id"]
+        c.llm.then(adds(found), "Added.")
+        await c.send("order it")
+
+        assert [i["dish_id"] for i in (await c.cart())["items"]] == [found]
+
+
+async def test_the_search_stays_in_the_persons_city(chat, owner_engine):
+    (elsewhere,) = await open_dishes(owner_engine, city="Mumbai", limit=1)
+    async with chat() as c:
+        c.llm.then(
+            [("search_restaurants", {"city": "Mumbai"})],
+            [("get_menu", {"restaurant_id": elsewhere.restaurant_id})],
+            "Only your city.",
+        )
+        await c.send("suggest dinner from Mumbai")
+
+        searched, menu = told(c.llm.seen[-1])
+        assert {m["restaurant"]["city"] for m in searched["restaurants"]} == {"Pune"}
+        assert menu["error"]["code"] == "OTHER_CITY"
+        search = next(t for t in TOOL_DEFINITIONS if t["function"]["name"] == "search_restaurants")
+        assert "city" not in search["function"]["parameters"]["properties"]

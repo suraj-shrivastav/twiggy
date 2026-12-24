@@ -6,8 +6,10 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 import httpx2
+import pytest
 
 from app.connectors.llm import Completion, ToolCall, Usage
+from app.genie.controller import TurnRun
 from app.genie.tool_client import http_connect
 from tests.support.app import register, running_app
 from tests.support.commerce import Clock
@@ -55,6 +57,15 @@ class ScriptedLlm:
 def told(messages) -> list[dict[str, Any]]:
     """The tool results the model has been given, oldest first."""
     return [json.loads(m["content"]) for m in messages if m["role"] == "tool"]
+
+
+REAL_OFFERED = TurnRun._offered
+
+
+@pytest.fixture
+def searched_earlier(monkeypatch):
+    """For tests about something else: their scripted dish IDs count as already searched."""
+    monkeypatch.setattr(TurnRun, "_offered", lambda self, dish_id: True)
 
 
 class Chat:
