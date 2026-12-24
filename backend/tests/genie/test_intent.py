@@ -121,3 +121,20 @@ def test_an_unrecognized_allergy_is_reported(text: str, word: str) -> None:
 )
 def test_only_an_order_or_edit_asks_for_a_change(text: str, asks: bool) -> None:
     assert asks_for_change(text) is asks
+
+
+@pytest.mark.parametrize(
+    ("text", "count"),
+    [
+        ("chicken biryani for two", 2),
+        ("dinner for 4 people under 800", 4),
+        ("order 10 paneer biryanis for the office", 10),
+        ("something for 30 minutes from now", None),
+        ("a dessert under 150", None),
+        ("food for two or for three", None),
+    ],
+)
+def test_portions_are_an_item_count_or_the_people_it_is_for(text: str, count: int | None) -> None:
+    from app.genie.intent import portions
+
+    assert portions(text) == count

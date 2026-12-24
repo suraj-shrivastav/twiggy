@@ -16,13 +16,13 @@ from mcp_types import (
 from pydantic import ValidationError
 from sqlalchemy.exc import DBAPIError
 
-from app.core.contracts import TOOL_SCHEMAS, ErrorCode
+from app.core.contracts import SEARCH_DESCRIPTION, TOOL_SCHEMAS, ErrorCode
 from app.core.errors import DomainError
 from app.core.telemetry import event
 from app.mcp_server.results import failure, success
 
 DESCRIPTIONS = {
-    "search_restaurants": "Restaurants in a city with dishes that match every filter.",
+    "search_restaurants": SEARCH_DESCRIPTION,
     "get_menu": "One restaurant's dishes, marked available, unavailable or restricted.",
     "add_to_cart": (
         "Add to the quantity of a dish. Set replace_cart only after the person agrees to "

@@ -2,9 +2,9 @@
 
 from typing import Any
 
-from app.core.contracts import TOOL_SCHEMAS
+from app.core.contracts import SEARCH_DESCRIPTION, TOOL_SCHEMAS
 
-PROMPT_REVISION = "genie-4"
+PROMPT_REVISION = "genie-5"
 
 SYSTEM = """You are Genie, the food ordering assistant of Twiggy. Delivery is simulated.
 
@@ -20,7 +20,10 @@ SYSTEM = """You are Genie, the food ordering assistant of Twiggy. Delivery is si
   in the app.
 - Say something was added, placed or cancelled only if a tool result says so.
 - When you suggest dishes, call show_recommendations with their IDs.
-- If nothing matches, say which limit blocks it and offer one alternative.
+- If nothing matches, say that it is not available and which limit blocks it, and offer
+  alternatives. Follow the note in an empty search result.
+- If Current state has price_each_to_fit_budget_paise, suggest only dishes at or below that
+  price: the person wants several portions within the budget.
 - Money in tool results is in paise. Show rupees.
 - Call tools without writing anything first. After the tools, write only your answer to the
   person: no plans, notes or JSON.
@@ -28,14 +31,7 @@ SYSTEM = """You are Genie, the food ordering assistant of Twiggy. Delivery is si
   English reply."""
 
 _READS = {
-    "search_restaurants": (
-        "Find open restaurants in the person's city, each with up to three matching dishes, "
-        "cheapest first. For a dish the person named, set dish_name to its words, for example "
-        "'chicken biryani'. For a restaurant they named, set restaurant_name. cuisine is one of: "
-        "South Indian, North Indian, Chinese, Street Food, Healthy, Seafood, Biryani, Desserts. "
-        "Leave out every argument you do not need. Price, time, diet, allergen and spice "
-        "limits go inside filters."
-    ),
+    "search_restaurants": SEARCH_DESCRIPTION,
     "get_menu": "The dishes of one restaurant. Use restaurant_id from a search.",
     "view_cart": "The current cart.",
     "list_orders": "Past orders, newest first.",

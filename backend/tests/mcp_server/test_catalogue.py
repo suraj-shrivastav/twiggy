@@ -157,3 +157,19 @@ async def test_a_tool_call_is_logged_under_the_request_trace_without_its_argumen
     assert tool["tool"] == "search_restaurants" and tool["result_code"] == "OK"
     assert tool["trace_id"] in {x["trace_id"] for x in lines if x.get("path") == "/mcp"}
     assert "Chettinad-secret" not in json.dumps(lines)
+
+
+async def test_external_agents_and_genie_read_the_same_search_description(served):
+    from app.genie.prompts import TOOL_DEFINITIONS
+
+    async with served() as (app, http):
+        async with mcp_client(app, await evaluator(http), MODES[0]) as client:
+            tools = {t.name: t for t in (await client.list_tools()).tools}
+
+    published = tools["search_restaurants"].description
+    for word in ("dish_name", "restaurant_name", "North Indian", "filters"):
+        assert word in published
+    genie = next(
+        t["function"] for t in TOOL_DEFINITIONS if t["function"]["name"] == "search_restaurants"
+    )
+    assert genie["description"] == published

@@ -257,3 +257,44 @@ async def test_arguments_in_the_wrong_shape_are_put_right_before_the_tool_runs(c
         assert 0 < len(searched["restaurants"]) <= 5
         for match in searched["restaurants"]:
             assert all(d["price_paise"] <= 30000 for d in match["matching_dishes"])
+
+
+async def test_an_empty_search_says_so_and_brings_alternatives_within_the_limits(chat):
+    async with chat() as c:
+        picked = []
+
+        def recommend(messages):
+            (searched,) = told(messages)
+            assert searched["restaurants"] == [] and "not available" in searched["note"]
+            dish = searched["alternatives"][0]["matching_dishes"][0]
+            assert dish["price_paise"] <= 20000
+            picked.append(dish["dish_id"])
+            return [("show_recommendations", {"dish_ids": picked})]
+
+        asked = {"dish_name": "zzqx", "filters": {"max_price_paise": 20000}}
+        c.llm.then([("search_restaurants", asked)], recommend, "It is not available.")
+        events = await c.send("suggest a zzqx")
+
+        (shown,) = payloads(events, "recommendations")
+        assert [card["dish"]["dish_id"] for card in shown["cards"]] == picked
+
+
+async def test_a_search_that_no_limit_can_meet_says_which_and_offers_nothing(chat):
+    async with chat() as c:
+        c.llm.then([("search_restaurants", {"filters": {"max_price_paise": 1}})], "Nothing.")
+        await c.send("suggest something")
+
+        (searched,) = told(c.llm.seen[-1])
+        assert searched["restaurants"] == [] and "alternatives" not in searched
+        assert "Do not search again" in searched["note"]
+
+
+async def test_the_model_is_told_the_price_that_fits_the_budget_for_several_portions(chat):
+    async with chat() as c:
+        c.llm.then("Here.", "Here.")
+        await c.send("chicken biryani for two")
+        state = c.llm.seen[-1][1]["content"]
+        assert '"portions_asked": 2' in state
+        assert '"price_each_to_fit_budget_paise": 250000' in state
+        await c.send("something nice")
+        assert "portions_asked" not in c.llm.seen[-1][1]["content"]

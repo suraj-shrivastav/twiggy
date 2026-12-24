@@ -77,6 +77,22 @@ def stated_quantity(text: str) -> int | None:
     return counts.pop() or None
 
 
+_FOR = re.compile(
+    rf"\bfor\s+(?P<count>\d{{1,2}}|{'|'.join(_NUMBERS)})(?:\s+(?:people|persons|of us))?"
+    r"(?![\w.,])(?!\s*(?:min|minute|minutes|mins|km|rupees|rs|days?|hours?)\b)"
+)
+
+
+def portions(text: str) -> int | None:
+    """How many portions the words ask for: an item count, or the people it is for.
+
+    Only for narrowing what is suggested. A cart quantity still needs `stated_quantity`.
+    """
+    plain = _AMOUNT.sub(" ", _QUOTED.sub(" ", text).casefold())
+    people = {_NUMBERS.get(m["count"]) or int(m["count"]) for m in _FOR.finditer(plain)}
+    return stated_quantity(text) or (people.pop() if len(people) == 1 else None) or None
+
+
 _AVOID = re.compile(r"\b(?P<cue>no|without|allergic to|allergy to)\s+(?P<rest>[a-z_ ,]+)")
 _SUFFIXED = re.compile(r"\b(?P<word>[a-z_]+)[ -](?:free|allergy)\b")
 _DIETS = (

@@ -101,6 +101,16 @@ def approves(request: TurnRequest) -> bool:
     return request.display_ref is not None and intent.is_affirmative(request.text or "")
 
 
+ALTERNATIVES = 5
+_NARROWING = ("dish_name", "restaurant_name", "cuisine")
+_NO_FIT = (
+    "Nothing open in this city fits these limits. Do not search again. Tell the person it "
+    "is not available and which limit blocks it."
+)
+_OFFER = (
+    "Do not search again for it. Tell the person it is not available. 'alternatives' are "
+    "other dishes within the same limits: offer them with show_recommendations."
+)
 _ABSENT = (None, "", "None", "none", "null")
 _WHOLE = ("limit", "max_price_paise", "max_eta_minutes", "min_spice_level", "max_spice_level")
 
@@ -411,6 +421,11 @@ class TurnRun:
                 "limits_in_this_message": limits.model_dump(mode="json", exclude_none=True),
                 "may_change_cart": self.may_change,
             }
+            wanted = intent.portions(self.words) or 1
+            if wanted > 1:  # So that the suggestions fit the budget at that quantity.
+                left = max(cart.max_total_paise - cart.total_paise, 0)
+                state["portions_asked"] = wanted
+                state["price_each_to_fit_budget_paise"] = left // wanted
             messages: list[Message] = [
                 {"role": "system", "content": SYSTEM},
                 {"role": "system", "content": f"Current state: {json.dumps(state)}"},
@@ -574,14 +589,36 @@ class TurnRun:
         if name == "get_menu":
             matches = [(found["restaurant"], dish) for dish in found["dishes"]]
         else:
+            if not found["restaurants"]:
+                found = await self._nothing_found(arguments)
             matches = [
                 (match["restaurant"], dish)
-                for match in found["restaurants"]
+                for match in found["restaurants"] + found.get("alternatives", [])
                 for dish in match["matching_dishes"]
             ]
         for restaurant, dish in matches:
             self.seen[dish["dish_id"]] = (restaurant, dish)
         return found
+
+    async def _nothing_found(self, arguments: dict[str, Any]) -> dict[str, Any]:
+        """An empty search says so plainly and brings other dishes within the same limits.
+
+        Otherwise the model repeats the search with small changes until the turn runs out.
+        """
+        assert self.tools
+        names = [k for k in _NARROWING if k in arguments]
+        empty: dict[str, Any] = {"restaurants": [], "next_cursor": None}
+        if not names:
+            return empty | {"note": _NO_FIT}
+        wider = {k: v for k, v in arguments.items() if k not in (*_NARROWING, "cursor")}
+        other = await self.tools.call("search_restaurants", wider | {"limit": ALTERNATIVES})
+        if not other["restaurants"]:
+            return empty | {"note": _NO_FIT}
+        asked = ", ".join(f"{k} '{arguments[k]}'" for k in names)
+        return empty | {
+            "note": f"Nothing open in this city matches {asked}. {_OFFER}",
+            "alternatives": other["restaurants"],
+        }
 
     async def _recommend(self, dish_ids: list[str]) -> dict[str, Any]:
         known = [self.seen[i] for i in dish_ids[:5] if i in self.seen]
