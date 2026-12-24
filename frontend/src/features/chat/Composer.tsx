@@ -16,11 +16,13 @@ export function Composer({
   send,
   disabled,
   starters,
+  usual,
   voice,
 }: {
   send: (text: string, spoken: boolean) => void;
   disabled: boolean;
   starters: boolean;
+  usual?: string | null; // The usual order of this meal time, offered first.
   voice?: Api; // Set only when the server offers voice input.
 }) {
   const [text, setText] = useState("");
@@ -42,7 +44,7 @@ export function Composer({
     <div className="composer stack">
       {starters && (
         <div className="cluster starters">
-          {greeting.starters.map((s) => (
+          {[...(usual ? [usual] : []), ...greeting.starters].map((s) => (
             <Button
               key={s}
               variant="outline"
