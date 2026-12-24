@@ -43,6 +43,7 @@ from app.core.contracts import (
     Cart,
     Constraints,
     Dish,
+    DishFilters,
     ErrorBody,
     ErrorCode,
     Order,
@@ -98,6 +99,42 @@ def approves(request: TurnRequest) -> bool:
     if isinstance(action, ApprovalAction):
         return action.kind == "approve"
     return request.display_ref is not None and intent.is_affirmative(request.text or "")
+
+
+_ABSENT = (None, "", "None", "none", "null")
+_WHOLE = ("limit", "max_price_paise", "max_eta_minutes", "min_spice_level", "max_spice_level")
+
+
+def _tidy(arguments: dict[str, Any]) -> dict[str, Any]:
+    """Put a model's loosely shaped search arguments into the tool's shape.
+
+    Models send limits beside `filters`, numbers as text and "None" for nothing. Meaning is
+    not changed: a value that still does not fit is refused by the tool as before.
+    """
+    given = {k: v for k, v in arguments.items() if v not in _ABSENT}
+    nested = given.pop("filters", None)
+    filters = dict(nested) if isinstance(nested, dict) else {}
+    for key in DishFilters.model_fields:
+        if key in given:
+            filters.setdefault(key, given.pop(key))
+    filters = {k: v for k, v in filters.items() if v not in _ABSENT}
+    for values in (given, filters):
+        for key in _WHOLE:
+            if isinstance(values.get(key), str) and values[key].strip().isdigit():
+                values[key] = int(values[key])
+    listed = filters.get("excluded_allergens")
+    if isinstance(listed, str) and listed.startswith("["):
+        try:
+            filters["excluded_allergens"] = json.loads(listed)
+        except ValueError:
+            pass
+    rating = given.get("min_rating")
+    if isinstance(rating, str):
+        try:
+            given["min_rating"] = float(rating)
+        except ValueError:
+            pass
+    return given | ({"filters": filters} if filters else {})
 
 
 def _refusal(code: str, message: str) -> dict[str, Any]:
@@ -528,6 +565,7 @@ class TurnRun:
     async def _browse(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         """Limits from the person's words always apply, whatever the model asked for."""
         assert self.tools
+        arguments = _tidy(arguments)
         stated = self.limits.model_dump(mode="json", exclude_none=True)
         stated.pop("max_total_paise", None)
         if stated:

@@ -212,6 +212,8 @@ class Order(Strict):
 class SearchRestaurantsInput(Strict):
     city: City | None = None
     cuisine: Annotated[str, Field(max_length=64)] | None = None
+    restaurant_name: Annotated[str, Field(max_length=64)] | None = None
+    dish_name: Annotated[str, Field(max_length=64)] | None = None
     min_rating: Rating | None = None
     filters: DishFilters | None = None
     cursor: Annotated[str, Field(max_length=512)] | None = None

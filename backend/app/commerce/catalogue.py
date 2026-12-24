@@ -46,6 +46,16 @@ def passes(row: object, eta: int | None, rules: Rules, filters: DishFilters) -> 
     return not (high is not None and facts.spice_level is not None and facts.spice_level > high)
 
 
+def _words(text: str) -> list[str]:
+    """Lower-case words, with a plain plural reduced: "biryanis" finds "Biryani"."""
+    return [w[:-1] if len(w) > 3 and w.endswith("s") else w for w in text.casefold().split()]
+
+
+def named(name: str, asked: str | None) -> bool:
+    """Every word the person used appears in the name, in any order."""
+    return asked is None or all(word in name.casefold() for word in _words(asked))
+
+
 class Cursor:
     """An opaque position that only works for the same customer and the same query."""
 
@@ -89,12 +99,14 @@ async def search(
     )
     after = cursor.read(query.cursor)
     point = await data.delivery_point(tx, customer, city)
-    cuisine = query.cuisine.strip().casefold() if query.cuisine else None
+    # Part of a cuisine is enough: "indian" finds North Indian and South Indian.
+    cuisine = query.cuisine.strip().casefold() if query.cuisine else ""
     candidates = [
         r
         for r in await data.restaurants_in(tx, city)
         if data.open_now(r, now)
-        and (cuisine is None or r.cuisine.casefold() == cuisine)
+        and cuisine in r.cuisine.casefold()
+        and named(r.name, query.restaurant_name)
         and (query.min_rating is None or float(r.rating) >= query.min_rating)
     ]
     if after:
@@ -111,7 +123,7 @@ async def search(
         eligible = []
         for row in by_restaurant[restaurant.id]:
             eta = data.dish_eta(row, restaurant, point)
-            if passes(row, eta, rules, filters):
+            if named(row.name, query.dish_name) and passes(row, eta, rules, filters):
                 eligible.append((row, eta))
         if not eligible:
             continue

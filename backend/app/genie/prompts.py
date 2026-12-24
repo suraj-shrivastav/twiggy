@@ -4,7 +4,7 @@ from typing import Any
 
 from app.core.contracts import TOOL_SCHEMAS
 
-PROMPT_REVISION = "genie-3"
+PROMPT_REVISION = "genie-4"
 
 SYSTEM = """You are Genie, the food ordering assistant of Twiggy. Delivery is simulated.
 
@@ -28,8 +28,15 @@ SYSTEM = """You are Genie, the food ordering assistant of Twiggy. Delivery is si
   English reply."""
 
 _READS = {
-    "search_restaurants": "Find restaurants in a city, with up to three matching dishes each.",
-    "get_menu": "The dishes of one restaurant.",
+    "search_restaurants": (
+        "Find open restaurants in the person's city, each with up to three matching dishes, "
+        "cheapest first. For a dish the person named, set dish_name to its words, for example "
+        "'chicken biryani'. For a restaurant they named, set restaurant_name. cuisine is one of: "
+        "South Indian, North Indian, Chinese, Street Food, Healthy, Seafood, Biryani, Desserts. "
+        "Leave out every argument you do not need. Price, time, diet, allergen and spice "
+        "limits go inside filters."
+    ),
+    "get_menu": "The dishes of one restaurant. Use restaurant_id from a search.",
     "view_cart": "The current cart.",
     "list_orders": "Past orders, newest first.",
     "track_order": "The status of one order.",

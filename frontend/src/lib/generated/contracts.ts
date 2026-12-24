@@ -394,9 +394,11 @@ export type SearchRestaurantsInput = {
   city?: City | null;
   cuisine?: string | null;
   cursor?: string | null;
+  dish_name?: string | null;
   filters?: DishFilters | null;
   limit?: number;
   min_rating?: number | null;
+  restaurant_name?: string | null;
 };
 export type SearchRestaurantsResult = {
   next_cursor: string | null;

@@ -245,3 +245,15 @@ async def test_chat_needs_a_session_and_the_csrf_token(chat):
         c.http.cookies.clear()
         response = await c.http.post("/api/chat/turns", json=body, headers=c.headers)
         assert response.status_code == 401
+
+
+async def test_arguments_in_the_wrong_shape_are_put_right_before_the_tool_runs(chat):
+    async with chat() as c:
+        loose = {"max_price_paise": "30000", "cursor": "None", "limit": "5", "dish_name": ""}
+        c.llm.then([("search_restaurants", loose)], "Here.")
+        await c.send("suggest something")
+
+        (searched,) = told(c.llm.seen[-1])
+        assert 0 < len(searched["restaurants"]) <= 5
+        for match in searched["restaurants"]:
+            assert all(d["price_paise"] <= 30000 for d in match["matching_dishes"])
