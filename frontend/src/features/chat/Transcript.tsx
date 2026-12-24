@@ -58,8 +58,11 @@ export function Transcript({
                 {e.payload.cards.map((card) => (
                   <div key={card.rank} className="pick" data-rank={card.rank}>
                     <strong>
-                      {card.rank}. {card.restaurant.name} ·{" "}
-                      {card.restaurant.rating} ★
+                      <span>
+                        {card.rank === 1 && <em>Top match · </em>}
+                        {card.rank}. {card.restaurant.name}
+                      </span>
+                      <b>{card.restaurant.rating} ★</b>
                     </strong>
                     <p>{card.reason}</p>
                     <DishCard

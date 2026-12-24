@@ -150,33 +150,35 @@ export function Workspace({
     <Shell
       nav={
         <nav className="cluster" aria-label="Main">
-          <Button
-            variant="outline"
-            className="pill city"
-            disabled={locked}
-            onClick={() => setEdit(true)}
-          >
-            <MapPin />
-            {profile.city}
-          </Button>
-          <Button
-            variant="outline"
-            className="pill"
-            disabled={locked}
-            onClick={() => setBrowse(true)}
-          >
-            <BookOpen />
-            <span>Menus</span>
-          </Button>
-          <Button
-            variant="outline"
-            className="pill"
-            disabled={locked}
-            onClick={() => setOrders("")}
-          >
-            <ShoppingBag />
-            <span>Orders</span>
-          </Button>
+          <div className="tabs">
+            <Button
+              variant="outline"
+              className="pill city"
+              disabled={locked}
+              onClick={() => setEdit(true)}
+            >
+              <MapPin />
+              {profile.city}
+            </Button>
+            <Button
+              variant="outline"
+              className="pill"
+              disabled={locked}
+              onClick={() => setBrowse(true)}
+            >
+              <BookOpen />
+              <span>Menus</span>
+            </Button>
+            <Button
+              variant="outline"
+              className="pill"
+              disabled={locked}
+              onClick={() => setOrders("")}
+            >
+              <ShoppingBag />
+              <span>Orders</span>
+            </Button>
+          </div>
           <Button
             disabled={locked}
             variant="outline"
@@ -185,6 +187,7 @@ export function Workspace({
             aria-label={"Profile, " + profile.city}
           >
             <UserRound />
+            <span>Profile</span>
           </Button>
         </nav>
       }

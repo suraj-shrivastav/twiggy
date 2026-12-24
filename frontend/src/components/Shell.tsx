@@ -1,6 +1,7 @@
 import { createContext, useState } from "react";
 import { ShoppingBag } from "lucide-react";
 import { Brand } from "./Brand";
+import { GutterArt, StageArt } from "./Art";
 import { Sheet } from "./ui/Sheet";
 import { Button } from "./ui/button";
 export const CloseCart = createContext(() => {});
@@ -18,12 +19,14 @@ export function Shell({
   const [open, setOpen] = useState(false);
   return (
     <div className="shell">
+      <GutterArt />
       <header>
         <Brand />
         {nav}
       </header>
       <div className="workspace">
         <main>
+          <StageArt />
           {children}
           <Button
             variant="outline"

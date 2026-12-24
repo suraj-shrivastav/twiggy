@@ -652,3 +652,26 @@ Done, at the owner's request: the `Dockerfile` web stage takes a `NEXT_PUBLIC_FE
 Checked with real builds of the web stage: the default build and a build with `1` produce identical scripts; a build with `0` differs. Served from the built files with fixture data, the default build shows Miso on the composer and the `0` build does not, with no page errors.
 
 Open: confirm Miso on the live app after the deploy.
+
+## Agent 1 · Ink and bone redesign · 24 December 2026
+
+On branch `feat/ink-bone-ui`, one commit, not pushed, not merged, not deployed. Frontend only: no route, contract, data flow or approval step changed.
+
+Done, at the owner's request (the look the owner approved from mock-ups):
+- Colours: near-black and bone, with chilli as the one accent. All values stay in `frontend/src/app/globals.css`. The interface is flat; only a sheet casts a shadow.
+- Type: Bricolage Grotesque for headings, Inter for text, both bundled. Fraunces and DM Sans are removed. The scale is smaller: 13.5px text on desktop, 15px on a phone.
+- Header: the city, Menus and Orders sit in one bone pill in the middle; Profile is its own pill.
+- Stage and cart rail are dark panels with a hairline. The composer is a bone pill with a round send button.
+- Recommendations: the first card is the one bone card, marked "Top match". Each card shows the restaurant and rating, the reason, the dish, a diet dot beside its word, heat as five dots (the number is still read out), the time, the allergen chip, then price and a round add button. A plain add keeps the name "Add" for screen readers.
+- The main cart action is a pill with a round arrow.
+- Line art (`frontend/src/components/Art.tsx`): a pot on the welcome, a laid table behind the conversation, a covered dish or place setting in the cart, small food drawings in the page margins on wide screens. It is decoration only, hidden from assistive technology, and fainter than in the mock-ups, as the owner asked.
+- Miso keeps its cream plush and now wears a chilli neckerchief. It is smaller and stands on the composer's top edge with no gap.
+- The welcome names the city and says what Genie does.
+
+Tests: `tests/theme.test.ts` now expects 29 colour values in the stylesheet instead of 23, because the palette changed. No test was deleted, skipped or weakened.
+
+Verification: lint, typecheck, 105 unit tests and the static build pass. The 8 browser tests pass with the mascot flag off and with it on. Looked at with fixture data at 1440, 768 and 360 wide: welcome, conversation with four recommendations, order review, menus sheet, preferences sheet, cart sheet, sign-in.
+
+Open:
+- Not checked against the live API, at 200% zoom or with a screen reader. Contrast was worked out by hand for the text pairs, not measured in the browser.
+- The latin font files have no rupee sign, so the browser draws it from a system font, as before.

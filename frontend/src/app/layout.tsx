@@ -2,23 +2,27 @@ import localFont from "next/font/local";
 import "./globals.css";
 // Preloaded with the page. The stylesheet reads the two families as --display and --body.
 const display = localFont({
-  src: "../../node_modules/@fontsource/fraunces/files/fraunces-latin-600-normal.woff2",
+  src: "../../node_modules/@fontsource/bricolage-grotesque/files/bricolage-grotesque-latin-600-normal.woff2",
   weight: "600",
   variable: "--display",
-  fallback: ["Georgia", "serif"],
+  fallback: ["system-ui", "sans-serif"],
 });
 const body = localFont({
   src: [
     {
-      path: "../../node_modules/@fontsource/dm-sans/files/dm-sans-latin-400-normal.woff2",
+      path: "../../node_modules/@fontsource/inter/files/inter-latin-400-normal.woff2",
       weight: "400",
     },
     {
-      path: "../../node_modules/@fontsource/dm-sans/files/dm-sans-latin-500-normal.woff2",
+      path: "../../node_modules/@fontsource/inter/files/inter-latin-500-normal.woff2",
       weight: "500",
     },
     {
-      path: "../../node_modules/@fontsource/dm-sans/files/dm-sans-latin-700-normal.woff2",
+      path: "../../node_modules/@fontsource/inter/files/inter-latin-600-normal.woff2",
+      weight: "600",
+    },
+    {
+      path: "../../node_modules/@fontsource/inter/files/inter-latin-700-normal.woff2",
       weight: "700",
     },
   ],
