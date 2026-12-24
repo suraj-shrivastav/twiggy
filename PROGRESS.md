@@ -676,3 +676,116 @@ Verification: lint, typecheck, 105 unit tests and the static build pass. The 8 b
 Open:
 - Not checked against the live API, at 200% zoom or with a screen reader. Contrast was worked out by hand for the text pairs, not measured in the browser.
 - The latin font files have no rupee sign, so the browser draws it from a system font, as before.
+
+
+## Performance audit, 23 December 2026
+
+Done: audit of the live code (`7200639`) for speed. Findings and priorities are in [optimization1.md](optimization1.md). No code changed. Round trips were counted on a local database with added delay.
+
+Open: nothing from that list is implemented. Most urgent: all users share one write lock, and two users adding to their carts at once gets one a 503 error (measured locally). Owner is moving the backend to Frankfurt.
+
+## Performance plan, 23 December 2026
+
+Done: reviewed the audit fixes and wrote [optimization-final.md](optimization-final.md), which replaces optimization1.md. The lock, connection-test and tool-list fixes were prototyped in a scratch copy: 442 backend tests pass. They are saved as [optimization-final.patch](optimization-final.patch), not applied or committed.
+
+Open: owner implements. The lock change needs master plan C01 updated.
+
+
+## Owner decisions and tool-call check · 24 December 2026
+
+Owner decisions:
+- The database will move to Singapore, next to the app. A cron request keeps the instance awake. A faster model will be added by the owner.
+- The global git identity on the owner's machine stays as it is. The backup bundle of the old history stays for now.
+- Later: semantic recommendations, the 500-call spend guard, eval target 34/40.
+- Soon: README and submission documents.
+- Dish search by name must be built.
+
+Done:
+- Old clones deleted: `twiggy-a1-chat`, `twiggy-a3`, `twiggy-next-16.5.3`, `worktrees/f6-orders`. `twiggy-ui` was already gone. Unpushed commits and loose notes were saved first in `twiggy-old-clones-backup-20261224` beside the repository.
+- `feat/tangerine-ui` and the ink and bone redesign are merged (PRs #4 to #6).
+
+Tool-call check. Eight eval cases were run with the live model and the arguments of every tool call were recorded (5 of 8 passed). The reports do not store arguments, so this was a one-off script outside the repository.
+
+What the model can ask `search_restaurants` for: `city`, `cuisine`, `min_rating`, `filters` (`diet`, `excluded_allergens`, `max_price_paise`, `max_eta_minutes`, `min_spice_level`, `max_spice_level`), `cursor`, `limit`. It returns each restaurant with its three cheapest eligible dishes. `get_menu` takes `restaurant_id`, `filters`, `cursor`, `limit` (20 by default).
+
+Findings:
+1. There is no dish name or restaurant name argument. For "chicken biryani for two" the model listed every restaurant, saw three cheap dishes of each, opened the menu of a chaat restaurant and ran out of time. For "order from Spice House 7" it listed and paged all restaurants.
+2. `cuisine` is free text and matched exactly. The model sent "Indian", which no restaurant has, and "Chinese" in cities with no Chinese restaurant. Each costs one empty round. The real values are South Indian, North Indian, Chinese, Street Food, Healthy, Seafood, Biryani, Desserts. The model never tried "Biryani".
+3. Malformed arguments in 3 of 8 cases: limits sent flat instead of inside `filters`, numbers as strings, `cursor` sent as "" or "None". Each is refused with INVALID_ARGUMENT and costs one round.
+4. Stated limits work. Diet, allergen, price, ETA and spice arrive in `filters` once the shape is right, and the controller adds the person's typed limits whatever the model sends.
+5. For "a dessert under 150" the model added `diet: veg` and `excluded_allergens: [tree_nut]`. Not checked whether these come from that case's profile.
+
+Proposed fix, not built: `dish_name` and `restaurant_name` on search, matched in SQL; `cuisine` published as a fixed list; an empty cursor treated as absent; more than three dishes when a dish name is given. It changes the public tool contract, so `openapi.json` and the web types must be regenerated and all 40 cases run.
+
+Agent 2's B7 leftovers, checked on main: none is done. No chat routes in `openapi.json`, no recommendation storage, the spend limit is still in process memory, no cleanup of expired prompts.
+
+Search fix, built on branch `feat/dish-search` (two local commits, not pushed): `dish_name` and `restaurant_name` on `search_restaurants`, part of a cuisine matches, Genie tidies loosely shaped search arguments, the tool description names the cuisines, prompt revision `genie-4`. `openapi.json` and the web types are regenerated. Backend 448 tests and frontend 105 tests pass. Full eval `20261224T055250-dish-search`: 33/40, no violation, the same score as the baseline. Mean case time 22.2 s to 16.9 s, slowest 5% from 45.2 s to 31.0 s, input tokens 900,202 to 652,389, model calls 159 to 142. Still failing: 5, 6, 15, 20, 29, 33, 34. Embeddings are not needed for this problem; owner will decide on them later.
+
+Eval fixes, built on branch `fix/eval-failures` (three local commits, not pushed). An empty search now returns a note and up to five other dishes within the same limits; "for two" and item counts tell the model the price per portion that fits the budget; the search description is one text in `core/contracts.py` for Genie and for external MCP clients; prompt revision `genie-5`. Backend 458 tests pass. Full eval `20261224T061032-eval-fixes`: 36/40, no violation (baseline 33/40). Model calls 159 to 111, input tokens 900,202 to 501,249. Failed: 5, 6, 34, 36. Cases 5, 6 and 34 cannot pass with the supplied data: case 34 needs a vegetarian tree-nut-safe dish under ₹150 in Hyderabad and there is none, so the real maximum is 37/40. Case 36 failed on a slow model call and passed when run again.
+
+## Cloudflare Workers AI trial · 24 December 2026
+
+On branch `feat/cloudflare-llm` (worktree `../twiggy-cloudflare`), not committed or deployed.
+
+Done:
+- With `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` set, they replace the `LLM_*` endpoint; the default model is `@cf/zai-org/glm-4.7-flash`. Optional `LLM_REASONING_EFFORT`. GLM ignored `none` in a test.
+- Search filters sent as text are now read instead of dropped.
+- Eval reports no longer contain the account ID.
+- 471 backend tests, 16 eval tests, ruff and mypy passed.
+- Full eval `20261224T105019-glm-4.7-flash`: 27/40 (baseline 36/40), no violation. Mean turn 8.6 s, p95 18.6 s, 99 model calls.
+
+Open:
+- Score is below the baseline. Seen in failed cases: dishes listed in text without `show_recommendations`, and questions asked instead of searching.
+- DeepSeek V4.1 Flash needs the Workers Paid plan (HTTP 403, code 5035).
+- Free plan: 10,000 Neurons a day.
+
+Later on 24 December, same branch, not committed:
+- `genie-6` added dish cards for dishes named only in text, a fallback for empty replies and two prompt lines. GLM scored 34/40 (from 27/40), no violation, report `glm-genie6`. Still below the 36/40 baseline.
+- `genie-7` added worked examples, descriptions on every tool input and a flat tool schema for Genie. 495 backend and 105 frontend tests passed. **Not evaluated.**
+- The owner stopped further eval runs on 24 December to avoid model usage beyond free limits. The current model was not re-evaluated after `genie-6`, so the effect of the shared changes on it is unknown.
+
+## Voice input and spoken replies · 24 December 2026
+
+Built on branch `feat/voice` in the worktree `../twiggy-voice`, from `main` (194c71b). Nothing is committed. The Cloudflare and `genie-7` work is not included, so the model is the current NVIDIA Nemotron.
+
+**Done**
+
+- Plan Task 1: Hinglish allergy, budget, quantity, change and approval words in Roman script.
+- Plan Task 5: `POST /api/voice/transcriptions`, the Deepgram adapter, `ENABLE_VOICE`, `STT_LANGUAGE`, 20 calls a minute, 10 MiB limit.
+- Plan Task 6: microphone, text goes to the box before Send, spoken reply to a spoken turn, mute.
+- Checks: 507 backend tests, ruff, mypy, 116 frontend tests, lint, typecheck, build, 8 browser tests. A throwaway browser test recorded with Chromium's fake microphone.
+- Local `.env`: filled the empty `STT_BASE_URL` and `STT_MODEL`.
+
+**Deepgram check (nova-3, synthetic macOS voices, not a real person)**
+
+| Said | `language=multi` | `language=en-IN` |
+| --- | --- | --- |
+| मूंगफली मत डालना | मुंह पली मत डालना. | Mumbhali Madhala. |
+| तीन सौ के अंदर कुछ तीखा | तीन सौ के अंदर कुछ तीखा. | Teams okay under |
+| दो प्लेट पनीर टिक्का | दो plate पनीर तिखा. | Do plate paneer. |
+| हाँ | हाँ? | (empty) |
+| English sentence | correct | correct |
+| हाँ जी, मंगवा दो | हां जी, मंगवा दो. | Haji Mandvado. |
+
+**Open**
+
+- **Blocks release of voice:** Hindi comes back in Devanagari, and the code reads only Roman and English. A spoken Hindi allergy, budget or approval is not understood. Saved profile allergies are still enforced. The owner decides how to fix this (plan Task 0).
+- The allergy word was misheard in the synthetic clip. Real recordings are needed.
+- Plan Task 2 (Hinglish replies, address answer) is not built.
+- No evaluation run and no live app check. No test on a real phone or with a real voice.
+- Render needs `STT_API_KEY`, `STT_BASE_URL`, `STT_MODEL` and `ENABLE_VOICE=true`. A key without the URL and model stops the app at startup.
+
+### New database in Singapore · 24 December 2026
+
+- A second Supabase project (`hsbpcpyhzjwsfleaynci`, Singapore) was built from the repository, not copied from the old database: `migrate` (revision 0005, 27 tables), a new password for `twiggy_app`, then `import` from `twiggy_genie_v1/`. It holds 6 cities, 120 restaurants, 3,000 dishes and 3,133 allergen rows; every user table is empty. A checksum over dish id, name and price matches the old database.
+- The app started locally against the new database answers `/api/health/ready` with 200. A signed-in flow on it is not tested: the new project has no accounts.
+- The direct database host is IPv6 only, so `.env` uses the session pooler `aws-1-ap-southeast-1.pooler.supabase.com:5432`. The new values sit below the line `#new supabase envs:` in `.env`; the old values are still above it. `app.db.admin` reads the first match, so it still points at the old database.
+- `.mcp.json` has a second server, `supabase-sg`, for the new project. It waits for the owner's approval and sign-in.
+- Open: Render still uses the old database. The switch needs the new `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `SUPABASE_JWKS_URL` and `SUPABASE_PROJECT_REF` on Render, plus the auth redirect URL in the new project. All accounts and MCP tokens start again.
+
+### Model moved to DeepSeek on Fireworks · 24 December 2026
+
+- The live app now reads the Singapore database: the new database shows the app's connection, the old one shows none, and `/api/health/ready` answers 200. Sign-up on the new project works and asks for email confirmation; a signed-in flow on the live app is still not tested.
+- Eval `20261224T160829-fireworks-deepseek` with `accounts/fireworks/models/deepseek-v4p1-flash-1214` through `https://api.fireworks.ai/inference/v1`: 36/40 strict, 36/38 feasible, no violation. Mean turn 4.5 s (17.8 s before), p95 8.7 s (36.0 s), first event 1.2 s, 127 model calls, 543,352 input and 23,426 output tokens, about US$0.10 at list price. Failed: 5 and 6 (infeasible), 34 (no such dish in the data), 18 (answered "make it two" without asking; passed on two reruns).
+- No code changed. `.env` now holds the Fireworks values in `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`; the NVIDIA key is kept as `NVIDIA_API_KEY`.
+- Open: Render still has the NVIDIA values. The eval reports cost as unknown for this model, so cost tracking has no price for it.
