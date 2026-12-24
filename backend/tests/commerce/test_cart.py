@@ -263,3 +263,40 @@ async def test_closed_hours_block_new_items(db, owner_engine):
     shop, me = commerce(db, clock), await customer(db)
     dish = (await open_dishes(owner_engine))[0]
     await refused("RESTAURANT_CLOSED", shop.add_to_cart(me, add(dish.id)))
+
+
+async def test_search_finds_a_dish_by_the_words_of_its_name(db):
+    shop = commerce(db)
+    me = await customer(db)
+    everything = await shop.search_restaurants(me, SearchRestaurantsInput(limit=50))
+    name = everything.restaurants[0].matching_dishes[0].name.split(" (")[0]
+    words = name.casefold().split()
+
+    asked = " ".join(reversed(words)) + "s"  # Another order and a plural still match.
+    found = await shop.search_restaurants(me, SearchRestaurantsInput(dish_name=asked, limit=50))
+    assert found.restaurants
+    for match in found.restaurants:
+        for dish in match.matching_dishes:
+            assert all(word in dish.name.casefold() for word in words)
+    nothing = await shop.search_restaurants(me, SearchRestaurantsInput(dish_name="zzqx"))
+    assert nothing.restaurants == []
+
+
+async def test_search_finds_a_restaurant_by_part_of_its_name_and_cuisine(db):
+    shop = commerce(db)
+    me = await customer(db)
+    everything = await shop.search_restaurants(me, SearchRestaurantsInput(limit=50))
+    target = everything.restaurants[0].restaurant
+
+    named = await shop.search_restaurants(
+        me, SearchRestaurantsInput(restaurant_name=target.name.upper(), limit=50)
+    )
+    assert target.restaurant_id in [m.restaurant.restaurant_id for m in named.restaurants]
+    assert all(target.name.casefold() in m.restaurant.name.casefold() for m in named.restaurants)
+
+    part = target.cuisine.split()[-1].lower()  # "indian" finds North Indian and South Indian.
+    by_cuisine = await shop.search_restaurants(me, SearchRestaurantsInput(cuisine=part, limit=50))
+    expected = [m for m in everything.restaurants if part in m.restaurant.cuisine.casefold()]
+    assert [m.restaurant.restaurant_id for m in by_cuisine.restaurants] == [
+        m.restaurant.restaurant_id for m in expected
+    ]

@@ -25,6 +25,8 @@ class Filters(Strict):
 
     city: str | None = None
     cuisine: str | None = None
+    restaurant_name: str | None = None
+    dish_name: str | None = None
     min_rating: float | None = None
     diet: str | None = None
     excluded_allergens: list[str] | None = None

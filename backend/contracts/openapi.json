@@ -2202,6 +2202,19 @@
             "default": null,
             "title": "Cursor"
           },
+          "dish_name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Dish Name"
+          },
           "filters": {
             "anyOf": [
               {
@@ -2233,6 +2246,19 @@
             ],
             "default": null,
             "title": "Min Rating"
+          },
+          "restaurant_name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Restaurant Name"
           }
         },
         "title": "SearchRestaurantsInput",
@@ -5433,6 +5459,38 @@
           },
           {
             "in": "query",
+            "name": "restaurant_name",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Restaurant Name"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dish_name",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dish Name"
+            }
+          },
+          {
+            "in": "query",
             "name": "min_rating",
             "required": false,
             "schema": {
@@ -5704,6 +5762,38 @@
                 }
               ],
               "title": "Cuisine"
+            }
+          },
+          {
+            "in": "query",
+            "name": "restaurant_name",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Restaurant Name"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dish_name",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Dish Name"
             }
           },
           {
