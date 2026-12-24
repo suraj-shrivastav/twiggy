@@ -221,11 +221,16 @@ export type Order = {
   order_id: string;
   placed_at: string | null;
   restaurant_id: string;
+  scheduled_for?: string | null;
   status: OrderStatus;
   total_paise: number;
   updated_at: string;
 };
-export type OrderEvent = { at: string; status: OrderStatus };
+export type OrderEvent = {
+  at: string;
+  reason?: string | null;
+  status: OrderStatus;
+};
 export type OrderStatus =
   | "PLACED"
   | "ACCEPTED"
@@ -279,7 +284,7 @@ export type PlaceOrderResult = {
 export type PreviewOrderInput = {
   cart_id?: string | null;
   idempotency_key?: string | null;
-  requested_delivery_at?: string | null;
+  order_at?: string | null;
 };
 export type PreviewOrderResult = {
   cart: Cart;
@@ -287,6 +292,7 @@ export type PreviewOrderResult = {
   delivery_window: Window | null;
   destination_label: string;
   expires_at: string;
+  order_at?: string | null;
   requires_second_approval: boolean;
 };
 export type ProfileInput = {
@@ -381,6 +387,7 @@ export type ReviewRequired = {
   destination_label: string;
   display_ref: string;
   expires_at: string;
+  order_at?: string | null;
   step: "review" | "high_value";
 };
 export type ReviewRequiredEvent = {

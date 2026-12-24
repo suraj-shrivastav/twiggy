@@ -33,8 +33,8 @@ async def test_restarts_and_concurrent_reads_record_each_step_once(db, owner_eng
     shop, me, order_id = await ordered(db, owner_engine)
     shop.clock.advance(minutes=20)
     await asyncio.gather(
-        advance_due_orders(db, shop.clock, shop.timeline),
-        advance_due_orders(db, shop.clock, shop.timeline),
+        advance_due_orders(db, shop.secrets, shop.clock, shop.timeline),
+        advance_due_orders(db, shop.secrets, shop.clock, shop.timeline),
         shop.track_order(me, track(order_id)),
     )
     result = await shop.track_order(me, track(order_id))

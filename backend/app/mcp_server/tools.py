@@ -36,7 +36,10 @@ DESCRIPTIONS = {
     ),
     "preview_order": (
         "Price the cart and get a confirmation_id, valid for five minutes. Show the whole "
-        "preview to the person and wait for their explicit approval."
+        "preview to the person and wait for their explicit approval. For a later order send "
+        "order_at (ISO 8601 with an offset), from 1 minute to 7 days ahead: the order is "
+        "then placed at that time, if nothing that was approved has changed. Show that time "
+        "before approval."
     ),
     "place_order": (
         "Place the previewed order, only after the person approved it. Above 2,000 rupees the "

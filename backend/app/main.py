@@ -73,7 +73,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     worker = None
     if app.state.commerce:
         commerce = app.state.commerce
-        worker = asyncio.create_task(jobs.run(app.state.db, commerce.clock, commerce.timeline))
+        worker = asyncio.create_task(
+            jobs.run(app.state.db, app.state.secrets, commerce.clock, commerce.timeline)
+        )
     async with app.state.mcp.lifespan() if app.state.mcp else nullcontext():
         yield
     if worker:
@@ -145,6 +147,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 settings.sim_out_for_delivery_minutes,
                 settings.sim_delivered_minutes,
             ),
+            scheduling=settings.enable_meal_scheduling,
         )
     if settings.supabase_url and settings.supabase_publishable_key:
         app.state.auth_provider = SupabaseAuth(

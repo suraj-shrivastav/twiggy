@@ -1187,6 +1187,18 @@
             "title": "Restaurant Id",
             "type": "string"
           },
+          "scheduled_for": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled For"
+          },
           "status": {
             "$ref": "#/components/schemas/OrderStatus"
           },
@@ -1222,6 +1234,17 @@
             "format": "date-time",
             "title": "At",
             "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
           },
           "status": {
             "$ref": "#/components/schemas/OrderStatus"
@@ -1526,7 +1549,7 @@
             "default": null,
             "title": "Idempotency Key"
           },
-          "requested_delivery_at": {
+          "order_at": {
             "anyOf": [
               {
                 "format": "date-time",
@@ -1537,7 +1560,7 @@
               }
             ],
             "default": null,
-            "title": "Requested Delivery At"
+            "title": "Order At"
           }
         },
         "title": "PreviewOrderInput",
@@ -1571,6 +1594,19 @@
             "format": "date-time",
             "title": "Expires At",
             "type": "string"
+          },
+          "order_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Order At"
           },
           "requires_second_approval": {
             "title": "Requires Second Approval",
@@ -2103,6 +2139,19 @@
             "format": "date-time",
             "title": "Expires At",
             "type": "string"
+          },
+          "order_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Order At"
           },
           "step": {
             "enum": [

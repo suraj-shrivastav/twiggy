@@ -21,6 +21,7 @@ from app.core.contracts import (
 from app.core.errors import DomainError
 
 CANCELLABLE = (OrderStatus.PLACED, OrderStatus.ACCEPTED)
+BOOKED = (OrderStatus.SCHEDULED, OrderStatus.ACTION_REQUIRED)
 
 
 @dataclass(frozen=True)
@@ -43,21 +44,27 @@ class Timeline:
         ]
 
     def cancellable(self, status: str, placed_at: datetime | None, now: datetime) -> bool:
+        if status in BOOKED:  # Nothing has been placed yet.
+            return True
         if status not in CANCELLABLE or placed_at is None:
             return False
         return now < placed_at + timedelta(minutes=self.preparing)
 
 
 async def add_event(
-    tx: AsyncConnection, order_id: uuid.UUID, status: OrderStatus, at: datetime
+    tx: AsyncConnection,
+    order_id: uuid.UUID,
+    status: OrderStatus,
+    at: datetime,
+    reason: str | None = None,
 ) -> None:
     await tx.execute(
         text(
-            "INSERT INTO twiggy.order_events (order_id, seq, status, at) VALUES (:o, "
-            "(SELECT coalesce(max(seq), 0) + 1 FROM twiggy.order_events WHERE order_id = :o), "
-            ":s, :at)"
+            "INSERT INTO twiggy.order_events (order_id, seq, status, at, reason_code) VALUES "
+            "(:o, (SELECT coalesce(max(seq), 0) + 1 FROM twiggy.order_events "
+            "WHERE order_id = :o), :s, :at, :reason)"
         ),
-        {"o": order_id, "s": status.value, "at": at},
+        {"o": order_id, "s": status.value, "at": at, "reason": reason},
     )
 
 
@@ -130,7 +137,7 @@ async def view(tx: AsyncConnection, row: Any, timeline: Timeline, now: datetime)
     revision = (
         await tx.execute(
             text(
-                "SELECT revision, total_paise, window_start, window_end "
+                "SELECT revision, total_paise, window_start, window_end, dispatch_at "
                 "FROM twiggy.order_revisions WHERE order_id = :o ORDER BY revision DESC LIMIT 1"
             ),
             {"o": row.id},
@@ -166,15 +173,19 @@ async def view(tx: AsyncConnection, row: Any, timeline: Timeline, now: datetime)
         placed_at=row.placed_at,
         delivery_window=window,
         can_cancel=timeline.cancellable(row.status, row.placed_at, now),
+        scheduled_for=revision.dispatch_at if row.status in BOOKED else None,
     )
 
 
 async def events_of(tx: AsyncConnection, order_id: uuid.UUID) -> list[OrderEvent]:
     rows = await tx.execute(
-        text("SELECT status, at FROM twiggy.order_events WHERE order_id = :o ORDER BY seq"),
+        text(
+            "SELECT status, at, reason_code FROM twiggy.order_events "
+            "WHERE order_id = :o ORDER BY seq"
+        ),
         {"o": order_id},
     )
-    return [OrderEvent(status=OrderStatus(r.status), at=r.at) for r in rows]
+    return [OrderEvent(status=OrderStatus(r.status), at=r.at, reason=r.reason_code) for r in rows]
 
 
 async def cancel(tx: AsyncConnection, row: Any, timeline: Timeline, now: datetime) -> None:
@@ -205,7 +216,7 @@ async def summaries(
     rows = await tx.execute(
         text(
             "SELECT o.id, o.status, o.placed_at, o.created_at, o.restaurant_id, "  # noqa: S608
-            "v.restaurant_name, v.total_paise, v.revision, v.window_start, "
+            "v.restaurant_name, v.total_paise, v.revision, v.dispatch_at, "
             "(SELECT json_agg(json_build_object('dish_id', i.dish_id, 'quantity', i.quantity) "
             " ORDER BY i.line_no) FROM twiggy.order_items i "
             " WHERE i.order_id = o.id AND i.revision = v.revision) AS items "
@@ -221,7 +232,7 @@ async def summaries(
                 order_id=str(r.id),
                 status=OrderStatus(r.status),
                 placed_at=r.placed_at,
-                scheduled_for=r.window_start if r.status == OrderStatus.SCHEDULED else None,
+                scheduled_for=r.dispatch_at if r.status in BOOKED else None,
                 restaurant_id=r.restaurant_id,
                 restaurant_name=r.restaurant_name,
                 items=[OrderedDish(**item) for item in r.items],
