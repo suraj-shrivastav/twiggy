@@ -574,24 +574,57 @@ it("reads aloud only the reply to a spoken turn", async () => {
 it("reads the review again by itself when the person changes the cart", async () => {
   const chat = mount();
   const more = { ...cart, cart_version: cart.cart_version + 1 };
+  const line: Frame = ["text_delta", { text: "Your order is 2 Masala Dosa." }];
+  let live!: ReturnType<typeof sse>;
   chat.answer(
-    (r) => sse(r, [["review_required", review], done("completed")]).response,
     (r) =>
-      sse(r, [
-        ["review_required", { ...review, cart: more }],
-        done("completed"),
-      ]).response,
+      sse(r, [line, ["review_required", review], done("completed")]).response,
+    (r) => {
+      live = sse(r, [line], false);
+      return live.response;
+    },
   );
   say("review my order");
   await button(/^Confirm order/);
+  const bubbles = screen.getByTestId("chat").querySelectorAll(".scroll > *");
   chat.change(more);
   await waitFor(() => expect(chat.sent).toHaveLength(2));
   expect(chat.sent[1].action).toEqual({
     kind: "refresh_review",
     cart_id: cart.cart_id,
   });
+  // The reading runs: the cart panel is told, and the chat stays as it was.
+  await waitFor(() => expect(live).toBeTruthy());
+  await waitFor(() =>
+    expect(chat.stage.state).toMatchObject({ updating: true, busy: true }),
+  );
+  expect(chat.stage.state.review).toBeUndefined();
+  expect(screen.queryByText(/genie is working/i)).toBeNull();
+  live.push(["review_required", { ...review, cart: more }]);
+  live.push(done("completed"));
+  live.close();
   expect(await button(/^Confirm order/)).toBeTruthy();
+  expect(chat.stage.state.updating).toBe(false);
+  expect(screen.getAllByText(/Your order is/)).toHaveLength(1);
+  expect(
+    screen.getByTestId("chat").querySelectorAll(".scroll > *"),
+  ).toHaveLength(bubbles.length);
   expect(screen.queryByText(/expired or changed/i)).toBeNull();
+  expect(chat.sent).toHaveLength(2);
+});
+it("shows in the chat why a quiet reading failed", async () => {
+  const more = { ...cart, cart_version: cart.cart_version + 1 };
+  // The cart the server holds is the changed one.
+  const chat = mount({ latest: more });
+  chat.answer(reviewed, (r) => sse(r, [unavailable, done("failed")]).response);
+  say("review my order");
+  await button(/^Confirm order/);
+  chat.change(more);
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Genie is temporarily unavailable.",
+  );
+  expect(chat.stage.state).toMatchObject({ updating: false, busy: false });
+  absent(/^Confirm order/);
   expect(chat.sent).toHaveLength(2);
 });
 it("closes the review without an alarm when the cart is emptied", async () => {

@@ -126,9 +126,9 @@ It does not list the dishes or the requirements: the cart panel shows both direc
 
 **Files:** `src/features/chat/Conversation.tsx`, `tests/chat.test.ts`.
 
-- [ ] Test (extend "reads the review again by itself when the person changes the cart"): after the re-read the chat holds no new bubble and no second "Your order is" line; while it runs the reported state has `updating: true` and no "Genie is working" line shows.
-- [ ] Test: a quiet re-read that fails shows its error in the chat and reports `updating: false`.
-- [ ] Code: `send` takes `quiet`. A quiet turn is not added to `history` and its text is not drawn; everything else (phase, lock, recovery, `setReview` on `review_required`) is the same path. `updating` is a state set when the follow effect sends and cleared in `finish()`.
+- [x] Test (extend "reads the review again by itself when the person changes the cart"): after the re-read the chat holds no new bubble and no second "Your order is" line; while it runs the reported state has `updating: true` and no "Genie is working" line shows.
+- [x] Test: a quiet re-read that fails shows its error in the chat and reports `updating: false`.
+- [x] Code: `send` takes `quiet`. A quiet turn is not added to `history` and its text is not drawn; everything else (phase, lock, recovery, `setReview` on `review_required`) is the same path. `updating` is a state set when the follow effect sends and cleared in `finish()`.
 
 ### Task 6: Genie names the cart in its review sentence
 

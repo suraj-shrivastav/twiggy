@@ -1052,4 +1052,8 @@ Differs from the plan:
 
 Known limit of the design: the cart panel draws the review one render after `Conversation` judges it, so for that instant a just-changed cart can sit above the old review. A press then is refused by the guard in `send`.
 
-Open: Tasks 5 to 7. Not seen in a browser yet, so the look of the checkout in the footer is unchecked.
+Task 5 done: the reading after a cart change is quiet. `send` takes `quiet`: the turn runs the same path (lock, recovery, the review it returns) but adds no bubble, draws no text and shows no "Genie is working" line. `updating` is set when such a turn starts and cleared in `finish()`, so the cart panel shows "Updating your review…" meanwhile. A quiet turn that fails shows its reason in the chat as an alert, with "Try again" when the cart did not change. Both tests watched failing first; frontend lint, typecheck, 172 unit tests, build.
+
+Unchanged on the server: it still adds the review line of a quiet reading to the conversation history that the model sees.
+
+Open: Tasks 6 and 7. Not seen in a browser yet, so the look of the checkout in the footer is unchecked.

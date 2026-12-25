@@ -63,6 +63,8 @@ function again(request: TurnRequest): Retry | undefined {
   if (action.kind === "review" || action.kind === "refresh_review")
     return { input: action, replaces };
 }
+const refusal = (events: StreamEvent[]) =>
+  events.find((e) => e.type === "error")?.payload.error.message ?? FAILED;
 export function Conversation({
   api,
   cart,
@@ -92,6 +94,8 @@ export function Conversation({
   const [now, setNow] = useState(0);
   const [retry, setRetry] = useState<Retry>();
   const [recheck, setRecheck] = useState(false);
+  // The review is being read again after a cart change, with nothing said in the chat.
+  const [updating, setUpdating] = useState(false);
   const sentFrom = useRef(cart);
   const shown = useRef<Shown>({});
   const pending = useRef<TurnRequest | undefined>(undefined);
@@ -102,6 +106,8 @@ export function Conversation({
   const scroll = useRef<HTMLDivElement>(null),
     follow = useRef(true);
   const blocked = disabled || !["idle", "terminal"].includes(phase);
+  const working =
+    (phase === "submitting" || phase === "streaming") && !updating;
   const visible =
     review && activeReview(review, cart, now) ? review : undefined;
   // The offer names only an ID. The cards shown in this conversation have the name.
@@ -133,6 +139,7 @@ export function Conversation({
   }, [history, review, offer, receipt, phase]);
   function finish() {
     pending.current = undefined;
+    setUpdating(false);
     setPhase("terminal");
     lock(false);
   }
@@ -224,6 +231,8 @@ export function Conversation({
     same?: TurnRequest,
     spoken = false,
     replaces?: string,
+    // A quiet turn runs like any other and leaves no line in the chat.
+    quiet = false,
   ) {
     if (pending.current || disabled || document.hidden) return;
     const current =
@@ -252,11 +261,14 @@ export function Conversation({
     setReceipt(undefined);
     setReview(undefined);
     setOffer(undefined);
-    follow.current = true;
-    setHistory((prev) => [
-      ...prev.filter((x) => x.id !== request.turn_id && x.id !== replaces),
-      { id: request.turn_id, text: request.text ?? undefined, events: [] },
-    ]);
+    setUpdating(quiet);
+    if (!quiet) {
+      follow.current = true;
+      setHistory((prev) => [
+        ...prev.filter((x) => x.id !== request.turn_id && x.id !== replaces),
+        { id: request.turn_id, text: request.text ?? undefined, events: [] },
+      ]);
+    }
     const events: StreamEvent[] = [];
     // A repeated turn replays a stored outcome, so its cart is read again.
     let reread = !!same;
@@ -265,6 +277,7 @@ export function Conversation({
     const draw = () => {
       cancelAnimationFrame(frame);
       frame = 0;
+      if (quiet) return;
       setHistory((prev) => [
         ...prev.slice(0, -1),
         { ...prev[prev.length - 1], events: [...events] },
@@ -322,7 +335,8 @@ export function Conversation({
         failed(
           request,
           latest,
-          problem ? "" : FAILED,
+          // The chat draws the error of a turn it shows. A quiet turn has no place there.
+          problem ? (quiet ? refusal(events) : "") : FAILED,
           events.some((e) => e.type === "order_updated"),
         );
       finish();
@@ -352,11 +366,17 @@ export function Conversation({
     // One reading for each state of the cart, so a refusal cannot loop.
     if (followed.current === key) return;
     followed.current = key;
-    void send({
-      kind: "refresh_review",
-      cart_id: cart.cart_id,
-      ...(review.order_at ? { order_at: review.order_at } : {}),
-    });
+    void send(
+      {
+        kind: "refresh_review",
+        cart_id: cart.cart_id,
+        ...(review.order_at ? { order_at: review.order_at } : {}),
+      },
+      undefined,
+      false,
+      undefined,
+      true,
+    );
   });
   // The last review ran out of time and nothing replaced it.
   const expired = !!review && !visible && !moved;
@@ -376,8 +396,8 @@ export function Conversation({
     },
   }));
   useEffect(() => {
-    checkout({ review: visible, updating: false, expired, busy: blocked });
-  }, [checkout, visible, expired, blocked]);
+    checkout({ review: visible, updating, expired, busy: blocked });
+  }, [checkout, visible, updating, expired, blocked]);
   return (
     <>
       <div
@@ -401,13 +421,13 @@ export function Conversation({
         )}
         <Transcript
           history={history}
-          active={phase === "submitting" || phase === "streaming"}
+          active={working}
           choices={{ cart, disabled: blocked, choose }}
           nameOf={known}
           track={track}
         />
         {error && <p role="alert">{error}</p>}
-        {(phase === "submitting" || phase === "streaming") && (
+        {working && (
           <p role="status" className="working">
             <span className="dots" aria-hidden="true">
               <i />
@@ -506,7 +526,7 @@ export function Conversation({
       <MascotDock
         cart={cart}
         history={history}
-        busy={phase === "submitting" || phase === "streaming"}
+        busy={working}
         approval={!!visible || (!!offer && validOffer(offer, cart, now))}
         trouble={!!error || phase === "pending" || expired}
         offline={disabled || phase === "reconciling"}
