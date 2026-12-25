@@ -287,6 +287,11 @@ A2 validates the browser's impression against the stored set, dish and rank. Per
 
 **Implementation decision (2026-12-22, B2).** The runtime logs in as `twiggy_app`, which holds no table privileges. Each transaction assumes exactly one non-login capability role (`twiggy_actor`, `twiggy_identity`, `twiggy_limiter`, `twiggy_checkout` or `twiggy_worker`) with `SET LOCAL ROLE`, chosen by server code and never from request input. This reads "no general ability to assume privileged roles" as: none of these roles is privileged or bypasses RLS, and only this fixed set can be assumed. It is not a defence against arbitrary SQL run by the application itself.
 
+**Implementation decision (2026-12-25, round trips).** Two changes to how the role is set; the set of roles and their grants are unchanged.
+
+- A transaction opens with one message: `BEGIN` with its isolation level, then `set_config` for `lock_timeout`, `role` and `twiggy.actor_id`, all local to the transaction. This has the same effect as `SET LOCAL ROLE`. The role comes from the fixed `Role` enumeration and the actor from a UUID parsed by server code, never from request input.
+- A second pool of two connections holds `twiggy_identity` for the life of each connection and runs in autocommit. Only `Database.identity_row` uses it, and only to read one session or bearer credential in one round trip. No other code can reach this pool, and `twiggy_identity` still holds only the grants in the matrix below. Every write and every other read still runs in a transaction that assumes exactly one role.
+
 ### Role and operation matrix
 
 This matrix defines proposed policy behavior, not executable SQL. **R** reads, **I** inserts, **U** updates, **D** deletes. **Own** means the current verified actor matches the owner directly or through the named parent. **Member** means current active membership in the specified active cart. Privileged operations below are exhaustive exceptions, subject to the [specialized scopes](#specialized-scopes). No browser role has these privileges. The shorthand RIU means three permitted command types, each limited by the stated predicate. Role names describe logical capabilities. Use narrow function and column grants so the runtime cannot exercise their union directly.

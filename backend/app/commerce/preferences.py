@@ -22,13 +22,13 @@ async def listed(tx: AsyncConnection, actor: uuid.UUID) -> list[Preference]:
 
 
 async def save(tx: AsyncConnection, actor: uuid.UUID, said: list[Preference]) -> None:
-    for one in said:
+    if said:  # One batch, run in the order said: a term said twice ends as its last kind.
         await tx.execute(
             text(
                 "INSERT INTO twiggy.preferences (actor_id, term, kind) VALUES (:a, :t, :k) "
                 "ON CONFLICT (actor_id, term) DO UPDATE SET kind = excluded.kind"
             ),
-            {"a": actor, "t": one.term, "k": one.kind.value},
+            [{"a": actor, "t": one.term, "k": one.kind.value} for one in said],
         )
     await tx.execute(
         text(

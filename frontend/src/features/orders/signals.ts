@@ -53,10 +53,22 @@ export function useOrderSignals(api: Api, key: unknown, feed?: Status[]) {
       }
     }
     void read();
-    const timer = setInterval(read, EVERY);
+    // Nobody sees the marks of a hidden tab. A read that comes due then waits until
+    // the tab is seen again.
+    let waiting = false;
+    function due() {
+      waiting = document.hidden;
+      if (!waiting) void read();
+    }
+    function seen() {
+      if (waiting) due();
+    }
+    const timer = setInterval(due, EVERY);
+    document.addEventListener("visibilitychange", seen);
     return () => {
       live = false;
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", seen);
     };
   }, [api, key, reading]);
   useEffect(() => {

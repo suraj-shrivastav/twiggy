@@ -30,6 +30,7 @@ import {
 import { streamTurn, recover } from "./stream";
 import { useReread, type OrderFeed } from "../orders/useOrderFeed";
 import { MascotDock } from "../mascot";
+import { note } from "../catalogue/restaurants";
 type Props = {
   api: Api;
   cart: Cart;
@@ -305,6 +306,8 @@ export function Conversation({
         setPhase("streaming");
         if (e.type !== "text_delta") draw();
         else frame ||= requestAnimationFrame(draw);
+        if (e.type === "recommendations")
+          for (const card of e.payload.cards) note(api, card.restaurant);
         if (e.type === "cart_updated" && !apply(e.payload.cart)) reread = true;
         // What a turn did to an order reaches every card of that order at once.
         if (e.type === "order_updated") feed?.take(e.payload.order);

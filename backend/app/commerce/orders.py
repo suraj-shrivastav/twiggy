@@ -69,12 +69,15 @@ async def add_event(
     )
 
 
-async def reconcile(tx: AsyncConnection, order: Any, timeline: Timeline, now: datetime) -> None:
-    """Apply every step that is due. Hold the commerce gate so each happens once."""
+async def reconcile(tx: AsyncConnection, order: Any, timeline: Timeline, now: datetime) -> bool:
+    """Apply every step that is due. Hold the commerce gate so each happens once.
+
+    True when the order changed, so the caller knows its row is out of date.
+    """
     steps = timeline.steps
     statuses = [status for status, _ in steps]
     if order.status not in statuses or order.placed_at is None:
-        return
+        return False
     index = statuses.index(OrderStatus(order.status))
     reached = None
     for status, minutes in steps[index + 1 :]:
@@ -85,7 +88,7 @@ async def reconcile(tx: AsyncConnection, order: Any, timeline: Timeline, now: da
         reached = (status, at)
         index += 1
     if reached is None:
-        return
+        return False
     following = None
     if index + 1 < len(steps):
         following = order.placed_at + timedelta(minutes=steps[index + 1][1])
@@ -96,6 +99,7 @@ async def reconcile(tx: AsyncConnection, order: Any, timeline: Timeline, now: da
         ),
         {"s": reached[0].value, "at": reached[1], "next": following, "o": order.id},
     )
+    return True
 
 
 def _parse_id(order_id: str) -> uuid.UUID:

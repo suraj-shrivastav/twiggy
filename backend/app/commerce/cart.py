@@ -218,11 +218,15 @@ async def apply(
     now: datetime,
     cap_source: str = "tightened",
     validate: bool = True,
+    known: data.Known | None = None,
 ) -> Cart:
-    """Validate the resulting draft, then persist it, or change nothing."""
+    """Validate the resulting draft, then persist it, or change nothing.
+
+    `known` holds the catalogue rows the caller has read in this transaction.
+    """
     if any(q > MAX_QUANTITY for q in lines.values()):
         raise DomainError(ErrorCode.INVALID_ARGUMENT, field="quantity")
-    known = data.Known()
+    known = known or data.Known()
     rows = await known.dish_rows(tx, list(lines))
     if len(rows) != len(lines):
         raise DomainError(ErrorCode.NOT_FOUND)
@@ -277,14 +281,15 @@ async def _check(
             )
 
 
+# A review of a cart stops counting when the cart changes or ends.
+_INVALIDATE = (
+    "UPDATE twiggy.order_confirmations SET state = 'invalidated' "
+    "WHERE cart_id = :c AND state IN ('pending','challenged')"
+)
+
+
 async def invalidate_confirmations(tx: AsyncConnection, cart_id: uuid.UUID) -> None:
-    await tx.execute(
-        text(
-            "UPDATE twiggy.order_confirmations SET state = 'invalidated' "
-            "WHERE cart_id = :c AND state IN ('pending','challenged')"
-        ),
-        {"c": cart_id},
-    )
+    await tx.execute(text(_INVALIDATE), {"c": cart_id})
 
 
 async def _persist(
@@ -296,18 +301,27 @@ async def _persist(
     now: datetime,
     known: data.Known,
 ) -> Cart:
-    await tx.execute(
-        text("DELETE FROM twiggy.cart_items WHERE membership_id = :m"), {"m": draft.membership_id}
-    )
+    # One statement: the old lines go, the draft's rules are saved, a review of the old
+    # cart stops counting, and the cart takes its next version.
     version = (
         await tx.execute(
             text(
+                "WITH gone AS ("  # noqa: S608  Built from constants of this module.
+                "  DELETE FROM twiggy.cart_items WHERE membership_id = :m), "
+                "member AS ("
+                "  UPDATE twiggy.cart_memberships SET draft_diet = :diet, "
+                "  excluded_allergens = :excluded, max_eta_minutes = :eta WHERE id = :m), "
+                f"stale AS ({_INVALIDATE}) "
                 "UPDATE twiggy.carts SET restaurant_id = :r, version = version + 1, "
                 "max_total_paise = :cap, updated_at = now(), "
                 "cap_source = CASE WHEN :cap_changed THEN :source ELSE cap_source END "
                 "WHERE id = :c RETURNING version"
             ),
             {
+                "m": draft.membership_id,
+                "diet": draft.diet.value if draft.diet else None,
+                "excluded": sorted(a.value for a in draft.excluded),
+                "eta": draft.max_eta_minutes,
                 "r": draft.restaurant_id,
                 "cap": draft.max_total_paise,
                 "cap_changed": "max_total_paise" in constraint_changes,
@@ -316,19 +330,6 @@ async def _persist(
             },
         )
     ).scalar_one()
-    await tx.execute(
-        text(
-            "UPDATE twiggy.cart_memberships SET draft_diet = :diet, "
-            "excluded_allergens = :excluded, "
-            "max_eta_minutes = :eta WHERE id = :m"
-        ),
-        {
-            "diet": draft.diet.value if draft.diet else None,
-            "excluded": sorted(a.value for a in draft.excluded),
-            "eta": draft.max_eta_minutes,
-            "m": draft.membership_id,
-        },
-    )
     if draft.lines:  # All lines in one batch.
         await tx.execute(
             text(
@@ -347,7 +348,6 @@ async def _persist(
                 for dish_id, quantity in sorted(draft.lines.items())
             ],
         )
-    await invalidate_confirmations(tx, draft.cart_id)
     return (await quote(tx, customer, _with(draft, version=version), now, known)).cart
 
 

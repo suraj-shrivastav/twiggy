@@ -185,7 +185,7 @@ A recommendation leaves the cart unchanged. After an edit, show the server-confi
 
 Distinguish saved profile requirements, current-order restrictions and temporary search preferences. Label exclusions in words. Never imply guaranteed allergen safety. If an item contains peanuts, say “This dish contains peanuts and conflicts with your saved allergy preferences.” If coverage is missing, say “We couldn’t verify the allergen information for this dish.” Block the affected action and offer a verified alternative where possible.
 
-Allow removal or reduction to repair a blocked cart. Explain the difference between emptying items and discarding a draft. During a cart write, disable conflicting actions and add no waiting line: the controls come back with the cart the server returned. Recover the existing turn and authoritative cart or receipt. Never repeat an order because the connection dropped.
+Allow removal or reduction to repair a blocked cart. Explain the difference between emptying items and discarding a draft. During a cart write, disable conflicting actions and add no waiting line. A change to dishes already in the cart shows at once, priced from the cart's own unit prices, and anything else waits for the server. The cart the server returned then replaces it and brings the controls back; a refused or failed write puts the previous cart back with the reason. Recover the existing turn and authoritative cart or receipt. Never repeat an order because the connection dropped.
 
 ### Review and approval
 

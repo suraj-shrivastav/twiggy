@@ -16,3 +16,22 @@ it("rejects late results even if fetch ignores abort", async () => {
   await expect(call).rejects.toMatchObject({ name: "AbortError" });
   vi.unstubAllGlobals();
 });
+it("fails an early read alone on a 401, and signs out on any later one", async () => {
+  const expired = vi.fn();
+  const client = new Api(expired);
+  const refused = () =>
+    Response.json(
+      { error: { code: "UNAUTHENTICATED", message: "Sign in to continue." } },
+      { status: 401 },
+    );
+  vi.stubGlobal("fetch", async () => refused());
+  await expect(client.early("/profile")).rejects.toMatchObject({ status: 401 });
+  expect(expired).not.toHaveBeenCalled();
+  expect(client.signal.aborted).toBe(false);
+  await expect(client.request("/profile")).rejects.toMatchObject({
+    status: 401,
+  });
+  expect(expired).toHaveBeenCalledOnce();
+  expect(client.signal.aborted).toBe(true);
+  vi.unstubAllGlobals();
+});

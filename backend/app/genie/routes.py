@@ -7,6 +7,7 @@ from collections.abc import AsyncIterator
 from typing import Literal
 
 import httpx
+import httpx2
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
@@ -36,7 +37,7 @@ router = APIRouter(prefix="/api/chat", tags=["chat"])
 _DEFAULT_MCP_URL = "http://localhost:8000/mcp"
 
 
-def build(app: FastAPI, settings: Settings) -> Genie:
+def build(app: FastAPI, settings: Settings, pool: httpx2.AsyncBaseTransport) -> Genie:
     llm = None
     if settings.llm_api_key and settings.llm_base_url and settings.llm_model:
         llm = LlmClient(
@@ -52,7 +53,7 @@ def build(app: FastAPI, settings: Settings) -> Genie:
     url = settings.mcp_server_url
     if url == _DEFAULT_MCP_URL:  # Unset: call ourselves on the port the host gave us.
         url = f"http://127.0.0.1:{os.environ.get('PORT', '8000')}/mcp"
-    return Genie(app, settings, llm, http_connect(url))
+    return Genie(app, settings, llm, http_connect(url, pool))
 
 
 @router.post("/turns", response_class=StreamingResponse)

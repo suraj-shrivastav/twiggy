@@ -67,6 +67,26 @@ export function budget(c: Cart, new_cap_paise: number) {
 export type Write = ReturnType<
   typeof add | typeof update | typeof discard | typeof budget
 >;
+// The cart a write should leave, to draw until the server answers. Only a change to
+// lines the cart already has is expected: their unit prices are the server's own.
+// A new dish, the fees, the ETA and the blockers are for the server to say.
+export function expected(c: Cart, w: Write): Cart | undefined {
+  if (!("items" in w.body)) return;
+  const items: Cart["items"] = [];
+  for (const { dish_id, quantity } of w.body.items) {
+    const line = c.items.find((i) => i.dish_id === dish_id);
+    if (!line) return;
+    const line_total_paise = line.unit_price_paise * quantity;
+    items.push({ ...line, quantity, line_total_paise });
+  }
+  const subtotal_paise = items.reduce((sum, i) => sum + i.line_total_paise, 0);
+  return {
+    ...c,
+    items,
+    subtotal_paise,
+    total_paise: c.total_paise - c.subtotal_paise + subtotal_paise,
+  };
+}
 export function canChoose(
   c: Cart,
   d: Dish,

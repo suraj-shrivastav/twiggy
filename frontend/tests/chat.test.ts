@@ -930,7 +930,10 @@ it("takes the navbar's mark and the chat's cards from one order stream", async (
   );
   render(createElement(Page));
   await screen.findByLabelText("Message Genie");
-  expect(opened.map((s) => s.url)).toEqual(["/api/orders/events"]);
+  // The stream opens in an effect of the workspace, which can run after the field shows.
+  await waitFor(() =>
+    expect(opened.map((s) => s.url)).toEqual(["/api/orders/events"]),
+  );
   expect(screen.queryByRole("status", { name: /arriving/ })).toBeNull();
   opened[0].open();
   opened[0].send(later("PREPARING", 5), at);

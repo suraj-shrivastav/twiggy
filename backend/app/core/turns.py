@@ -113,19 +113,12 @@ class TurnStore:
             "digest": digest(self.secrets.token, canonical),
         }
         async with self._session(principal) as tx:
-            await self._expire(tx, principal)
-            row = await self._row(tx, principal, request.turn_id)
+            row, running = await self._known(tx, principal, request.turn_id)
             if row is not None:
                 if row.input_digest != values["digest"]:
                     raise DomainError(ErrorCode.IDEMPOTENCY_CONFLICT)
                 return self._turn(row)
-            running = await tx.execute(
-                text(
-                    "SELECT 1 FROM twiggy.chat_turns WHERE actor_id = :actor AND state = 'pending'"
-                ),
-                values,
-            )
-            if running.first():
+            if running:
                 raise DomainError(ErrorCode.CART_CONFLICT)
             conversation = await self._conversation(tx, principal, request.conversation_id)
             await tx.execute(
@@ -155,8 +148,7 @@ class TurnStore:
 
     async def status(self, principal: Principal, turn_id: uuid.UUID) -> Turn:
         async with self._session(principal) as tx:
-            await self._expire(tx, principal)
-            row = await self._row(tx, principal, turn_id)
+            row, _ = await self._known(tx, principal, turn_id)
         if row is None:
             raise DomainError(ErrorCode.NOT_FOUND)
         return self._turn(row)
@@ -310,12 +302,27 @@ class TurnStore:
         async with gated(self.db, principal, role) as tx:
             yield tx
 
-    async def _row(self, tx: AsyncConnection, principal: Principal, turn_id: uuid.UUID) -> Any:
-        found = await tx.execute(
-            text("SELECT * FROM twiggy.chat_turns WHERE actor_id = :actor AND turn_id = :turn"),
-            {"actor": principal.actor_id, "turn": turn_id},
+    async def _known(
+        self, tx: AsyncConnection, principal: Principal, turn_id: uuid.UUID
+    ) -> tuple[Any, bool]:
+        """This turn's row, and whether a turn of the person is running. One read.
+
+        Only when a pending turn's lease has lapsed is it closed first and the read repeated,
+        so the row is seen as `_expire` left it.
+        """
+        query = text(
+            "SELECT *, state = 'pending' AND lease_until <= clock_timestamp() AS lapsed "
+            "FROM twiggy.chat_turns WHERE actor_id = :actor "
+            "AND (turn_id = :turn OR state = 'pending')"
         )
-        return found.first()
+        values = {"actor": principal.actor_id, "turn": turn_id}
+        rows = (await tx.execute(query, values)).all()
+        lapsed = [row for row in rows if row.lapsed]
+        if lapsed:
+            await self._expire(tx, principal, lapsed)
+            rows = (await tx.execute(query, values)).all()
+        mine = next((row for row in rows if row.turn_id == turn_id), None)
+        return mine, any(row.state == "pending" for row in rows)
 
     async def _running(self, tx: AsyncConnection, principal: Principal, turn: Turn) -> Any:
         row = (
@@ -332,16 +339,9 @@ class TurnStore:
             raise DomainError(ErrorCode.CART_CONFLICT)
         return row
 
-    async def _expire(self, tx: AsyncConnection, principal: Principal) -> None:
+    async def _expire(self, tx: AsyncConnection, principal: Principal, lapsed: list[Any]) -> None:
         """A lapsed turn is completed if any planned write committed, otherwise failed."""
-        lapsed = await tx.execute(
-            text(
-                "SELECT turn_id, operation_refs FROM twiggy.chat_turns WHERE actor_id = :actor "
-                "AND state = 'pending' AND lease_until <= clock_timestamp()"
-            ),
-            {"actor": principal.actor_id},
-        )
-        for row in lapsed.all():
+        for row in lapsed:
             committed = await self._committed(tx, principal, row.operation_refs)
             result = {"recovered": True, "committed": committed}
             values = {"actor": principal.actor_id, "turn": row.turn_id}

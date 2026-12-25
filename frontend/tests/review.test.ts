@@ -11,7 +11,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { add } from "../src/features/cart/state";
+import { add, edit } from "../src/features/cart/state";
 import { Api, Failure } from "../src/lib/api";
 import { useCart } from "../src/features/cart/useCart";
 import cart from "../../backend/tests/commerce/fixtures/view_cart.json";
@@ -37,6 +37,8 @@ afterEach(() => {
   vi.restoreAllMocks();
   history.replaceState(null, "", "/");
 });
+// The browser's sign that a page came back from the back/forward cache.
+const restored = () => new PageTransitionEvent("pageshow", { persisted: true });
 
 it("clears the offline warning only when a current cart arrives", async () => {
   const api = new Api(vi.fn());
@@ -167,7 +169,7 @@ it("preserves typed filters through a failed tab check and clears the warning af
     new Error("Unavailable"),
   );
   await act(async () => {
-    fireEvent(window, new Event("pageshow"));
+    fireEvent(window, restored());
   });
   expect(screen.queryByDisplayValue("Italian")).toBe(cuisine);
   expect(screen.getByText(/could not verify your session/i)).toBeTruthy();
@@ -383,6 +385,120 @@ it("uses the cart a write returns, without reading it again", async () => {
   expect(request.mock.calls.map((c) => c[1] ?? "GET")).toEqual(["GET", "POST"]);
 });
 
+it("shows what a quantity change will leave while its write runs, then the server's cart", async () => {
+  const api = new Api(vi.fn());
+  const request = vi.spyOn(api, "request").mockResolvedValue(cart);
+  const { result } = renderHook(() => useCart(api));
+  await waitFor(() => expect(result.current.stale).toBe(false));
+  let arrive!: (c: Cart) => void;
+  request.mockReturnValueOnce(new Promise((resolve) => (arrive = resolve)));
+  const held = result.current.cart!;
+  let done!: Promise<void>;
+  act(() => {
+    done = result.current.write(edit(held, "D0001", 3));
+  });
+  expect(result.current.pending?.items[0]).toMatchObject({
+    quantity: 3,
+    line_total_paise: 54000,
+  });
+  expect(result.current.pending?.total_paise).toBe(58000);
+  // The cart the server sent stays the cart: only what is drawn runs ahead.
+  expect(result.current.cart).toBe(held);
+  expect(result.current.disabled).toBe(true);
+  expect(result.current.status).toBe("");
+  const answer = {
+    ...cart,
+    cart_version: 2,
+    items: [{ ...cart.items[0], quantity: 3, line_total_paise: 54000 }],
+    subtotal_paise: 54000,
+    total_paise: 54000,
+    fees_paise: 0,
+  } as Cart;
+  await act(async () => {
+    arrive(answer);
+    await done;
+  });
+  expect(result.current.pending).toBeUndefined();
+  expect(result.current.cart).toEqual(answer);
+  expect(result.current.status).toBe("Cart updated.");
+  expect(request.mock.calls.map((c) => c[1] ?? "GET")).toEqual(["GET", "PUT"]);
+});
+
+it("keeps the predicted cart on a repeated write until the cart is read again", async () => {
+  const api = new Api(vi.fn());
+  const request = vi.spyOn(api, "request").mockResolvedValue(cart);
+  const { result } = renderHook(() => useCart(api));
+  await waitFor(() => expect(result.current.stale).toBe(false));
+  request.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  await act(() => result.current.write(edit(result.current.cart!, "D0001", 3)));
+  const again = result.current.retry!;
+  const answer = {
+    ...cart,
+    cart_version: 2,
+    items: [{ ...cart.items[0], quantity: 3, line_total_paise: 54000 }],
+    subtotal_paise: 54000,
+    total_paise: 54000,
+  } as Cart;
+  let read!: (c: Cart) => void;
+  request
+    .mockResolvedValueOnce(answer)
+    .mockReturnValueOnce(new Promise((resolve) => (read = resolve)));
+  let done!: Promise<void>;
+  act(() => {
+    done = result.current.write(again);
+  });
+  // The first read, the lost write and its check, the repeated write, and its read.
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(5));
+  expect(result.current.pending?.items[0].quantity).toBe(3);
+  await act(async () => {
+    read(answer);
+    await done;
+  });
+  expect(result.current.pending).toBeUndefined();
+  expect(result.current.cart).toEqual(answer);
+});
+
+it.each([
+  [
+    "refused",
+    new Failure(
+      409,
+      { code: "BUDGET_EXCEEDED", message: "Over the cap" },
+      "",
+      null,
+    ),
+    "Over the cap",
+  ],
+  [
+    "lost",
+    new TypeError("Failed to fetch"),
+    "Connection interrupted. Checking the cart before retrying.",
+  ],
+])(
+  "puts the cart back when a quantity change is %s",
+  async (_name, failure, said) => {
+    const api = new Api(vi.fn());
+    const request = vi.spyOn(api, "request").mockResolvedValue(cart);
+    const { result } = renderHook(() => useCart(api));
+    await waitFor(() => expect(result.current.stale).toBe(false));
+    let fail!: (e: Error) => void;
+    request.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+    const held = result.current.cart!;
+    let done!: Promise<void>;
+    act(() => {
+      done = result.current.write(edit(held, "D0001", 0));
+    });
+    expect(result.current.pending?.items).toEqual([]);
+    await act(async () => {
+      fail(failure);
+      await done;
+    });
+    expect(result.current.pending).toBeUndefined();
+    expect(result.current.cart).toBe(held);
+    expect(result.current.error).toBe(said);
+  },
+);
+
 it("reads the cart again after an uncertain write and after its repeat", async () => {
   const api = new Api(vi.fn());
   const request = vi.spyOn(api, "request").mockResolvedValue(cart);
@@ -451,7 +567,7 @@ it("answers the events of one tab return with one background read", async () => 
   request.mockReturnValueOnce(new Promise((resolve) => (arrive = resolve)));
   act(() => {
     fireEvent(document, new Event("visibilitychange"));
-    fireEvent(window, new Event("pageshow"));
+    fireEvent(window, restored());
   });
   expect(request).toHaveBeenCalledTimes(2);
   expect(result.current.disabled).toBe(false);
@@ -459,25 +575,25 @@ it("answers the events of one tab return with one background read", async () => 
   expect(result.current.cart?.cart_version).toBe(9);
 });
 
-it("starts the profile and the cart together, after the session", async () => {
+it("starts the session, the profile and the cart together", async () => {
   const order: string[] = [];
-  let sessionDone = false;
-  vi.spyOn(Api.prototype, "session").mockImplementation(async () => {
+  let sessionArrives!: (s: typeof session) => void;
+  vi.spyOn(Api.prototype, "session").mockImplementation(() => {
     order.push("/session");
-    await Promise.resolve();
-    sessionDone = true;
-    return session;
+    return new Promise((resolve) => (sessionArrives = resolve));
   });
   let profileArrives!: (p: ProfileView) => void;
   vi.spyOn(Api.prototype, "request").mockImplementation(async (path) => {
-    expect(sessionDone).toBe(true);
     order.push(path);
     if (path === "/profile")
       return new Promise((resolve) => (profileArrives = resolve));
     return cart;
   });
   render(createElement(Page));
-  await waitFor(() => expect(order).toEqual(["/session", "/cart", "/profile"]));
+  // All three are on their way before the session check answers.
+  expect(order).toEqual(["/session", "/profile", "/cart"]);
+  await act(async () => sessionArrives(session));
+  expect(screen.queryByLabelText("Message Genie")).toBeNull();
   await act(async () => profileArrives(profile));
   expect(await screen.findByLabelText("Message Genie")).toBeTruthy();
   await waitFor(() => expect(screen.getByText(/Order cap/)).toBeTruthy());
@@ -620,6 +736,122 @@ it("reviews the order inside the cart, which stays editable", async () => {
     action: { kind: "approve" },
     display_ref: "rv_1",
   });
+});
+it("follows a cart change under an open review with one cart write and one typed review turn", async () => {
+  mountPage();
+  const request = vi.mocked(Api.prototype.request);
+  const more = {
+    ...cart,
+    cart_version: 2,
+    items: [{ ...cart.items[0], quantity: 3, line_total_paise: 54000 }],
+    subtotal_paise: 54000,
+    total_paise: 58000,
+  } as Cart;
+  const sent: TurnRequest[] = [];
+  vi.spyOn(Api.prototype, "send").mockImplementation(
+    async (_path, _method, body) => {
+      const turn = body as TurnRequest;
+      sent.push(turn);
+      return stream(
+        turn,
+        [
+          "review_required",
+          reviewOf(sent.length === 1 ? (cart as Cart) : more),
+        ],
+        ["done", { state: "completed" }],
+      );
+    },
+  );
+  const panel = within(
+    await screen.findByRole("complementary", { name: "Your cart" }),
+  );
+  const control = (name: string | RegExp) =>
+    panel.getByRole<HTMLButtonElement>("button", { name });
+  fireEvent.click(await panel.findByRole("button", { name: /^Review order/ }));
+  await panel.findByRole("region", { name: "Order review" });
+  await waitFor(() =>
+    expect(control("Increase Sample Dosa").disabled).toBe(false),
+  );
+  let arrive!: (c: Cart) => void;
+  request.mockClear();
+  request.mockImplementation(async (path, method) =>
+    method === "PUT"
+      ? new Promise((resolve) => (arrive = resolve))
+      : path === "/profile"
+        ? profile
+        : cart,
+  );
+  fireEvent.click(control("Increase Sample Dosa"));
+  // The write is running: the cart draws what it should leave, and nothing can be
+  // approved. The chat still holds the server's cart, so no review is asked for yet.
+  // The line and the subtotal.
+  expect(panel.getAllByText("₹540")).toHaveLength(2);
+  expect(control(/^Confirm order · ₹580/).disabled).toBe(true);
+  expect(sent).toHaveLength(1);
+  await act(async () => arrive(more));
+  await waitFor(() => expect(sent).toHaveLength(2));
+  expect(sent[1]).toEqual({
+    turn_id: expect.any(String),
+    conversation_id: "conversation-1",
+    action: { kind: "refresh_review", cart_id: cart.cart_id },
+  });
+  await waitFor(() =>
+    expect(control(/^Confirm order · ₹580/).disabled).toBe(false),
+  );
+  expect(sent).toHaveLength(2);
+  expect(request.mock.calls.filter((c) => (c[1] ?? "GET") !== "GET")).toEqual([
+    [
+      "/cart",
+      "PUT",
+      {
+        cart_id: cart.cart_id,
+        expected_cart_version: 1,
+        idempotency_key: expect.any(String),
+        items: [{ dish_id: "D0001", quantity: 3 }],
+      },
+      undefined,
+    ],
+  ]);
+  expect(request.mock.calls.filter((c) => c[0] === "/cart")).toHaveLength(1);
+});
+it("draws the cart a running write should leave, and reads no menu for it", async () => {
+  const api = new Api(vi.fn());
+  const request = vi.spyOn(api, "request").mockResolvedValue(menu);
+  const kept = { ...cart.items[0], dish_id: "second", name: "Plain rice" };
+  const held = {
+    ...cart,
+    items: [cart.items[0], kept],
+    subtotal_paise: 72000,
+    total_paise: 72000,
+    blockers: ["DISH_UNAVAILABLE"],
+  } as Cart;
+  const props = {
+    api,
+    cart: held,
+    profile,
+    write: vi.fn(),
+    disabled: true,
+    swap: vi.fn(),
+    clearSwap: vi.fn(),
+    checkout: idle,
+    actions: commands(),
+  };
+  const { rerender } = render(createElement(CartPanel, props));
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+  const pending = {
+    ...held,
+    items: [kept],
+    subtotal_paise: 36000,
+    total_paise: 36000,
+  };
+  rerender(createElement(CartPanel, { ...props, pending }));
+  await act(async () => {});
+  expect(screen.queryByText("Sample Dosa")).toBeNull();
+  expect(screen.getByText("Plain rice")).toBeTruthy();
+  expect(screen.getByText("Total").parentElement!.textContent).toBe(
+    "Total₹360",
+  );
+  expect(request).toHaveBeenCalledTimes(1);
 });
 function panelWith(checkout: CheckoutState, close = vi.fn()) {
   const actions = commands();

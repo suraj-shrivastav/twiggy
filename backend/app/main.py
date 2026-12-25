@@ -34,6 +34,7 @@ from app.core.telemetry import TraceMiddleware, configure_logging, event
 from app.db import SCHEMA_REVISION
 from app.db.session import Database, Role
 from app.genie import routes as genie_routes
+from app.genie.tool_client import open_pool
 from app.mcp_server.app import McpEndpoint
 
 
@@ -88,6 +89,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         worker.cancel()
         with suppress(asyncio.CancelledError):
             await worker
+    if app.state.mcp_pool:
+        await app.state.mcp_pool.aclose()
     if isinstance(app.state.auth_provider, SupabaseAuth):
         await app.state.auth_provider.close()
     if app.state.transcriber:
@@ -115,7 +118,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.db = app.state.secrets = app.state.auth_provider = app.state.readiness = None
-    app.state.commerce = app.state.mcp = app.state.genie = None
+    app.state.commerce = app.state.mcp = app.state.genie = app.state.mcp_pool = None
     app.state.feed = Feed()
     app.state.dish_query = None
     if "embedding" in settings.enabled_providers():
@@ -156,7 +159,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # Its clock is the real one, whatever clock the orders run on.
         app.state.weather = WeatherService(settings.open_meteo_base_url)
     if settings.database_url:
-        app.state.db = Database(settings.database_url.get_secret_value())
+        # Eight for transactions and two that read credentials: the same ten as before.
+        app.state.db = Database(settings.database_url.get_secret_value(), pool_size=8)
         app.state.secrets = Secrets.from_settings(settings)
         app.state.readiness = _readiness(app.state.db)
         app.state.commerce = Commerce(
@@ -194,7 +198,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.mcp = McpEndpoint(app.state, settings)
         # A route, not a mount: /mcp answers as written, with no redirect to /mcp/.
         app.router.routes.append(Route("/mcp", app.state.mcp))
-        app.state.genie = genie_routes.build(app, settings)
+        # Genie's connections to /mcp. None is opened before the first tool call.
+        app.state.mcp_pool = open_pool()
+        app.state.genie = genie_routes.build(app, settings, app.state.mcp_pool)
         app.include_router(genie_routes.router)
     if settings.enable_sse_smoke:
         app.include_router(health.smoke_router)

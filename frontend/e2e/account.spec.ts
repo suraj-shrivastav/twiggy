@@ -2,19 +2,31 @@ import { test, expect } from "playwright/test";
 test("anonymous session, keyboard focus and global theme", async ({
   page,
 }, info) => {
-  await page.route("**/api/session", (r) =>
-    r.fulfill({
-      json: {
-        authenticated: false,
-        actor_id: null,
-        profile_complete: false,
-        csrf_token: "nonce",
-        features: {},
-      },
-    }),
+  const refused = {
+    status: 401,
+    json: { error: { message: "Invalid", code: "UNAUTHENTICATED" } },
+  };
+  await page.route("**/api/**", (r) =>
+    new URL(r.request().url()).pathname === "/api/session"
+      ? r.fulfill({
+          json: {
+            authenticated: false,
+            actor_id: null,
+            profile_complete: false,
+            csrf_token: "nonce",
+            features: {},
+          },
+        })
+      : // The profile and the cart are asked for beside the session check.
+        r.fulfill(refused),
   );
+  const early = page.waitForResponse("**/api/cart");
   await page.goto("/?auth=sign_in");
   const submit = page.getByRole("button", { name: "Sign in", exact: true });
+  await expect(submit).toBeVisible();
+  // Nobody was signed in, so the refused reads are no expired session.
+  await early;
+  await expect(page.getByText(/session expired/i)).toHaveCount(0);
   await expect(submit).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(page.getByLabel("Email")).toBeFocused();
@@ -31,10 +43,7 @@ test("anonymous session, keyboard focus and global theme", async ({
   await page.getByLabel("Password", { exact: true }).fill("test-password");
   await page.route("**/api/auth/login", async (r) => {
     expect(r.request().headers()["x-csrf-token"]).toBe("nonce");
-    await r.fulfill({
-      status: 401,
-      json: { error: { message: "Invalid", code: "UNAUTHENTICATED" } },
-    });
+    await r.fulfill(refused);
   });
   await submit.click();
   await expect(page.getByRole("main").getByRole("alert")).toContainText(

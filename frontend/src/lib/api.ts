@@ -37,12 +37,17 @@ export class Api {
     this.csrf = session.csrf_token;
     return session;
   }
+  // A read sent beside the session check, before it has said who is signed in.
+  early<T>(path: string) {
+    return this.request<T>(path, "GET", undefined, undefined, undefined, true);
+  }
   async send(
     path: string,
     method = "GET",
     body?: unknown,
     extra?: HeadersInit,
     signal?: AbortSignal,
+    early = false,
   ) {
     this.signal.throwIfAborted();
     const headers = new Headers(extra);
@@ -73,7 +78,8 @@ export class Api {
     if (!res.ok) {
       const data = await res.json().catch(() => null);
       this.signal.throwIfAborted();
-      if (res.status === 401 && path !== "/auth/login") {
+      // A refused sign-in or early read signs nobody out: nobody was known to be here.
+      if (res.status === 401 && path !== "/auth/login" && !early) {
         this.close();
         this.expired();
       }
