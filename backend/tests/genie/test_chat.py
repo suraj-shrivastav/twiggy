@@ -783,3 +783,28 @@ async def test_the_model_is_told_last_which_language_to_answer_in(chat):
         first, second = (seen[-1] for seen in c.llm.seen)
         assert first == {"role": "system", "content": REPLY_IN["hinglish"]}
         assert second == {"role": "system", "content": REPLY_IN["en"]}
+
+
+async def test_what_a_button_did_is_in_the_history_of_the_next_message(chat, owner_engine):
+    dish = await cheap(owner_engine)
+    async with chat() as c:
+        c.llm.then(adds(dish.id), "Added. Shall I clear it instead?")
+        (changed,) = payloads(await c.send("order this dish for me", read=ORDER), "cart_updated")
+        cart = changed["cart"]
+
+        await c.send(
+            action={
+                "kind": "confirm_replacement",
+                "offer_ref": "rp_shown",
+                "cart_id": cart["cart_id"],
+                "expected_cart_version": cart["cart_version"],
+                "restaurant_id": dish.restaurant_id,
+            }
+        )
+        c.llm.then("Okay.")
+        await c.send("what is in my cart")
+
+        assert [m["content"] for m in c.llm.seen[-1][2:-2]][-2:] == [
+            "Added. Shall I clear it instead?",
+            "I cleared the cart. Tell me what to add.",
+        ]

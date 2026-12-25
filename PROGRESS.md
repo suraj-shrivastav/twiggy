@@ -946,3 +946,12 @@ Not done or still open:
 - Render needs `LLM_REASONING_EFFORT=none`. The local `.env` in this worktree has it; the main workspace's `.env` does not.
 - The replay left one Chilli Paneer (Combo) and an open review in the test account's cart.
 
+
+### Second trial: a Telugu transcript and a cart Genie thought was full
+
+Found in the owner's next trial, both traced in the server log before any change:
+- A short recording came back in Telugu script. `STT_LANGUAGE=multi` lets Deepgram Nova-3 write any of 55 languages and has no option to limit them (`language_hint` only biases). `language=hi` writes Hindi, English and a mix of both and no other language: six synthetic clips (English, Hindi, Hinglish) were transcribed as well as or better than with `multi`. The default and `.env.example` are now `hi`.
+- After the person pressed "clear cart", Genie still said the cart held the old dish. A turn done by a button (clear, review, approve, decline) ran no model and was not put in the conversation history, so the next message saw Genie's old question and nothing after it. Every such turn now adds what was said to the history. Test `test_what_a_button_did_is_in_the_history_of_the_next_message` was watched failing first.
+
+Checks: backend genie 150, api 93, connectors 32, core 156 tests, ruff, ruff format, mypy.
+Open: `hi` was tried on synthetic recordings only. Render needs `STT_LANGUAGE=hi` if the variable is set there.

@@ -314,21 +314,31 @@ class TurnRun:
 
     async def _turn(self) -> None:
         action = self.request.action
-        if approves(self.request):
-            async with self._connected():
-                await self._approve()
-            return
         # Admission already retired what was shown before (see `approves`).
-        if isinstance(action, ApprovalAction):
-            await self._line("not_placed")
-        elif isinstance(action, ReviewAction):
-            async with self._connected():
-                await self._review(action.cart_id)
-        elif isinstance(action, ReplacementAction):
-            async with self._connected():
-                await self._clear(action)
-        else:
+        if action is None and not approves(self.request):
             await self._chat()
+            return
+        try:
+            if approves(self.request):
+                async with self._connected():
+                    await self._approve()
+            elif isinstance(action, ApprovalAction):
+                await self._line("not_placed")
+            elif isinstance(action, ReviewAction):
+                async with self._connected():
+                    await self._review(action.cart_id)
+            elif isinstance(action, ReplacementAction):
+                async with self._connected():
+                    await self._clear(action)
+        finally:
+            # No model ran, so this is all the next message can know of what happened here.
+            self._keep(
+                self.key,
+                [
+                    {"role": "user", "content": self.words},
+                    {"role": "assistant", "content": self.result["text"]},
+                ],
+            )
 
     def _connected(self) -> "_Connection":
         return _Connection(self)
@@ -617,12 +627,20 @@ class TurnRun:
         self, key: tuple[str, str], history: list[Message], said: str | None = None
     ) -> None:
         """Keep this exchange, also when code asked the question: its answer needs it."""
-        self.genie.history[key] = [
-            *history,
-            {"role": "user", "content": self.words},
-            *self._shown(),
-            {"role": "assistant", "content": said or self.result["text"]},
-        ][-HISTORY_MESSAGES:]
+        self.genie.history.pop(key, None)
+        self._keep(
+            key,
+            [
+                *history,
+                {"role": "user", "content": self.words},
+                *self._shown(),
+                {"role": "assistant", "content": said or self.result["text"]},
+            ],
+        )
+
+    def _keep(self, key: tuple[str, str], messages: list[Message]) -> None:
+        kept = [*self.genie.history.get(key, []), *(m for m in messages if m["content"])]
+        self.genie.history[key] = kept[-HISTORY_MESSAGES:]
         self.genie.history.move_to_end(key)
         while len(self.genie.history) > CONVERSATIONS:
             self.genie.history.popitem(last=False)

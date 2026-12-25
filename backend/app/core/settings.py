@@ -68,7 +68,7 @@ class Settings(BaseSettings):
     stt_api_key: SecretStr | None = None
     stt_model: str | None = None
     # Decides the script of Hindi words. Change it here if a transcript check says so.
-    stt_language: str = "multi"
+    stt_language: str = "hi"
     enable_voice: bool = False
     enable_meal_scheduling: bool = False
     enable_preference_memory: bool = False
