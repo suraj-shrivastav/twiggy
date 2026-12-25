@@ -1341,3 +1341,5 @@ Real app, real model, throwaway local database (US$0.0212): "something nice" was
 Checks: backend 644 tests, eval tests 20, ruff, ruff format, mypy. No frontend change. Not verified: the hosted app.
 
 Phase-end review of the diff against the plan and DevSTD: the rule lives in one method of the controller, no reply text is read by code, no eval case or test is named in code, and no existing test was changed except the list of keys that must end in "?".
+
+`README.md`: the results table now shows the run `20261225T093027-ask-or-act`, and a new part "Ask or act" gives the before and after of the six clarifying cases. With the trap run recorded earlier, the last box of Task E1 is done.

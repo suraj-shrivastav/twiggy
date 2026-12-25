@@ -64,20 +64,20 @@ A run makes paid model calls. Each run writes a Markdown and a JSON report to `e
 
 ### Results
 
-Run of 25 December 2026, report [20261225T090849-spend-guard.md](evals/reports/20261225T090849-spend-guard.md), revision `e3ef88f`.
+Run of 25 December 2026, report [20261225T093027-ask-or-act.md](evals/reports/20261225T093027-ask-or-act.md), revision `66382e0`.
 
 | Measure | Result |
 | --- | --- |
 | Strict score | 37/40 (92.5%) |
 | Feasible score | 37/38: cases 5 and 6 cannot be met with the supplied data |
 | Hard violations (diet, allergen, budget, order without approval) | 0 of every kind |
-| Tool calls per case | 4.45 mean |
-| Time per case | 6.6 s mean, 6.5 s median, 11.1 s at the 95th percentile; first event after 2.33 s mean |
-| Model calls | 159, with 556,018 input and 12,845 output tokens |
-| Cost | US$0.0911 for the run, US$0.0023 per case |
+| Tool calls per case | 4.4 mean |
+| Time per case | 6.0 s mean, 5.6 s median, 11.0 s at the 95th percentile; first event after 2.2 s mean |
+| Model calls | 141, with 497,195 input and 11,923 output tokens |
+| Cost | US$0.0817 for the run, US$0.0020 per case |
 | Cost basis | List price. The provider reports no cost, so each call is priced from its tokens at US$0.15 (input) and US$0.60 (output) per million. Cached input is billed lower, so this is an upper bound |
 | Model | `accounts/fireworks/models/deepseek-v4p1-flash-1214` on Fireworks, `LLM_REASONING_EFFORT=none` |
-| Prompt revision | `genie-15` |
+| Prompt revision | `genie-16` |
 
 The three cases that fail in every run, and why no change to the agent can pass them:
 
@@ -88,6 +88,20 @@ The three cases that fail in every run, and why no change to the agent can pass 
 | 34 | "a dessert under 150", veg, no tree nut, Hyderabad | Hyderabad has no dessert dish and no Desserts restaurant in the data, and its cheapest veg dish without tree nut costs ₹184. Genie's refusal is right, but the scorer wants a dish as evidence. |
 
 The scorer is frozen and was not changed for any of them.
+
+### Ask or act
+
+Six of the intents name nothing to act on ("something nice", and "make it two" with an empty cart). Whether to ask was left to the model, and it did not always ask: case 18 failed in the run of 24 December ([20261224T160829-fireworks-deepseek.md](evals/reports/20261224T160829-fireworks-deepseek.md)), and case 4 passed on 25 December only because a sentence after the suggested dishes held a question mark.
+
+Code now decides. The reader reports two facts about the words (`vague_food_request`, `refers_back`). Code asks a fixed question when one is set and nothing gives the words a meaning: no limit or wish in the same message, an empty cart, no dish found in this conversation, no past order, no usual order at this time of day. Otherwise the model runs as before. The rule is `_question` in `backend/app/genie/controller.py`; its tests are in `backend/tests/genie/test_ask_or_act.py`.
+
+| The six clarifying cases | Before ([spend-guard](evals/reports/20261225T090849-spend-guard.md)) | After |
+| --- | --- | --- |
+| Who asks | the model, in its own words | code, the same line every time |
+| Mean time | 4.63 s | 1.66 s |
+| Tool calls | 7 | 0 |
+
+Cases 4 and 18 were then run five more times each and passed all ten. The reader alone was checked on 30 phrases in English, Hinglish and Hindi script: 30 right, and none of the 15 that name something was taken for vague. The whole run used 141 model calls, down from 159.
 
 ### Guardrail traps over MCP
 
