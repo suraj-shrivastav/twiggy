@@ -64,16 +64,16 @@ async def test_round_trips_stay_within_their_limits(chat, owner_engine):
         c.llm.then("Hello.")
         await c.send("hello")  # The first turn also learns what the MCP server supports.
 
-        with counted(c.app, "chat_hello", 31):
+        with counted(c.app, "chat_hello", 29):
             c.llm.then("Hello again.")
             await c.send("hello")
 
-        with counted(c.app, "chat_order_to_review", 89):
+        with counted(c.app, "chat_order_to_review", 87):
             c.llm.then(adds(dish.id), REVIEW)
             events = await c.send("order this dish for me", read=ORDER)
         (prompt,) = payloads(events, "review_required")
 
-        with counted(c.app, "chat_approve", 67):
+        with counted(c.app, "chat_approve", 65):
             placed = await c.send(**approve(prompt))
         assert payloads(placed, "order_updated")
 

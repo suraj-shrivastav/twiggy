@@ -2,8 +2,10 @@
 
 import asyncio
 import uuid
+from contextlib import contextmanager
 
 import pytest
+from sqlalchemy import event
 
 from app.core.chat_contracts import TurnRequest
 from app.core.contracts import (
@@ -85,6 +87,52 @@ async def test_a_repeated_turn_returns_the_stored_outcome_and_never_runs_again(s
         3,
     )
     assert done.conversation_id == first.conversation_id
+
+
+@contextmanager
+def reads_of_turns(db):
+    """The SELECT statements that read the turn table while the block runs."""
+    seen = []
+
+    def sent(_conn, _cursor, statement, *_rest) -> None:
+        if statement.startswith("SELECT") and "twiggy.chat_turns" in statement:
+            seen.append(statement)
+
+    engine = db.engine.sync_engine
+    event.listen(engine, "before_cursor_execute", sent)
+    try:
+        yield seen
+    finally:
+        event.remove(engine, "before_cursor_execute", sent)
+
+
+async def test_admitting_a_turn_reads_the_turns_once(db, store, me):
+    request = says()
+    with reads_of_turns(db) as fresh:
+        turn = await store.claim(me, request, "trace")
+    with reads_of_turns(db) as repeated:
+        await store.claim(me, request, "trace")
+    with reads_of_turns(db) as asked:
+        await store.status(me, turn.turn_id)
+    assert (len(fresh), len(repeated), len(asked)) == (1, 1, 1)
+
+
+async def test_a_repeated_turn_whose_lease_lapsed_is_returned_as_failed(store, me, owner_engine):
+    request = says()
+    await store.claim(me, request, "trace")
+    await expire_lease(owner_engine, request.turn_id)
+    again = await store.claim(me, request, "trace")
+    assert (again.fresh, again.state) == (False, "failed")
+
+
+async def test_a_finished_turn_is_returned_while_another_runs(store, me):
+    first = says()
+    done = await store.claim(me, first, "trace")
+    await store.finish(me, done, "completed", {"text": "here"}, last_seq=1)
+    await store.claim(me, says("two", conversation=done.conversation_id), "trace")
+    again = await store.claim(me, first, "trace")
+    assert (again.fresh, again.state) == (False, "completed")
+    await refused(ErrorCode.CART_CONFLICT, store.claim(me, says("three"), "trace"))
 
 
 async def test_the_same_turn_id_with_other_input_conflicts(store, me):
