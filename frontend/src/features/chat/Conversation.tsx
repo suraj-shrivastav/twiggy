@@ -42,6 +42,8 @@ type Props = {
   voice?: boolean;
   speech?: boolean; // The server reads replies aloud.
   scheduling?: boolean; // The order time can be chosen on the review.
+  ordered?: () => void; // An order was placed, booked or cancelled here.
+  track: (id: string) => void; // Opens that order in Orders.
   memory?: boolean; // The server remembers what this person usually orders.
 };
 type Phase =
@@ -74,6 +76,8 @@ export function Conversation({
   voice,
   speech,
   scheduling,
+  ordered,
+  track,
   memory,
 }: Props) {
   const [phase, setPhase] = useState<Phase>("idle");
@@ -91,19 +95,25 @@ export function Conversation({
   const shown = useRef<Shown>({});
   const pending = useRef<TurnRequest | undefined>(undefined);
   const conversation = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (receipt) ordered?.();
+  }, [receipt, ordered]);
   const scroll = useRef<HTMLDivElement>(null),
     follow = useRef(true);
   const blocked = disabled || !["idle", "terminal"].includes(phase);
   const visible =
     review && activeReview(review, cart, now) ? review : undefined;
   // The offer names only an ID. The cards shown in this conversation have the name.
-  function restaurantName(id: string) {
+  function known(id: string) {
     const card = history
       .flatMap((x) => x.events)
       .flatMap((e) => (e.type === "recommendations" ? e.payload.cards : []))
       .find((c) => c.restaurant.restaurant_id === id);
-    return card?.restaurant.name ?? "the other restaurant";
+    return (
+      card?.restaurant.name ?? (cart.restaurant_id === id ? name : undefined)
+    );
   }
+  const restaurantName = (id: string) => known(id) ?? "the other restaurant";
   useEffect(() => {
     if (!memory || !empty) return;
     // Without it the chat only lacks one starter.
@@ -302,6 +312,7 @@ export function Conversation({
           setReview(result.payload);
         }
         if (result?.type === "replacement_required") setOffer(result.payload);
+        if (events.some((e) => e.type === "order_updated")) ordered?.();
       } else if (same && problem) {
         // The first copy may still be running. Ask what became of the turn.
         await reconcile(request);
@@ -352,6 +363,8 @@ export function Conversation({
           history={history}
           active={phase === "submitting" || phase === "streaming"}
           choices={{ cart, disabled: blocked, choose }}
+          nameOf={known}
+          track={track}
         />
         {error && <p role="alert">{error}</p>}
         {(phase === "submitting" || phase === "streaming") && (
@@ -405,7 +418,13 @@ export function Conversation({
             </Button>
           </>
         )}
-        {receipt && <Receipt order={receipt} />}
+        {receipt && (
+          <Receipt
+            order={receipt}
+            name={known(receipt.restaurant_id)}
+            track={track}
+          />
+        )}
         {visible ? (
           <ReviewCard
             review={visible}

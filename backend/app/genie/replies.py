@@ -28,8 +28,8 @@ LINES: dict[str, dict[Language, str]] = {
         "Theek hai, maine order place nahi kiya.",
     ),
     "placed": _line(
-        "Your simulated order is placed.",
-        "Aapka simulated order place ho gaya hai.",
+        "Your order is placed.",
+        "Aapka order place ho gaya hai.",
     ),
     "scheduled": _line(
         "Your order is scheduled for {at}. It will be placed then.",

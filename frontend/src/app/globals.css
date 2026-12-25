@@ -1011,6 +1011,44 @@
     font: 600 var(--section)/1.16 var(--display);
     letter-spacing: -0.035em;
   }
+  /* Navbar marks. An order on its way pulses in the one accent; a booking only waits. */
+  header .button.pill {
+    position: relative;
+  }
+  .live {
+    position: absolute;
+    top: 0.3rem;
+    right: 0.35rem;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--ember);
+    animation: live 1.8s ease-in-out infinite;
+  }
+  @keyframes live {
+    50% {
+      opacity: 0.35;
+      transform: scale(0.8);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .live {
+      animation: none;
+    }
+  }
+  .count {
+    min-width: 1.15rem;
+    padding: 0 0.3rem;
+    border-radius: var(--pill);
+    background: var(--primary-foreground);
+    color: var(--primary);
+    font-size: var(--meta);
+    line-height: 1.15rem;
+    text-align: center;
+  }
+  .receipt small {
+    color: var(--muted-foreground);
+  }
   /* The schedule dialog: every choice is a pill of the app, so nothing of the browser shows. */
   .schedule .cluster .button {
     min-width: 3.25rem;

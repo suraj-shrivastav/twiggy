@@ -985,3 +985,14 @@ The mascot is a build-time flag, `NEXT_PUBLIC_FEATURE_MASCOT`. The Dockerfile se
 ### The order time is chosen in a dialog of the app · 25 December 2026
 
 Owner's request after seeing the browser's own date picker, which cannot take the theme. "Schedule" on the review card now opens the dialog "Schedule order" (`features/checkout/SchedulePicker.tsx`): the day (today and the next 7 days), the hour, the minute in quarter hours, and AM or PM, each as pills of the app. No browser date field is left. A time already past or more than 7 days ahead is refused in the dialog. Checked in Chromium on the local app: Tomorrow, 8, 30, PM gave a review "Will be ordered 26 Dec 2026, 8:30:00 pm IST"; no console errors. Frontend lint, typecheck, 140 unit tests and build pass. The time is read in the browser's time zone; minutes are in quarter hours only.
+
+### Order placed card, navbar marks and the schedules dialog · 25 December 2026
+
+Owner's requests after the trial:
+- The card after approval says "Order placed" (or scheduled, cancelled), the dishes, the arrival window and the cost, with "Track order" opening that order. The order ID is no longer shown there. "Simulated · no payment taken" stays as a small line, because the spec asks for the order to be labelled as simulated. Genie's line is now "Your order is placed."
+- The navbar marks what is live: an ember dot on Orders while an order is placed, accepted, preparing or out for delivery, and a count on Schedules while a booking waits. They are read on load, every 30 seconds, when an order changes in the chat and when the orders are closed (`features/orders/signals.ts`).
+- The schedules dialog has no refresh button (it reads on opening). It has one button to start a schedule: with dishes in the cart it opens the review ("Schedule this cart"), with none it goes to the chat field ("Schedule an order").
+
+Checks: backend 581 tests, ruff, ruff format, mypy; frontend lint, typecheck, 144 unit tests, build. In Chromium on the local app one simulated order was placed on the test account: the card, the dot and the count showed, at desktop and at phone width, with no console errors.
+
+Open: the card names the restaurant only when the chat showed its dish cards or the cart still holds it; an order placed from an emptied cart shows the dishes without the restaurant. Genie's line "Your order is placed." still stands above the card, since it is what a spoken reply reads.

@@ -5,11 +5,15 @@ export type Exchange = { id: string; text?: string; events: StreamEvent[] };
 export function Transcript({
   history,
   choices,
+  nameOf,
+  track,
   active,
 }: {
   history: Exchange[];
   active: boolean;
   choices: Omit<React.ComponentProps<typeof DishCard>, "restaurant" | "dish">;
+  nameOf: (restaurantId: string) => string | undefined;
+  track: (orderId: string) => void;
 }) {
   return history.map(({ id, text, events }, index) => {
     const tools = new Map<string, string>();
@@ -78,7 +82,14 @@ export function Transcript({
               </section>
             );
           if (e.type === "order_updated")
-            return <Receipt key={e.seq} order={e.payload.order} />;
+            return (
+              <Receipt
+                key={e.seq}
+                order={e.payload.order}
+                name={nameOf(e.payload.order.restaurant_id)}
+                track={track}
+              />
+            );
           if (e.type === "error")
             return (
               <p key={e.seq} role="alert">

@@ -114,6 +114,7 @@ function mount(options: { cart?: Cart; latest?: Cart; voice?: boolean } = {}) {
       profile,
       disabled: false,
       refresh,
+      track: vi.fn(),
       apply,
       choose: vi.fn(),
       lock: vi.fn(),

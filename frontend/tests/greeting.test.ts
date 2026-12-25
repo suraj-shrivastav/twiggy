@@ -90,6 +90,7 @@ it("reads the memory for the empty chat only when the server keeps one", async (
       profile: { city: "Pune" } as ProfileView,
       disabled: false,
       refresh: vi.fn(),
+      track: vi.fn(),
       apply: vi.fn(),
       choose: vi.fn(),
       lock: vi.fn(),

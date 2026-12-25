@@ -675,9 +675,7 @@ async def test_the_lines_written_by_code_follow_the_persons_language(chat, owner
 
         # A typed yes is never read by the model: the language of the conversation is kept.
         done = await c.send("haan", display_ref=prompt["display_ref"], step="review")
-        assert (
-            payloads(done, "text_delta")[-1]["text"] == "Aapka simulated order place ho gaya hai."
-        )
+        assert payloads(done, "text_delta")[-1]["text"] == "Aapka order place ho gaya hai."
         assert payloads(done, "done")[0]["language"] == "hinglish"
 
 
