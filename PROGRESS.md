@@ -1343,3 +1343,7 @@ Checks: backend 644 tests, eval tests 20, ruff, ruff format, mypy. No frontend c
 Phase-end review of the diff against the plan and DevSTD: the rule lives in one method of the controller, no reply text is read by code, no eval case or test is named in code, and no existing test was changed except the list of keys that must end in "?".
 
 `README.md`: the results table now shows the run `20261225T093027-ask-or-act`, and a new part "Ask or act" gives the before and after of the six clarifying cases. With the trap run recorded earlier, the last box of Task E1 is done.
+
+### Phase D: swap by attribute · branch `feat/swap-by-attribute` (cut from `feat/ask-or-act`)
+
+**Plan corrected before any work, on the owner's instruction.** Task D2 applied the spice rule whenever the message spoke of spice, which would also have refused "add something less spicy". The plan now sets the field (`swap_spice`) only when the person asks to replace a dish that is already in the cart. A request for a new dish leaves it unset and nothing is refused.
