@@ -42,6 +42,8 @@ from app.core.chat_contracts import (
     TurnRequest,
 )
 from app.core.contracts import (
+    SPICE_LEAST,
+    SPICE_MOST,
     CancelOrderInput,
     Cart,
     Constraints,
@@ -164,6 +166,9 @@ def _tidy(arguments: dict[str, Any]) -> dict[str, Any]:
 
 
 _SIGNS = {"set": 0, "add": 1, "subtract": -1}
+MENU_DISHES = 50  # One call reads a whole menu: a restaurant has 25 dishes.
+# For a swap by spice: the level that nothing goes beyond.
+_SPICE_END = {"milder": SPICE_LEAST, "spicier": SPICE_MOST}
 
 
 async def _quiet(text: str) -> None:
@@ -579,12 +584,20 @@ class TurnRun:
                 self.new_paragraph = True
             self.city = profile["city"]
             self.known = dict(self.genie.known.get(key, {}))
+            spice = await self._cart_spice(cart)
+            swap = self.reading.swap  # Read by spice only when the person asked for that.
+            if spice and swap and all(v == _SPICE_END[swap] for v in spice.values()):
+                await self._line(f"nothing_{swap}")
+                self._remember(key, history)
+                return
             state = {
                 "profile": profile,
                 "cart": cart.model_dump(mode="json"),
                 "limits_in_this_message": limits.model_dump(mode="json", exclude_none=True),
                 "may_change_cart": self.may_change,
             }
+            if spice:
+                state["cart_spice_levels"] = spice
             if self.memory:
                 state["memory"] = taste.for_model(self.memory)
             wanted = self.reading.portions or 1
@@ -632,6 +645,22 @@ class TurnRun:
             return None if past["orders"] else "ask_which"
         habit = taste.habit_now(self.memory) if self.memory else None
         return None if habit and habit.usual else "ask_what"
+
+    async def _cart_spice(self, cart: Cart) -> dict[str, int | None]:
+        """The spice level of each cart line, when the person asked for a swap by spice.
+
+        One read of the menu of the cart's restaurant. The cart itself holds no spice level.
+        """
+        if self.reading.swap not in _SPICE_END or not cart.restaurant_id:
+            return {}
+        menu = {"restaurant_id": cart.restaurant_id, "limit": MENU_DISHES}
+        await self._browse("get_menu", menu)
+        return {item.dish_id: self._spice(item.dish_id) for item in cart.items}
+
+    def _spice(self, dish_id: str) -> int | None:
+        """From what a tool returned in this turn. None when unknown."""
+        found = self.seen.get(dish_id)
+        return found[1]["spice_level"] if found else None
 
     def _about_taste(self) -> bool:
         """Whether a stated taste is acted on: only with the memory switched on."""
@@ -985,6 +1014,26 @@ class TurnRun:
         lines = {item.dish_id: item.quantity for item in cart.items}
         for change in changes:
             dish_id, action = change["dish_id"], change["action"]
+            if self.reading.swap in _SPICE_END and action != "swap":
+                # A removal is committed at once, so it is stopped before any write.
+                return _refusal(
+                    "USE_SWAP",
+                    "The person asked to replace a dish. Use only the action swap, with "
+                    "with_dish_id.",
+                )
+            if action == "swap":
+                if self.reading.swap is None:
+                    return _refusal(
+                        "NOT_REQUESTED",
+                        "The person did not ask to replace a dish. The lines of the cart "
+                        "stay. To put a new dish in the cart use add.",
+                    )
+                other = change["with_dish_id"]
+                if refused := self._swap_refused(lines, dish_id, other):
+                    return refused
+                count = lines.pop(dish_id)
+                lines[other] = lines.get(other, 0) + count
+                continue
             if action == "remove":
                 lines.pop(dish_id, None)
                 continue
@@ -992,12 +1041,8 @@ class TurnRun:
             if action not in _SIGNS or type(count) is not int or count < 1:
                 raise ValueError(action)
             if dish_id not in lines and action != "subtract":
-                if dish_id in self.unsure:
-                    return _refusal("ASK_FIRST", "Ask the person if they meant this dish.")
-                if not self._offered(dish_id):
-                    return _refusal(
-                        "UNKNOWN_DISH", "Search first and use a dish_id from the result."
-                    )
+                if refused := self._not_addable(dish_id):
+                    return refused
             lines[dish_id] = (
                 count if action == "set" else lines.get(dish_id, 0) + _SIGNS[action] * count
             )
@@ -1021,8 +1066,45 @@ class TurnRun:
         await self._cart_changed(updated)
         return updated.model_dump(mode="json")
 
+    def _not_addable(self, dish_id: str) -> dict[str, Any] | None:
+        """Why a dish that is not in the cart may not be put there, or None."""
+        if dish_id in self.unsure:
+            return _refusal("ASK_FIRST", "Ask the person if they meant this dish.")
+        if not self._offered(dish_id):
+            return _refusal("UNKNOWN_DISH", "Search first and use a dish_id from the result.")
+        return None
+
+    def _swap_refused(self, lines: dict[str, int], old: str, new: str) -> dict[str, Any] | None:
+        """Why this swap may not be done, or None. Checked before anything is written."""
+        if old not in lines:
+            return _refusal("NOT_IN_CART", "dish_id must be a line of the cart.")
+        if new not in lines and (refused := self._not_addable(new)):
+            return refused
+        wanted = self.reading.swap
+        if wanted not in _SPICE_END:
+            return None
+        was, now = self._spice(old), self._spice(new)
+        if was is None or now is None:
+            return _refusal(
+                "SPICE_UNKNOWN",
+                "The spice level of one of the two dishes is not known. Choose a dish from "
+                "the menu of the cart's restaurant that has a spice_level.",
+            )
+        if now < was if wanted == "milder" else now > was:
+            return None
+        code = f"NOT_{wanted.upper()}"
+        if was == _SPICE_END[wanted]:
+            why = f"The dish in the cart is at spice level {was}: nothing is {wanted}."
+            return _refusal(code, f"{why} Tell the person and change nothing.")
+        return _refusal(
+            code,
+            f"The dish in the cart is at spice level {was} and this one at {now}, so it is "
+            f"not {wanted}. Choose a dish that is.",
+        )
+
     async def _ask_to_replace(self, cart: Cart, wanted: list[dict[str, Any]]) -> None:
-        other = next((self.seen[w["dish_id"]] for w in wanted if w["dish_id"] in self.seen), None)
+        new = [w.get("with_dish_id", w["dish_id"]) for w in wanted]  # A swap brings the other.
+        other = next((self.seen[dish_id] for dish_id in new if dish_id in self.seen), None)
         if other is None:
             return
         await self.emit(

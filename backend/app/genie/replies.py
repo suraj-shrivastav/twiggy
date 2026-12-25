@@ -55,6 +55,16 @@ LINES: dict[str, dict[Language, str]] = {
         "Which dish do you mean?",
         "Aap kaunsi dish ki baat kar rahe hain?",
     ),
+    "nothing_milder": _line(
+        "Nothing in your cart can be milder: it is already at the lowest spice level. "
+        "I changed nothing.",
+        "Aapke cart mein sab kuch pehle se sabse kam teekha hai. Maine kuch nahi badla.",
+    ),
+    "nothing_spicier": _line(
+        "Nothing in your cart can be spicier: it is already at the highest spice level. "
+        "I changed nothing.",
+        "Aapke cart mein sab kuch pehle se sabse zyada teekha hai. Maine kuch nahi badla.",
+    ),
     "unfinished": _line(
         "I could not finish that. Please ask again with fewer steps.",
         "Yeh poora nahi ho paya. Kam steps mein dobara puchhiye.",

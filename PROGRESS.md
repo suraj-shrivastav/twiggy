@@ -1347,3 +1347,47 @@ Phase-end review of the diff against the plan and DevSTD: the rule lives in one 
 ### Phase D: swap by attribute · branch `feat/swap-by-attribute` (cut from `feat/ask-or-act`)
 
 **Plan corrected before any work, on the owner's instruction.** Task D2 applied the spice rule whenever the message spoke of spice, which would also have refused "add something less spicy". The plan now sets the field (`swap_spice`) only when the person asks to replace a dish that is already in the cart. A request for a new dish leaves it unset and nothing is refused.
+
+**Task D1, what happens today (fault shown).** Three conversations, five runs each, against the real app and model on a throwaway local database. The cart was set up in process, so every run started from the same cart at Spice Express 89 (R089): (1) 2 Kadai Paneer (Regular), spice 4; (2) the same and 1 Jeera Rice; (3) 1 Dal Makhani, spice 0. The message was "swap the paneer for something less spicy" (for 3: "swap the dal makhani for something less spicy"). **8 of 15 right.**
+
+| Conversation | Right | What went wrong in the others |
+| --- | --- | --- |
+| One dish | 2 of 5 (Paneer Butter Masala (Regular), spice 2, quantity 2 kept, review shown) | 3 runs listed milder dishes and asked which; the cart was unchanged |
+| Two dishes | 2 of 5 (Jeera Rice kept; quantity 2 kept) | 3 runs listed dishes without a swap. One of the two right runs ended with "I could not finish that" after six tool calls, two of them failed |
+| Already spice 0 | 4 of 5 unchanged | 1 run replaced Dal Makhani with Jeera Rice, also spice 0, and said so. 2 of the 4 unchanged runs told the person that milder dishes exist |
+
+Whenever a swap was made, the quantity was kept and the new dish was milder. The faults: the swap was made in 4 of 10 runs, a dish at spice 0 was swapped for one that is not milder, and the person was told of milder dishes that do not exist.
+
+**Task D2, the swap as a rule of code.**
+
+- The reader reports `swap`: "milder" or "spicier" when the person asks to replace a dish of their order with a milder or a spicier one, "dish" for a named replacement, and nothing for a new dish or for ideas ("add something less spicy", "show me something milder").
+- `change_cart` has one more action, `swap`, with `with_dish_id`. Code does it in one cart write and gives the new line the quantity of the old one. The old line must be in the cart and the new dish must have come from a tool, as for an add (`_not_addable` is the one check for both).
+- With `swap` unset, code refuses the model's `swap` with `NOT_REQUESTED` before any write.
+- With "milder" or "spicier", code refuses every change that is not a swap (`USE_SWAP`), and refuses a swap to a dish that is not milder (or spicier) than the line it replaces (`NOT_MILDER`, `NOT_SPICIER`), all before any write. A level that is not known is refused too (`SPICE_UNKNOWN`).
+- For such a message code reads the menu of the cart's restaurant once and tells the model the spice level of each cart line (`cart_spice_levels`). When every line is already at the end of the scale, code answers "Nothing in your cart can be milder…" (or "spicier") in `en` or `hinglish` and the model is not called. The scale, 0 to 5, is named once in `contracts.py` (`SPICE_LEAST`, `SPICE_MOST`).
+- The prompt says when to use swap, that an add never replaces a line, and that for a swap by spice Genie chooses the closest dish and says which. `PROMPT_REVISION` is `genie-17`.
+
+Two faults were found while trying the first version in the real app, and both were fixed with a test first:
+
+1. **"add something less spicy" replaced the paneer** (3 of 3 runs). The reader had left the field unset and the spice rule refused nothing, as the owner asked; but the model used the new `swap` action on its own. On the branch before this phase the same message showed milder dishes and kept the cart (3 of 3). The cause was the action being open to the model. Now `swap` is refused unless the reader read a request to replace (`test_asking_for_a_new_dish_that_is_less_spicy_never_replaces_a_line`). For this the field became `swap` with three values in place of `swap_spice` with two, and the plan text was brought in line.
+2. **A swap for a dish of another restaurant offered the wrong restaurant.** `_ask_to_replace` looked at `dish_id`, which for a swap is the line that leaves. It now looks at the dish that comes (`test_a_swap_for_a_dish_of_another_restaurant_offers_that_restaurant`).
+
+Tests: `backend/tests/genie/test_swap.py`, 11 tests (12 cases), watched failing before the code. They cover the one write and the kept quantity, each refusal with the cart unchanged, both directions, both fixed lines, the mixed cart, the state given to the model, the plain add, and the reader's instructions.
+
+Live results after the change (real app, real model, throwaway local database):
+
+- The reader alone on 24 phrases in English, Hinglish and Hindi script: **24 of 24** (5 milder, 3 spicier, 4 named, 12 that must stay unset; none of the 12 was set).
+- The three conversations, five runs each: **15 of 15 right**, twice in a row (before and after the fix for fault 1). In every one of the ten swaps: one cart write, quantity 2 kept, Jeera Rice untouched, new dish at spice 2 or 3. In all five runs at spice 0: the fixed line, no model reply, no cart change.
+- "add something less spicy" with 2 Kadai Paneer in the cart, 3 runs: the paneer stayed at 2 and one milder dish was added (Paneer Butter Masala (Regular) twice, Jeera Rice once). In each run the model first tried a swap, which code refused.
+- "show me something milder", 3 runs: no cart change. In one of the three the reader set "milder" for this sentence; nothing was written, because the message did not ask for a cart change.
+- "paneer ki jagah kuch kam teekha kar do", 3 runs: swapped, quantity kept, answered in Hinglish. "swap the paneer for something spicier" from spice 2, 3 runs: swapped to spice 3 or 4.
+- Dal Makhani (spice 0) and Kadai Paneer (spice 4) in the cart, "swap the dal makhani for something less spicy", 3 runs: no change, and Genie said nothing is milder.
+- "swap the paneer for jeera rice", 3 runs: Genie asked which of the two Jeera Rice dishes, as the owner's rule for repeated names says. Empty cart: Genie said there is no paneer to swap. "swap the biryani…" with only Jeera Rice in the cart: the fixed "nothing can be milder" line; it does not say that no biryani is in the cart.
+
+Full eval `20261225T095608-swap`: **37/40 strict, 37/38 feasible, no violation of any kind, failed 5, 6 and 34** as before. 145 model calls, 543,044 input and 12,240 output tokens, US$0.0888 at the list price; 6.2 s mean, 6.2 s median, 11.3 s at the 95th percentile.
+
+Checks: backend 658 tests, eval tests 20, ruff, ruff format, mypy. No frontend change. Not verified: the hosted app.
+
+Open, not built: when the model's first attempt is a refused swap ("add something less spicy"), one tool call is spent before the add. A review is not shown after a swap; the person asks for it or opens the cart.
+
+Phase-end review of the diff against the plan and DevSTD: the spice rule and the swap live in `_change` and its two helpers, the reader's field is the only thing that opens them, no test names an eval case, and no existing test was changed.

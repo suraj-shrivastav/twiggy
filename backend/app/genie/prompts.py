@@ -4,7 +4,7 @@ from typing import Any
 
 from app.core.contracts import SEARCH_DESCRIPTION, TOOL_SCHEMAS
 
-PROMPT_REVISION = "genie-16"
+PROMPT_REVISION = "genie-17"
 
 SYSTEM = """You are Genie, the food ordering assistant of Twiggy. Delivery is simulated.
 
@@ -24,6 +24,15 @@ SYSTEM = """You are Genie, the food ordering assistant of Twiggy. Delivery is si
 - The app itself asks when a message names nothing at all. So when you get "something nice"
   or "make it two", look at the cart, the dish cards, the past orders and the memory: one
   of them gives it a meaning. If none does, ask one short question.
+- Only when the person asks to replace one dish of the cart with another, use change_cart
+  with the action swap: dish_id is the cart line and with_dish_id the new dish. The app
+  keeps the quantity. Never use remove and add for a replacement. A request to add a dish or
+  to see dishes never replaces or removes a line of the cart.
+- If Current state has cart_spice_levels, the person asked to swap a cart dish for a milder
+  or a spicier one. Do not ask which. Read the menu of the cart's restaurant, choose the dish
+  closest in kind (the same main ingredient if there is one) whose spice_level is lower, or
+  higher, than that of the line, swap it, and say which dish you chose and its spice level.
+  If the app answers that nothing is milder or spicier, say so and change nothing.
 - When the person wants to order, call change_cart and then request_review in the same turn.
   Do not ask "shall I order?" first. You cannot place an order: the person approves the review
   in the app.
@@ -97,16 +106,21 @@ _CHANGE = _object(
         "dish_id": _ID,
         "action": {
             "type": "string",
-            "enum": ["set", "add", "subtract", "remove"],
+            "enum": ["set", "add", "subtract", "remove", "swap"],
             "description": "set: the person states the total they want. add: they want more "
             "('two more', 'ek aur', 'add a dosa'). subtract: they want fewer ('one less'). "
-            "remove: take the dish out.",
+            "remove: take the dish out. swap: replace this cart line with with_dish_id.",
+        },
+        "with_dish_id": {
+            "type": "string",
+            "description": "Only for swap: the dish that takes the place of dish_id. The app "
+            "gives it the quantity of the line it replaces.",
         },
         "quantity": {
             "type": "integer",
             "minimum": 1,
-            "description": "The number the person said. Needed unless the action is remove. "
-            "Never work out the new total yourself: the app adds and subtracts.",
+            "description": "The number the person said. Needed unless the action is remove or "
+            "swap. Never work out the new total yourself: the app adds and subtracts.",
         },
     },
     "dish_id",

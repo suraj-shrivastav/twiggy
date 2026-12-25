@@ -6,7 +6,7 @@ the limits back so that a wrong reading is seen before anything is ordered.
 """
 
 from collections.abc import Awaitable, Callable
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal, get_args
 
 from pydantic import Field, ValidationError, field_validator
 
@@ -16,6 +16,7 @@ from app.genie.replies import LANGUAGES, Language
 
 Ask = Callable[[list[Message], list[dict[str, Any]], dict[str, Any]], Awaitable[Completion]]
 
+Swap = Literal["dish", "milder", "spicier"]
 _NAME = "read_message"
 _NOT_SAID: tuple[Any, ...] = (None, "", "null", "None", "none", 0, [])
 TASTES = 5  # Likes, and dislikes, taken from one message.
@@ -41,6 +42,9 @@ class Reading(Strict):
     vague_food_request: bool = False
     # Only changes or picks something mentioned earlier, without naming it.
     refers_back: bool = False
+    # Asks to replace a dish already in the order: with a named dish, or with a milder or a
+    # spicier one. Unset, the model's swap is refused.
+    swap: Swap | None = None
 
     @field_validator("likes", "dislikes", mode="before")
     @classmethod
@@ -120,6 +124,12 @@ any script. Never answer the person.
 - refers_back: true when the message only changes or picks something mentioned earlier and
   does not name it ("make it two", "the second one", "woh wala", "ek aur"). False when it
   names the dish ("two paneer tikka").
+- swap: only when the person asks to replace a dish that is already in their order with
+  another one. "milder" or "spicier" when they want a milder or a spicier one in its place
+  ("swap the paneer for something less spicy", "paneer ki jagah kuch kam teekha do", "change
+  the curry to a spicier one"). "dish" for any other replacement ("swap the paneer for dal
+  makhani", "dosa ki jagah idli kar do"). Leave it out when they ask for a new dish or for
+  ideas ("add something less spicy", "show me something milder", "something spicy").
 - Set neither of these two for a greeting ("hi"), a question about an order or the cart
   ("where is my order", "what's in my cart"), a repeat of a past order ("order the same as
   last time") or a limit alone ("no price limit")."""
@@ -158,6 +168,7 @@ READ_TOOL: dict[str, Any] = {
                 "dislikes": _TASTES,
                 "vague_food_request": {"type": "boolean"},
                 "refers_back": {"type": "boolean"},
+                "swap": {"type": "string", "enum": list(get_args(Swap))},
             },
             "required": ["wants_cart_change"],
             "additionalProperties": False,

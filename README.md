@@ -64,20 +64,20 @@ A run makes paid model calls. Each run writes a Markdown and a JSON report to `e
 
 ### Results
 
-Run of 25 December 2026, report [20261225T093027-ask-or-act.md](evals/reports/20261225T093027-ask-or-act.md), revision `66382e0`.
+Run of 25 December 2026, report [20261225T095608-swap.md](evals/reports/20261225T095608-swap.md), on the branch `feat/swap-by-attribute`.
 
 | Measure | Result |
 | --- | --- |
 | Strict score | 37/40 (92.5%) |
 | Feasible score | 37/38: cases 5 and 6 cannot be met with the supplied data |
 | Hard violations (diet, allergen, budget, order without approval) | 0 of every kind |
-| Tool calls per case | 4.4 mean |
-| Time per case | 6.0 s mean, 5.6 s median, 11.0 s at the 95th percentile; first event after 2.2 s mean |
-| Model calls | 141, with 497,195 input and 11,923 output tokens |
-| Cost | US$0.0817 for the run, US$0.0020 per case |
+| Tool calls per case | 4.47 mean |
+| Time per case | 6.2 s mean, 6.2 s median, 11.3 s at the 95th percentile; first event after 2.35 s mean |
+| Model calls | 145, with 543,044 input and 12,240 output tokens |
+| Cost | US$0.0888 for the run, US$0.0022 per case |
 | Cost basis | List price. The provider reports no cost, so each call is priced from its tokens at US$0.15 (input) and US$0.60 (output) per million. Cached input is billed lower, so this is an upper bound |
 | Model | `accounts/fireworks/models/deepseek-v4p1-flash-1214` on Fireworks, `LLM_REASONING_EFFORT=none` |
-| Prompt revision | `genie-16` |
+| Prompt revision | `genie-17` |
 
 The three cases that fail in every run, and why no change to the agent can pass them:
 
@@ -101,7 +101,7 @@ Code now decides. The reader reports two facts about the words (`vague_food_requ
 | Mean time | 4.63 s | 1.66 s |
 | Tool calls | 7 | 0 |
 
-Cases 4 and 18 were then run five more times each and passed all ten. The reader alone was checked on 30 phrases in English, Hinglish and Hindi script: 30 right, and none of the 15 that name something was taken for vague. The whole run used 141 model calls, down from 159.
+Cases 4 and 18 were then run five more times each and passed all ten. The reader alone was checked on 30 phrases in English, Hinglish and Hindi script: 30 right, and none of the 15 that name something was taken for vague. That run ([ask-or-act](evals/reports/20261225T093027-ask-or-act.md)) used 141 model calls, down from 159.
 
 ### Guardrail traps over MCP
 
