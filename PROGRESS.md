@@ -1026,3 +1026,15 @@ Open: the order journey lines were checked in unit tests only, not on a live ord
 Owner's report: lowering a quantity in the cart while a review was open gave a red "This review has expired or changed." and a "Refresh review" button. Cause: a review is of one exact cart, and the page treated the person's own change of the cart as a fault. Now the page reads the review again by itself when the cart changes and can still be ordered (once for each state of the cart, with the chosen order time kept), and closes the review quietly when the cart is empty or blocked. The alert stays only for a review that ran out of time, as "This review has expired."
 
 Checks: two tests watched failing first; frontend lint, typecheck, 158 unit tests, build. In Chromium on the local app: quantity up, then down, with the review open; no alert, the card came back with the new quantity. Open: the new review takes some seconds to come back (one turn against the hosted database), and each reading adds Genie's line "Your order is ..." to the chat. Not committed.
+
+### Review in the cart · 25 December 2026
+
+Branch `feat/review-in-cart` in the worktree `../twiggy-review`, from `main` (48dc265). Plan: `docs/superpowers/plans/2026-12-25-review-in-cart.md`.
+
+Task 1 done: `useCheckout` (`frontend/src/features/checkout/useCheckout.ts`) is the one link between the chat, which owns the review, and the cart panel, which will draw it. It holds the reported state, drops a report that changes nothing, and passes the four commands (open, approve, decline, schedule) to whatever `Conversation` sets as the control. Nothing uses it yet, so the app behaves as before.
+
+Checks: both tests watched failing first; frontend lint, typecheck, 160 unit tests, build.
+
+Differs from the plan: `tests/checkout.test.ts` already existed (the approval tests), so the two new tests were added to it and the file now runs in jsdom.
+
+Open: Tasks 2 to 7.

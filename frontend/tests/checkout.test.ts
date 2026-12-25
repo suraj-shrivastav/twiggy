@@ -1,5 +1,8 @@
-import { expect, it } from "vitest";
+// @vitest-environment jsdom
+import { act, renderHook } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
+import { useCheckout } from "../src/features/checkout/useCheckout";
 import {
   activeReview,
   turn,
@@ -59,4 +62,59 @@ it("reads a spoken Hindi yes beside a review as approval", async () => {
   for (const text of ["नहीं", "हाँ और एक डोसा"])
     expect(approves({ ...beside, text })).toBe(false);
   expect(approves({ turn_id: "t", text: "हाँ" })).toBe(false);
+});
+it("keeps its state when the same review is reported twice", () => {
+  const { result } = renderHook(() => useCheckout());
+  const off = result.current.state;
+  expect(off).toEqual({
+    review: undefined,
+    updating: false,
+    expired: false,
+    busy: false,
+  });
+  const next = { review, updating: false, expired: false, busy: true };
+  act(() => result.current.report(next));
+  const first = result.current.state;
+  expect(first).toEqual(next);
+  act(() => result.current.report({ ...next, review: { ...review } }));
+  expect(result.current.state).toBe(first);
+  for (const change of [
+    { updating: true },
+    { expired: true },
+    { busy: false },
+    { review: undefined },
+    { review: { ...review, display_ref: "another" } },
+    { review: { ...review, expires_at: "2030-01-01T00:00:00Z" } },
+  ]) {
+    act(() => result.current.report({ ...next, ...change }));
+    expect(result.current.state).toEqual({ ...next, ...change });
+    act(() => result.current.report(next));
+  }
+});
+it("passes each action to the control and does nothing without one", () => {
+  const { result, rerender } = renderHook(() => useCheckout());
+  const { actions } = result.current;
+  expect(() => {
+    actions.open();
+    actions.approve();
+    actions.decline();
+    actions.schedule(null);
+  }).not.toThrow();
+  const control = {
+    open: vi.fn(),
+    approve: vi.fn(),
+    decline: vi.fn(),
+    schedule: vi.fn(),
+  };
+  result.current.control.current = control;
+  rerender();
+  expect(result.current.actions).toBe(actions);
+  actions.open();
+  actions.approve();
+  actions.decline();
+  actions.schedule("2026-12-26T14:30:00Z");
+  expect(control.open).toHaveBeenCalledOnce();
+  expect(control.approve).toHaveBeenCalledOnce();
+  expect(control.decline).toHaveBeenCalledOnce();
+  expect(control.schedule).toHaveBeenCalledWith("2026-12-26T14:30:00Z");
 });

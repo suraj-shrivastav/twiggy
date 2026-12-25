@@ -78,8 +78,8 @@ export function useCheckout(): {
 
 **Files:** create `src/features/checkout/useCheckout.ts`, `tests/checkout.test.ts`.
 
-- [ ] Test: `report` with the same values twice causes one state change (compare the four fields; the review by `display_ref` and `expires_at`). `actions.approve()` calls `control.current.approve`; with no control set it does nothing and does not throw.
-- [ ] Code: `useState<CheckoutState>` with all fields off, `useRef<CheckoutControl>(null)`, `report` wrapped in `useCallback` that keeps the old object when nothing changed, `actions` built once with `useMemo`.
+- [x] Test: `report` with the same values twice causes one state change (compare the four fields; the review by `display_ref` and `expires_at`). `actions.approve()` calls `control.current.approve`; with no control set it does nothing and does not throw.
+- [x] Code: `useState<CheckoutState>` with all fields off, `useRef<CheckoutControl>(null)`, `report` wrapped in `useCallback` that keeps the old object when nothing changed, `actions` built once with `useMemo`.
 
 ### Task 2: Conversation reports the review and takes commands
 
