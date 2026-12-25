@@ -281,14 +281,15 @@ async def _check(
             )
 
 
+# A review of a cart stops counting when the cart changes or ends.
+_INVALIDATE = (
+    "UPDATE twiggy.order_confirmations SET state = 'invalidated' "
+    "WHERE cart_id = :c AND state IN ('pending','challenged')"
+)
+
+
 async def invalidate_confirmations(tx: AsyncConnection, cart_id: uuid.UUID) -> None:
-    await tx.execute(
-        text(
-            "UPDATE twiggy.order_confirmations SET state = 'invalidated' "
-            "WHERE cart_id = :c AND state IN ('pending','challenged')"
-        ),
-        {"c": cart_id},
-    )
+    await tx.execute(text(_INVALIDATE), {"c": cart_id})
 
 
 async def _persist(
@@ -305,14 +306,12 @@ async def _persist(
     version = (
         await tx.execute(
             text(
-                "WITH gone AS ("
+                "WITH gone AS ("  # noqa: S608  Built from constants of this module.
                 "  DELETE FROM twiggy.cart_items WHERE membership_id = :m), "
                 "member AS ("
                 "  UPDATE twiggy.cart_memberships SET draft_diet = :diet, "
                 "  excluded_allergens = :excluded, max_eta_minutes = :eta WHERE id = :m), "
-                "stale AS ("
-                "  UPDATE twiggy.order_confirmations SET state = 'invalidated' "
-                "  WHERE cart_id = :c AND state IN ('pending','challenged')) "
+                f"stale AS ({_INVALIDATE}) "
                 "UPDATE twiggy.carts SET restaurant_id = :r, version = version + 1, "
                 "max_total_paise = :cap, updated_at = now(), "
                 "cap_source = CASE WHEN :cap_changed THEN :source ELSE cap_source END "

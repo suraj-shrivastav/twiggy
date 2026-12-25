@@ -172,6 +172,32 @@ async def test_stale_expired_superseded_and_foreign_confirmations_create_nothing
     assert await order_count(owner_engine, me) == 0
 
 
+async def review_states(owner_engine, me):
+    found = await rows(
+        owner_engine,
+        "SELECT state FROM twiggy.order_confirmations WHERE owner_id = :a ORDER BY created_at",
+        a=me.actor_id,
+    )
+    return [row.state for row in found]
+
+
+async def test_a_cart_change_marks_the_open_review_as_no_longer_valid(db, owner_engine):
+    shop, me, dish, _ = await filled(db, owner_engine)
+    assert await review_states(owner_engine, me) == ["pending"]
+    cart = await shop.view_cart(me, ViewCartInput())
+    await shop.update_cart(
+        me,
+        UpdateCartInput(
+            items=[ItemInput(dish_id=dish.id, quantity=2)], expected_cart_version=cart.cart_version
+        ),
+    )
+    assert await review_states(owner_engine, me) == ["invalidated"]
+
+    await shop.preview_order(me, PreviewOrderInput())
+    await shop.add_to_cart(me, AddToCartInput(dish_id=dish.id, quantity=1))
+    assert await review_states(owner_engine, me) == ["invalidated", "invalidated"]
+
+
 async def test_profile_change_and_closing_time_invalidate_a_review(db, owner_engine):
     shop, me, _, preview = await filled(db, owner_engine)
     async with owner_engine.begin() as connection:
