@@ -52,6 +52,7 @@ class Settings(BaseSettings):
     sim_preparing_minutes: int = Field(default=5, ge=0)
     sim_out_for_delivery_minutes: int = Field(default=10, ge=0)
     sim_delivered_minutes: int = Field(default=16, ge=0)
+    live_tracking_interval_seconds: float = Field(default=300, gt=0)
 
     llm_base_url: str | None = None
     llm_api_key: SecretStr | None = None
@@ -77,6 +78,7 @@ class Settings(BaseSettings):
     stt_language: str = "hi"
     enable_voice: bool = False
     enable_meal_scheduling: bool = False
+    enable_live_tracking: bool = False
     enable_preference_memory: bool = False
     tts_base_url: str | None = None
     tts_api_key: SecretStr | None = None

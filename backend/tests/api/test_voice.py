@@ -64,6 +64,7 @@ async def test_a_recording_comes_back_as_text_and_is_not_logged(voice, capsys, c
         "speech": False,
         "memory": False,
         "scheduling": False,
+        "tracking": False,
     }
 
 
@@ -144,6 +145,7 @@ async def test_voice_is_off_without_the_flag_and_every_setting(
             "speech": False,
             "memory": False,
             "scheduling": False,
+            "tracking": False,
         }
 
 
@@ -206,6 +208,7 @@ async def test_a_reply_comes_back_as_sound_and_is_not_logged(speaking, capsys, c
         "speech": True,
         "memory": False,
         "scheduling": False,
+        "tracking": False,
     }
 
 

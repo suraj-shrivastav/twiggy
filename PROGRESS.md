@@ -1434,3 +1434,46 @@ Case 5 names the budget (₹40 a portion for ten within ₹400) as what keeps ot
 Checks: backend 668 tests, eval tests 20, ruff, ruff format, mypy. No frontend change. Not verified: the hosted app.
 
 Phase-end review of the diff against the plan and DevSTD: the rule lives in `_nothing_found` and two small helpers, the extra searches go through the same `search_restaurants` tool, no test names an eval case, and the closest dish has no id anywhere in the note.
+
+### Phase F: live order tracking in the chat · branch `feat/live-tracking` (cut from `feat/refusal-reasons`)
+
+**Task F1, the feed and its route (done).**
+
+- `backend/app/core/feed.py`: `Feed`, in memory. `publish(actor_id, order_id)` puts the id in the queue of each open page of that person; `subscribe(actor_id)` gives one page its queue and drops it when the page goes. It carries ids only.
+- A publish after the commit in every place an order changes: `place_order`, `cancel_order`, the request-time step in `track_order` and in `list_orders` (all in `commerce/service.py`), and the worker's advance and its booking dispatch (`core/jobs.py`). Genie and MCP use the same `Commerce` object, so their orders and cancellations are told too.
+- `GET /api/orders/events` (`api/orders.py`), declared before `/{order_id}`: on connect one `order_snapshot` for each order that has not ended or that ended in the last 30 minutes (steps that are due are applied first); then one for an order when it changes; and every `LIVE_TRACKING_INTERVAL_SECONDS` (300) one for each order in progress, changed or not. Between them a comment line keeps the connection. The session is read again at each wake, and the stream ends when it is no longer valid. Payload: the new type `OrderSnapshot` (`order`, `verified_at`), in `openapi.json` and in the generated types.
+- Switch `ENABLE_LIVE_TRACKING`, off by default, told to the page as `features.tracking`. Off: the route answers 404.
+- `ARCHITECTURE.md` ("Deployment and state") states the limit: one process.
+
+**Departures from the plan, and why.**
+
+- `Feed.subscribe` is a context manager that gives a queue, not an `AsyncIterator`: the route must wait with a time-out to send the keep-alive and the five-minute snapshot.
+- The plan's `recent_terminal` query read the newest `order_events` row. `orders.updated_at` already holds the time of the last step (the simulator and the cancellation both write it), so one query, `orders.live`, finds the orders in progress and those that ended lately. The service method is `live_orders`.
+- The keep-alive uses the existing `SSE_KEEPALIVE_SECONDS` (20 s, as the chat stream) and not a second setting of 15 s.
+- `scheduling.py` is unchanged. `dispatch` runs inside the transaction, so the publish for a placed booking is in `jobs.py`, after the commit.
+- A read made by the stream itself can apply a due step, which is published and comes back to the same stream. The stream sends an order again only when its status differs from the last one it sent, or at the interval.
+- Three assertions in `tests/api/test_voice.py` compare the whole `features` object and gained `"tracking": False`.
+
+**Tests, written first.** `tests/core/test_feed.py` (2) and `tests/api/test_order_events.py` (14 cases), on the injectable clock, cover every case the plan lists, and two more: a step applied by `GET /api/orders/{id}` or by `GET /api/orders` reaches the person's other page. The first run failed only because the module and the route did not exist, so each guard was then checked by breaking it: ten single-line changes to the code (no publish in the worker, in place, in cancel, in track, in list; no interval; no session check; ended orders still sent; no 30-minute window; a publish to every person) each made a named test fail.
+
+**Real app, real worker, throwaway local database (no model call).** Two signed-in people, each with an open stream over HTTP:
+
+| Step | Seen on the person's stream |
+| --- | --- |
+| Stream opened with one order placed before | `PLACED` at once |
+| A second order placed with the stream open | `PLACED` at once |
+| That order cancelled over HTTP | `CANCELLED` at once |
+| Clock +3 min, then waited for the worker's own 15 s round | `ACCEPTED` after 9 s |
+| Clock +5 min 1 s | `PREPARING`, with the new `verified_at` |
+| Clock +9 min | `DELIVERED` |
+| Clock +6 min more | nothing, as the order has ended |
+| A new stream opened then | `DELIVERED` and `CANCELLED`, the latest state |
+| Sign out | both streams closed by the server, no listener left |
+
+The other person's stream received no snapshot. Refusals: no cookie 401, a wrong cookie 401, a 5,000-character cookie 401, `POST` 405, switch off 404 with `features.tracking` false.
+
+Checks: backend 684 tests, eval tests 20, ruff, ruff format, mypy; frontend typecheck and 174 unit tests with the regenerated types. No model call, so no eval run for this task.
+
+Found, not changed: `node scripts/generate.mjs --check` fails on `main` too ("Regenerate validators"). The committed `validators.js` is the generator's output after Prettier, and the generator writes it unformatted. The stream schemas did not change, so `validators.js` is left as committed.
+
+Not verified: the stream on the host (Task F3 needs a deploy with the switch on). `DevSTD.md` §8 asks for a deployed connection that receives events for more than five minutes; until then **the stream is unverified on the host**.

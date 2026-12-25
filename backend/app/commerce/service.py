@@ -39,6 +39,7 @@ from app.core.contracts import (
     ListOrdersInput,
     ListOrdersResult,
     Memory,
+    Order,
     PlaceOrderInput,
     PlaceOrderResult,
     Preference,
@@ -55,6 +56,7 @@ from app.core.contracts import (
 )
 from app.core.crypto import Secrets
 from app.core.errors import DomainError
+from app.core.feed import Feed
 from app.core.intents import intent
 from app.core.tokens import Principal, gated
 from app.core.turns import require_planned
@@ -80,8 +82,10 @@ class Commerce:
         environment: str = "development",
         timeline: orders.Timeline | None = None,
         scheduling: bool = False,
+        feed: Feed | None = None,
     ) -> None:
         self.scheduling = scheduling
+        self.feed = feed or Feed()  # Told of each order change, after its commit.
         self.timeline = timeline or orders.Timeline()
         self.db = db
         self.secrets = secrets
@@ -404,7 +408,9 @@ class Commerce:
                 operation_id=order_id,
                 order_id=order_id,
             )
-            return await retry.save(tx, result, expires=False)
+            placed = await retry.save(tx, result, expires=False)
+        self.feed.publish(principal.actor_id, str(order_id))
+        return placed
 
     async def track_order(self, principal: Principal, request: TrackOrderInput) -> TrackOrderResult:
         async with self.db.transaction(Role.ACTOR, principal.actor_id, snapshot=True) as tx:
@@ -413,7 +419,26 @@ class Commerce:
                 return await self._tracked(tx, row)
         async with self._write(principal) as tx:
             row = await self._current_order(tx, principal, request.order_id)
-            return await self._tracked(tx, row)
+            tracked = await self._tracked(tx, row)
+        self.feed.publish(principal.actor_id, tracked.order.order_id)
+        return tracked
+
+    async def live_orders(self, principal: Principal, since: datetime) -> list[Order]:
+        """Orders that have not ended, and those that ended at or after `since`, oldest first.
+
+        For a page that opens its order stream, so it publishes nothing.
+        """
+        now = self.clock()
+        async with self.db.transaction(Role.ACTOR, principal.actor_id, snapshot=True) as tx:
+            rows = await orders.live(tx, principal.actor_id, since)
+            due = [row.id for row in rows if orders.is_due(row, now)]
+            if not due:
+                return [await orders.view(tx, row, self.timeline, now) for row in rows]
+        async with self._write(principal) as tx:
+            for order_id in due:
+                await self._current_order(tx, principal, str(order_id))
+            rows = await orders.live(tx, principal.actor_id, since)
+            return [await orders.view(tx, row, self.timeline, now) for row in rows]
 
     async def cancel_order(
         self, principal: Principal, request: CancelOrderInput, surface: str = "mcp"
@@ -426,7 +451,9 @@ class Commerce:
             await orders.cancel(tx, row, self.timeline, self.clock())
             row = await orders.order_row(tx, principal.actor_id, request.order_id)
             view = await orders.view(tx, row, self.timeline, self.clock())
-            return await retry.save(tx, CancelOrderResult(order=view))
+            cancelled = await retry.save(tx, CancelOrderResult(order=view))
+        self.feed.publish(principal.actor_id, view.order_id)
+        return cancelled
 
     async def list_orders(self, principal: Principal, request: ListOrdersInput) -> ListOrdersResult:
         cursor = catalogue.Cursor(self.secrets, "orders", principal.actor_id)
@@ -446,6 +473,8 @@ class Commerce:
                 found = await orders.summaries(
                     tx, principal.actor_id, after, request.limit, request.scheduled
                 )
+            for order_id in due:
+                self.feed.publish(principal.actor_id, str(order_id))
         page = found[: request.limit]
         next_cursor = None
         if len(found) > request.limit:

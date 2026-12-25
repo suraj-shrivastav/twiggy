@@ -212,6 +212,13 @@ class Order(Strict):
     scheduled_for: datetime | None = None  # A booking not yet placed: when it will be.
 
 
+class OrderSnapshot(Strict):
+    """One order as the server last read it, sent to the page as it changes."""
+
+    order: Order
+    verified_at: datetime
+
+
 # One text for every agent that reads the tool list: Genie and external MCP clients.
 SEARCH_DESCRIPTION = (
     "Find open restaurants in the person's city, each with up to three matching dishes, "

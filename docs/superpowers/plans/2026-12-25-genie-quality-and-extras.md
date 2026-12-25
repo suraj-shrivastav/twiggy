@@ -317,9 +317,9 @@ GET /api/orders/events        signed-in session, text/event-stream. Declared bef
 
 ### Task F1: The feed and its route
 
-- [ ] Tests, with the injectable clock: a subscriber gets ids published for its actor and none for another; a subscriber that goes away is dropped; the route refuses an anonymous request; it opens with the person's active orders and with one delivered ten minutes ago, and without one delivered an hour ago; with the clock moved past a milestone and the worker run once it sends the new status; with the clock moved five minutes and no change it sends a snapshot with a newer `verified_at`; after a terminal status no further periodic snapshot comes for that order; a booking that the worker places is sent; another person's change is never sent; a session that ends closes the stream; with the switch off the route answers 404; `GET /api/orders/events` is not taken for an order id.
-- [ ] Code: `Feed`; a publish after the commit in each of the five places listed under Files; the route; the setting; `features.tracking`; the new type in `openapi.json` and the generated types.
-- [ ] Checks, commit: `feat(orders): stream a person's order snapshots`.
+- [x] Tests, with the injectable clock: a subscriber gets ids published for its actor and none for another; a subscriber that goes away is dropped; the route refuses an anonymous request; it opens with the person's active orders and with one delivered ten minutes ago, and without one delivered an hour ago; with the clock moved past a milestone and the worker run once it sends the new status; with the clock moved five minutes and no change it sends a snapshot with a newer `verified_at`; after a terminal status no further periodic snapshot comes for that order; a booking that the worker places is sent; another person's change is never sent; a session that ends closes the stream; with the switch off the route answers 404; `GET /api/orders/events` is not taken for an order id.
+- [x] Code: `Feed`; a publish after the commit in each of the five places listed under Files; the route; the setting; `features.tracking`; the new type in `openapi.json` and the generated types.
+- [x] Checks, commit: `feat(orders): stream a person's order snapshots`.
 
 ### Task F2: The chat follows the order
 

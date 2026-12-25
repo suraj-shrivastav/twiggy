@@ -25,6 +25,7 @@ from app.core import jobs
 from app.core.contracts import ErrorCode, ErrorEnvelope
 from app.core.crypto import Secrets
 from app.core.errors import HTTP_STATUS, DomainError
+from app.core.feed import Feed
 from app.core.limits import BodyLimitMiddleware
 from app.core.settings import Settings, get_settings
 from app.core.supabase import SupabaseAuth
@@ -76,7 +77,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if app.state.commerce:
         commerce = app.state.commerce
         worker = asyncio.create_task(
-            jobs.run(app.state.db, app.state.secrets, commerce.clock, commerce.timeline)
+            jobs.run(
+                app.state.db, app.state.secrets, commerce.clock, commerce.timeline, commerce.feed
+            )
         )
     async with app.state.mcp.lifespan() if app.state.mcp else nullcontext():
         yield
@@ -110,6 +113,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.db = app.state.secrets = app.state.auth_provider = app.state.readiness = None
     app.state.commerce = app.state.mcp = app.state.genie = None
+    app.state.feed = Feed()
     app.state.dish_query = None
     if "embedding" in settings.enabled_providers():
         assert settings.embedding_base_url and settings.embedding_api_key
@@ -159,6 +163,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 settings.sim_delivered_minutes,
             ),
             scheduling=settings.enable_meal_scheduling,
+            feed=app.state.feed,
         )
     if settings.supabase_url and settings.supabase_publishable_key:
         app.state.auth_provider = SupabaseAuth(

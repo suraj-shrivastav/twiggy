@@ -1415,6 +1415,26 @@
         "title": "OrderEvent",
         "type": "object"
       },
+      "OrderSnapshot": {
+        "additionalProperties": false,
+        "description": "One order as the server last read it, sent to the page as it changes.",
+        "properties": {
+          "order": {
+            "$ref": "#/components/schemas/Order"
+          },
+          "verified_at": {
+            "format": "date-time",
+            "title": "Verified At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "order",
+          "verified_at"
+        ],
+        "title": "OrderSnapshot",
+        "type": "object"
+      },
       "OrderStatus": {
         "enum": [
           "PLACED",
@@ -5405,6 +5425,91 @@
           }
         },
         "summary": "History",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/orders/events": {
+      "get": {
+        "description": "Declared before /{order_id}, so \"events\" is never read as an order id.",
+        "operationId": "events_api_orders_events_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Events",
         "tags": [
           "orders"
         ]

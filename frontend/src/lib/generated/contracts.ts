@@ -260,6 +260,7 @@ export type OrderEvent = {
   reason?: string | null;
   status: OrderStatus;
 };
+export type OrderSnapshot = { order: Order; verified_at: string };
 export type OrderStatus =
   | "PLACED"
   | "ACCEPTED"
