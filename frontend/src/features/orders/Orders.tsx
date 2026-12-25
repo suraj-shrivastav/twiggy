@@ -149,7 +149,7 @@ function History({
         (scheduled ? (
           <p>
             Nothing is scheduled. To schedule an order, press “Schedule” on the
-            order review.
+            order review in your cart.
           </p>
         ) : (
           <p>No orders yet.</p>

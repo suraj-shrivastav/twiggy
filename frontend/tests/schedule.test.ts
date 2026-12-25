@@ -54,7 +54,7 @@ it("says how to schedule when nothing is booked", async () => {
   request.mockResolvedValueOnce({ orders: [], next_cursor: null });
   render(createElement(Orders, { api, initialId: "", scheduled: true }));
   expect(await screen.findByText(/Nothing is scheduled/)).toBeTruthy();
-  expect(screen.getByText(/on the order review/)).toBeTruthy();
+  expect(screen.getByText(/on the order review in your cart/)).toBeTruthy();
 });
 it("shows why a booking was not placed and offers only to cancel it", async () => {
   const { api, request } = start();

@@ -640,7 +640,8 @@ async def test_genie_sets_no_time_from_words_and_is_told_where_the_person_sets_i
         events = await c.send("order this tomorrow at 8 pm", read=ORDER)
 
         assert payloads(events, "review_required")[0]["order_at"] is None
-        assert "Order time" in c.llm.seen[0][0]["content"]
+        system = " ".join(c.llm.seen[0][0]["content"].split())
+        assert 'press "Schedule" on the order review in their cart' in system
         assert not any(m["content"].startswith("Now: ") for m in c.llm.read[0])
 
 
@@ -759,6 +760,21 @@ async def test_the_model_is_told_last_which_language_to_answer_in(chat):
         first, second = (seen[-1] for seen in c.llm.seen)
         assert first == {"role": "system", "content": REPLY_IN["hinglish"]}
         assert second == {"role": "system", "content": REPLY_IN["en"]}
+
+
+async def test_a_review_read_again_takes_the_place_of_its_line_in_the_history(chat, owner_engine):
+    dish = await cheap(owner_engine)
+    async with chat() as c:
+        prompt = await reviewed(c, dish.id)
+        again = {"kind": "refresh_review", "cart_id": prompt["cart"]["cart_id"]}
+        for _ in range(3):  # The page reads the review again at each change of the cart.
+            await c.send(action=again)
+        c.llm.then("Okay.")
+        await c.send("what is in my cart")
+
+        history = [m.get("content") or "" for m in c.llm.seen[-1]]
+        assert len([said for said in history if "Your order is" in said]) == 1
+        assert "order this dish for me" in history
 
 
 async def test_what_a_button_did_is_in_the_history_of_the_next_message(chat, owner_engine):
