@@ -113,39 +113,34 @@ async def has_profile(app: FastAPI, actor: uuid.UUID) -> bool:
 async def profile_view(
     tx: AsyncConnection, secrets: Secrets, actor: uuid.UUID
 ) -> ProfileView | None:
+    # The profile and its default address in one statement. An address counts only with
+    # its city, so the two are joined before they are joined to the profile.
     row = (
         await tx.execute(
             text(
-                "SELECT city, diet, allergens, default_budget_paise, version "
-                "FROM twiggy.profiles "
-                "WHERE actor_id = :a"
+                "SELECT p.city, p.diet, p.allergens, p.default_budget_paise, p.version, "
+                "a.label, a.city AS address_city, a.address_detail, a.lat, a.lng, "
+                "a.version AS address_version, c.anchor_lat, c.anchor_lng "
+                "FROM twiggy.profiles p LEFT JOIN "
+                "(twiggy.addresses a JOIN twiggy.cities c ON c.name = a.city) "
+                "ON a.actor_id = p.actor_id AND a.is_default AND a.archived_at IS NULL "
+                "WHERE p.actor_id = :a"
             ),
             {"a": actor},
         )
     ).first()
     if row is None:
         return None
-    address = (
-        await tx.execute(
-            text(
-                "SELECT a.label, a.city, a.address_detail, a.lat, a.lng, a.version, "
-                "c.anchor_lat, c.anchor_lng FROM twiggy.addresses a "
-                "JOIN twiggy.cities c ON c.name = a.city "
-                "WHERE a.actor_id = :a AND a.is_default AND a.archived_at IS NULL"
-            ),
-            {"a": actor},
-        )
-    ).first()
     view = None
-    if address:
-        street, locality = read_street(secrets, address.address_detail)
-        distance = haversine_km(address.lat, address.lng, address.anchor_lat, address.anchor_lng)
+    if row.address_version is not None:
+        street, locality = read_street(secrets, row.address_detail)
+        distance = haversine_km(row.lat, row.lng, row.anchor_lat, row.anchor_lng)
         view = AddressView(
-            label=address.label,
+            label=row.label,
             street=street,
             locality=locality,
-            city=address.city,
-            revision=address.version,
+            city=row.address_city,
+            revision=row.address_version,
             serviceable=distance <= SERVICE_RADIUS_KM,
         )
     return ProfileView(

@@ -95,6 +95,9 @@ async def test_round_trips_stay_within_their_limits(chat, owner_engine):
         with counted(c.app, "web_session", 4):
             assert (await c.http.get("/api/session")).status_code == 200
 
+        with counted(c.app, "web_profile", 4):
+            assert (await c.http.get("/api/profile")).json()["address"]
+
         cart = added.json()
         with counted(c.app, "web_cart_quantity", 15):
             changed = await c.http.put(
