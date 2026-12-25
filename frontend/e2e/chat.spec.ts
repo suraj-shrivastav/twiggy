@@ -92,6 +92,17 @@ test("fixture chat: retry a failed turn, review and approve", async ({
   await page.getByLabel("Message Genie").fill("review my order");
   await page.getByLabel("Message Genie").press("Enter");
   await page.getByRole("button", { name: "Try again" }).click();
+  // The review opens in the cart. On a phone the cart is a sheet behind the bar button.
+  if (page.viewportSize()!.width < 700)
+    await page
+      .getByRole("button", { name: /^Review order · .*View cart$/ })
+      .click();
+  await expect(page.getByRole("region", { name: "Order review" })).toHaveCount(
+    1,
+  );
+  await expect(
+    page.getByRole("main").getByRole("region", { name: "Order review" }),
+  ).toHaveCount(0);
   await page.getByRole("button", { name: "Decline" }).click();
   await expect(
     page.getByText("Okay, I did not place the order."),

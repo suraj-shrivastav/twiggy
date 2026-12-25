@@ -1,6 +1,6 @@
 import type { StreamEvent } from "@/lib/generated/contracts";
 import { DishCard } from "../catalogue/Results";
-import { Receipt } from "../checkout/ReviewCard";
+import { Receipt } from "../checkout/Receipt";
 export type Exchange = { id: string; text?: string; events: StreamEvent[] };
 export function Transcript({
   history,

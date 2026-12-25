@@ -60,16 +60,16 @@ LINES: dict[str, dict[Language, str]] = {
         "Aapka koi address saved nahi hai. Profile mein address add kijiye.",
     ),
     "review": _line(
-        'Your order is {dishes}, total {total}, to be placed now. Say "confirm" or tap '
-        "Approve to place it.",
+        'Your order is {dishes}, total {total}, to be placed now. Say "confirm" or press '
+        "Confirm order in your cart.",
         "Aapka order hai {dishes}, total {total}, abhi place hoga. Place karne ke liye "
-        '"confirm" boliye ya Approve dabaiye.',
+        '"confirm" boliye ya cart mein Confirm order dabaiye.',
     ),
     "review_later": _line(
         'Your order is {dishes}, total {total}, to be placed on {at}. Say "confirm" or '
-        "tap Approve to schedule it.",
+        "press Schedule order in your cart.",
         "Aapka order hai {dishes}, total {total}, {at} ko place hoga. Schedule karne ke "
-        'liye "confirm" boliye ya Approve dabaiye.',
+        'liye "confirm" boliye ya cart mein Schedule order dabaiye.',
     ),
     "and": _line(
         "and",

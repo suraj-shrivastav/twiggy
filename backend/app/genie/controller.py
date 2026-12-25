@@ -204,6 +204,9 @@ class Genie:
         # One worker. A restart forgets the wording of earlier turns, never cart or orders.
         self.running: set[asyncio.Task[None]] = set()
         self.history: OrderedDict[tuple[str, str], list[Message]] = OrderedDict()
+        # What was said with the newest review of each conversation. A review read again
+        # takes its place in the history, so repeated readings do not push the talk out.
+        self.review_said: dict[tuple[str, str], str] = {}
         # Dish IDs the database returned in each conversation. Only these may be added.
         self.known: OrderedDict[tuple[str, str], dict[str, None]] = OrderedDict()
         # The later time asked for in each conversation. The dish often comes a message later.
@@ -341,6 +344,12 @@ class TurnRun:
                 async with self._connected():
                     await self._clear(action)
         finally:
+            reviewed = isinstance(action, ReviewAction) and "review" in self.result
+            history = self.genie.history.get(self.key, [])
+            # The review this one replaces is void. Only the newest is worth the model's room.
+            said = self.genie.review_said.get(self.key)
+            if reviewed and history and history[-1]["content"] == said:
+                history.pop()
             # No model ran, so this is all the next message can know of what happened here.
             self._keep(
                 self.key,
@@ -349,6 +358,8 @@ class TurnRun:
                     {"role": "assistant", "content": self.result["text"]},
                 ],
             )
+            if reviewed:
+                self.genie.review_said[self.key] = self.result["text"]
 
     def _connected(self) -> "_Connection":
         return _Connection(self)
@@ -574,6 +585,8 @@ class TurnRun:
             ]
             await self._converse(llm, messages)
         self._remember(key, history)
+        if "review" in self.result:
+            self.genie.review_said[key] = self.result["text"]
         known = self.known | dict.fromkeys(self.seen)
         self.genie.known[key] = dict.fromkeys(list(known)[-KNOWN_DISHES:])
         self.genie.known.move_to_end(key)
@@ -638,7 +651,8 @@ class TurnRun:
         self.genie.history[key] = kept[-HISTORY_MESSAGES:]
         self.genie.history.move_to_end(key)
         while len(self.genie.history) > CONVERSATIONS:
-            self.genie.history.popitem(last=False)
+            gone, _ = self.genie.history.popitem(last=False)
+            self.genie.review_said.pop(gone, None)
 
     def _shown(self) -> list[Message]:
         """The cards of this turn, so that "the first one" still means something next turn."""

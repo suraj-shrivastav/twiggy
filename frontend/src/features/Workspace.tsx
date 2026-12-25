@@ -2,7 +2,7 @@ import { Orders } from "./orders/Orders";
 import { useOrderSignals } from "./orders/signals";
 import { Conversation } from "./chat/Conversation";
 import { Composer } from "./chat/Composer";
-import { useCallback, useRef, useState, useEffect } from "react";
+import { useCallback, useMemo, useState, useEffect } from "react";
 import {
   BookOpen,
   CalendarClock,
@@ -24,6 +24,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { Button } from "@/components/ui/button";
 import { inr } from "@/lib/money";
 import { CartPanel } from "./cart/CartPanel";
+import { useCheckout } from "./checkout/useCheckout";
 import { useCart } from "./cart/useCart";
 import { add, swap, update } from "./cart/state";
 import { Results } from "./catalogue/Results";
@@ -61,7 +62,8 @@ export function Workspace({
     status,
     retry,
   } = useCart(api, initialCart);
-  const reviewControl = useRef<() => void>(null);
+  // The chat owns the review; the cart panel draws it and sends its buttons back.
+  const { state: checkout, report, control, actions } = useCheckout();
   const [locked, lock] = useState(false);
   const [browse, setBrowse] = useState(false);
   const disabled = syncing || locked;
@@ -121,6 +123,15 @@ export function Workspace({
     }
     void write(add(cart, d.dish_id));
   }
+  const serviceable = !!profile.address?.serviceable;
+  // A review needs somewhere to deliver: without it the button opens the preferences.
+  const cartActions = useMemo(
+    () => ({
+      ...actions,
+      open: () => (serviceable ? actions.open() : setEdit(true)),
+    }),
+    [actions, serviceable],
+  );
   const count = cart?.items.reduce((sum, i) => sum + i.quantity, 0);
   const feedback = (
     <>
@@ -154,10 +165,9 @@ export function Workspace({
             if (restaurant && dish) setChoice({ cart, restaurant, dish });
           }}
           clearSwap={() => setTarget(undefined)}
-          review={() => {
-            if (!profile.address?.serviceable) setEdit(true);
-            else reviewControl.current?.();
-          }}
+          checkout={checkout}
+          actions={cartActions}
+          scheduling={scheduling}
         />
       )}
     </>
@@ -241,13 +251,15 @@ export function Workspace({
       }
       cart={panel}
       summary={
-        cart && !stale
-          ? count +
-            " " +
-            (count === 1 ? "item" : "items") +
-            " · " +
-            inr(cart.total_paise)
-          : "Syncing"
+        cart && !stale && checkout.review
+          ? "Review order · " + inr(cart.total_paise)
+          : cart && !stale
+            ? count +
+              " " +
+              (count === 1 ? "item" : "items") +
+              " · " +
+              inr(cart.total_paise)
+            : "Syncing"
       }
     >
       <div className="only-mobile">{feedback}</div>
@@ -263,10 +275,10 @@ export function Workspace({
           apply={apply}
           lock={lock}
           choose={choose}
-          reviewControl={reviewControl}
+          control={control}
+          checkout={report}
           voice={voice}
           speech={speech}
-          scheduling={scheduling}
           ordered={changed}
           track={setOrders}
           memory={memory}
@@ -324,9 +336,9 @@ export function Workspace({
             onClick={() => {
               closeOrders();
               setSchedule(false);
-              // With dishes in the cart the next step is its review, where the time is
-              // set. With none, it is telling Genie what to order.
-              if (cart?.items.length) reviewControl.current?.();
+              // With dishes in the cart the next step is its review in the cart, where
+              // the time is set. With none, it is telling Genie what to order.
+              if (cart?.items.length) actions.open();
               else
                 setTimeout(() =>
                   document
