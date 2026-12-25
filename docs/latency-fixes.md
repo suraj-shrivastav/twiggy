@@ -81,7 +81,7 @@ Two read-only reviews by agent groups were run on the work: one traced nine susp
 | Check | Result |
 | --- | --- |
 | Backend tests | 799 passed |
-| Eval harness tests | 22 passed |
+| Eval harness tests | 24 passed |
 | `ruff check`, `ruff format --check`, `mypy app` | clean |
 | Frontend lint, typecheck, prettier | clean |
 | Frontend unit tests | 220 passed, 14 runs in a row |
@@ -94,21 +94,33 @@ Two read-only reviews by agent groups were run on the work: one traced nine susp
 
 The first full eval gave 36 of 40: case 24 failed because one call to the model provider hung for 37 s. Case 24 then passed 3 of 3 single runs and in the final full eval.
 
-## Eval timing
+## Eval timing, and the model's thinking
 
-The eval runs against a local database, where a round trip costs well under a millisecond, so it cannot show the gain from fewer round trips. It is here to show that nothing broke and where a turn's time goes.
+The eval runs against a local database, where a round trip costs well under a millisecond, so it cannot show the gain from fewer round trips. It shows that nothing broke and where a turn's time goes.
 
-| Run | Revision | Strict | Turn mean | Model mean | Setup mean | Rest mean | Tool call median |
-| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| `main-baseline` | `4fc35c1` | 37/40 | 4,894 ms | 3,081 ms | 22 ms | 13 ms | 38 ms |
-| `latency-fixes` (first) | `7763022` | 36/40 | 6,797 ms | 4,687 ms | 17 ms | 10 ms | 20 ms |
-| `latency-fixes-final` | `1e87824` | 37/40 | 5,489 ms | 3,544 ms | 17 ms | 11 ms | 32 ms |
+| Run | Revision | Thinking | Strict | Turn mean | Model mean | Reader mean | Output tokens |
+| --- | --- | --- | --- | ---: | ---: | ---: | ---: |
+| `turn-timing` (morning) | `3ef06bb` | off | 37/40 | 4,404 ms | 2,857 ms | 1,263 ms | 11,357 |
+| `main-baseline` | `4fc35c1` | on | 37/40 | 4,894 ms | 3,081 ms | 1,564 ms | 29,650 |
+| `latency-fixes` (first) | `7763022` | on | 36/40 | 6,797 ms | 4,687 ms | 1,806 ms | 29,924 |
+| `latency-fixes-final` | `1e87824` | on | 37/40 | 5,489 ms | 3,544 ms | 1,661 ms | 29,736 |
+| `reasoning-none` | `eb315b3` | off | 37/40 | 3,249 ms | 2,041 ms | 974 ms | 11,515 |
 
-- **The eval's turn time did not go down.** The final run's mean turn is 0.6 s longer than `main` run the same hour, and all of that is in the model's time. Two runs of this branch differ from each other by 1.1 s in model time, so the difference from `main` is inside the model's own variation. The parts this work touches are a few milliseconds here: setup 22 to 17 ms, rest 13 to 11 ms.
-- **The model writes more than it did this morning, on `main` too.** The report from the morning (`turn-timing`, revision `3ef06bb`) has 11,357 output tokens for the 40 cases. All three runs above have about 29,700, with the same model name, prompt revision and settings. The run on unchanged `main` shows the same number, so this branch is not the cause. The cause on the provider's side is not known.
-- The model is still the largest part of a chat turn: about 65% of the mean turn in the final run, and the reader before it another 30%.
+**The model thinks before it answers unless it is told not to, and three of these runs were made with thinking on by mistake.** The app sends `reasoning_effort` only when `LLM_REASONING_EFFORT` is set. The worktree of the morning's run had `LLM_REASONING_EFFORT=none` in its `.env`. The `.env` of `main` and of this branch had no such line, so the model fell back to its default, which is to think. A report did not record the setting, so the runs looked alike. That is the cause of the 29,700 output tokens against 11,400, not this branch and not a change at the provider.
 
-The three reports are in `evals/reports/`.
+Shown three ways:
+
+- **One request sent to the model directly, seven times.** Without the field: 54 to 61 thinking tokens, the first text after 0.88 to 1.14 s. With `none`: 0 thinking tokens, the first text after 0.53 to 0.68 s. With `low`: 66 thinking tokens, so only `none` switches it off.
+- **The eval on the same code, the same hour, with only this setting changed** (`latency-fixes-final` against `reasoning-none`): the mean turn falls from 5,489 ms to 3,249 ms, which is 41%. A case takes 4.2 s instead of 7.0 s, and the first event comes after 1.53 s instead of 2.5 s. The score is the same, 37 of 40 with no violation. The run costs US$0.087 instead of US$0.112.
+- **Across all five runs** the two without thinking have a mean turn of 3.2 and 4.4 s; the three with thinking have 4.9, 5.5 and 6.8 s.
+
+What was done about it:
+
+- `LLM_REASONING_EFFORT=none` is now in the `.env` of `main` and of this branch. The file is not in git.
+- A report now names the setting (`reasoning_effort` in its configuration), so two runs with different settings can no longer be compared as equals. Test first: `evals/tests/test_config.py`.
+- **The host is the owner's to check.** `.env.render`, the local list of the host's settings, has no `LLM_REASONING_EFFORT` line. If Render has none either, every chat turn on the deployed app thinks. What Render holds was not looked at.
+
+The reports are in `evals/reports/`.
 
 ## Not built, the owner's choice
 
@@ -119,7 +131,7 @@ The three reports are in `evals/reports/`.
 | Turn finish folded into one write | 2 per turn | Small gain |
 | Claim writes merged | 2 per turn | Medium risk in the turn lock |
 | No second memory read after a stated taste | 4 per such turn | Small gain |
-| Model time: reasoning effort or a faster reader | Unknown | Needs a trial with model spend. The model is the largest part of a chat turn |
+| A faster model for the reading of a message | Unknown | Needs a trial with model spend. With thinking off the reading still takes about 1 s of a 3.2 s turn |
 | Restaurant name on the cart contract | One request on a fresh page | Changes the public contract |
 
 Known costs of the page start: a signed-out visitor now makes two more requests, both answered `401` without touching the database. A signed-in person without a profile makes two that fail.
@@ -136,8 +148,9 @@ Known costs of the page start: a signed-out visitor now makes two more requests,
 ## Waiting for the owner
 
 1. Push `perf/latency-fixes` and open a pull request. Nothing is pushed.
-2. Delete `MCP_SERVER_URL` on Render and in `.env.render`. Unset, the app calls its own MCP server over loopback. Outside agents such as Claude and Codex use the public `/mcp` address from their own settings and never read this variable.
-3. A choice on each item under "Not built".
+2. Set `LLM_REASONING_EFFORT=none` on Render and in `.env.render`, if it is not there. This is the largest single gain for a chat turn found in this work: about 40% of the turn.
+3. Delete `MCP_SERVER_URL` on Render and in `.env.render`. Unset, the app calls its own MCP server over loopback. Outside agents such as Claude and Codex use the public `/mcp` address from their own settings and never read this variable.
+4. A choice on each item under "Not built".
 
 ## Commits
 

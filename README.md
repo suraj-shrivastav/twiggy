@@ -179,6 +179,8 @@ Render, free web service, built from the root Dockerfile. The image also builds 
 3. Environment: the runtime variables (`DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, the session, CSRF, token digest, encryption and rate limit secrets, the deployed URLs), plus `APP_ENV=production`, `PORT=8000` and `CLIENT_IP_HEADER=cf-connecting-ip`.
 4. Add the deployed `/api/auth/callback` URL to the Supabase redirect allow list.
 
+For Genie set the `LLM_*` variables too, with `LLM_REASONING_EFFORT=none` on Fireworks. Without it the model thinks before every answer: in the eval of 25 December a chat turn then took 5.5 s on average against 3.2 s, with the same score.
+
 A free service sleeps after 15 minutes without incoming requests. An external monitor calls `/api/health/ready` every 10 minutes to keep it awake.
 
 Keep the app in a region close to the database, because each request makes many round trips. Do not give the running app the migration URL or any Supabase secret key. Migrations and imports run from a checkout, not inside the image.
