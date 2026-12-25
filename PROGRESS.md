@@ -1668,3 +1668,44 @@ The owner tried the branch in the browser against the hosted database (owner's w
 - **Fault shown first:** a new Playwright test holds the answer to a cart write and counts the line: 3 before the change, 0 after.
 - **Checks run:** Playwright 12 passed (desktop and mobile), lint, typecheck, prettier, unit tests 200 passed.
 - **Open, owner's choice:** show a click at once and correct it when the server answers (optimistic cart), and fewer round trips per request. Neither is built.
+
+## Latency fixes (`perf/latency-fixes`, cut from `main` at `4fc35c1`) · 25 December 2026
+
+Full report: [docs/latency-fixes.md](docs/latency-fixes.md). 17 code commits, local only. Not pushed, no pull request, nothing deployed, no change to the hosted database, no migration.
+
+**Done.** Fewer database round trips per request, with no change to a business rule, a public contract or a table.
+
+| Request | Before | After |
+| --- | ---: | ---: |
+| `GET /api/session` | 9 | 4 |
+| `GET /api/profile` | 5 | 4 |
+| `GET /api/cart` | 9 | 5 |
+| `GET /api/restaurants` | 11 | 7 |
+| `GET /api/orders` | 8 to 9 | 4 |
+| Cart: add a dish | 23 | 15 |
+| Cart: change a quantity | 22 | 15 |
+| Order: cancel | 19 | 14 |
+| Chat: "hello" | 44 | 29 |
+| Chat: order to review | 117 | 87 |
+| Chat: approve | 82 | 65 |
+| Unknown cookie | 4 | 1 |
+
+- **Database access.** A credential is read in one round trip on a small pool that holds the identity role (`Database.identity_row`; decision recorded in `DB_SCHEMA.md`). A transaction starts with one message. The pool hands out the connection used last and tests only an idle one, with one message. A batch statement lives as long as its connection. The app holds 8 + 2 connections, 10 as before.
+- **Requests.** Session state asks only whether a profile exists. Profile and default address are one statement. An order is read again only when reconciling changed it. A cart change is two statements. Adding a dish reads the dishes once. Tastes said together are one write. A turn is admitted with one read.
+- **Chat.** Searches for similar dish names run side by side. The connections to the MCP server live as long as the app; each turn keeps its own client.
+- **Web app.** The page asks for session, profile and cart in one round. A freshly loaded page reads nothing twice. A change to a line already in the cart shows at once and is taken back if the server refuses it. Order marks are not read while the tab is hidden.
+- **Guard.** `backend/tests/genie/test_round_trips.py` holds a limit for each request above. `evals/roundtrips.py` counts the same on the wire.
+
+**Faults shown first, then fixed.** The idle connection test cost two round trips, and in one form reconnected every time while its unit test passed (seen on the wire). A batch statement expired after 300 s (24 round trips against 22). A cancelled request could give back a connection with its `ROLLBACK` in flight. One dead connection left its pool neighbours untested. A failed search left the others running. A repeated cart click flickered back to the old quantity. One frontend test read the page before an effect had run (about 1 failure in 8 runs; 14 clean runs after the fix).
+
+**Checks run on the final code.** Backend 799 tests, eval tests 22, ruff, ruff format, mypy: pass. Frontend lint, typecheck, prettier, build: pass. Frontend unit tests 220, 14 runs in a row. Playwright 16 (desktop and mobile). 40-case eval: 37 of 40 strict, 37 of 38 feasible, 0 violations, cases 5, 6 and 34 fail as on `main`. Chat in the running app with the real model on a throwaway local database: an order placed and approved, three times. Built web app in Chromium against the real backend: one round at the start, each path asked for once, a quantity change drawn 72 to 80 ms after the click.
+
+**Eval timing.** The eval runs on a local database, where a round trip costs under a millisecond, so it cannot show this gain; it shows that nothing broke. Its mean turn did not go down: 4,894 ms on `main` (`4fc35c1`, run the same hour), 5,489 ms on the final code, the difference all in model time and inside the model's own variation (two runs of this branch differ by 1.1 s). One thing seen and not explained: the model now writes about 29,700 output tokens for the 40 cases against 11,357 in the morning's report, on unchanged `main` as well, with the same model name, prompt revision and settings.
+
+**Not built, the owner's choice.** Approve in one transaction (6 round trips, but a failed approve would leave the prompt active). The plan riding in the review turn's insert (7). Turn finish in one write (2). Claim writes merged (2, medium risk). No second memory read after a stated taste (4). A model-time trial. The restaurant name on the cart contract.
+
+**Not verified.** Anything on the deployed app or the hosted database, including the cost of one round trip there. The back/forward cache and a refused cart write in a real browser. Login, signup and voice in a browser. The cause of the older unstable test "shows in the chat why a quiet reading failed" (2 failures in about 14 earlier runs on this branch, none in the last 14).
+
+**Waiting for the owner.** The word to push `perf/latency-fixes` and open a pull request. Deleting `MCP_SERVER_URL` on Render and in `.env.render`. A choice on each item not built.
+
+**Model spend so far:** about US$1.45 of the US$10 allowed.
