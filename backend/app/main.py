@@ -13,7 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from starlette.routing import Route
 
-from app.api import auth, cart, catalogue, health, orders, profile, voice
+from app.api import auth, cart, catalogue, health, orders, profile, voice, weather
 from app.api import eval as eval_api
 from app.api.web import WebApp
 from app.commerce.orders import Timeline
@@ -21,6 +21,7 @@ from app.commerce.service import Commerce
 from app.commerce.similar import DishQuery
 from app.connectors.embeddings import Embedder
 from app.connectors.speech import Speaker, Transcriber
+from app.connectors.weather import WeatherService
 from app.core import jobs
 from app.core.contracts import ErrorCode, ErrorEnvelope
 from app.core.crypto import Secrets
@@ -93,6 +94,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await app.state.transcriber.close()
     if app.state.speaker:
         await app.state.speaker.close()
+    if app.state.weather:
+        await app.state.weather.close()
     if app.state.dish_query:
         await app.state.dish_query.embedder.close()
     if app.state.db:
@@ -148,6 +151,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.speaker = Speaker(
             settings.tts_base_url, settings.tts_api_key.get_secret_value(), settings.tts_model
         )
+    app.state.weather = None
+    if settings.enable_contextual_suggestions:
+        # Its clock is the real one, whatever clock the orders run on.
+        app.state.weather = WeatherService(settings.open_meteo_base_url)
     if settings.database_url:
         app.state.db = Database(settings.database_url.get_secret_value())
         app.state.secrets = Secrets.from_settings(settings)
@@ -182,6 +189,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(cart.router)
     app.include_router(orders.router)
     app.include_router(voice.router)
+    app.include_router(weather.router)
     if app.state.commerce:
         app.state.mcp = McpEndpoint(app.state, settings)
         # A route, not a mount: /mcp answers as written, with no redirect to /mcp/.

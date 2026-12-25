@@ -481,6 +481,31 @@
         "title": "City",
         "type": "string"
       },
+      "CityWeather": {
+        "additionalProperties": false,
+        "description": "`weather` is None when there is no fresh reading. That is an answer, not an error:\nsuggestions then stay as they are without the weather.",
+        "properties": {
+          "city": {
+            "$ref": "#/components/schemas/City"
+          },
+          "weather": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Weather"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "city",
+          "weather"
+        ],
+        "title": "CityWeather",
+        "type": "object"
+      },
       "Constraints": {
         "additionalProperties": false,
         "properties": {
@@ -3326,6 +3351,40 @@
           }
         },
         "title": "ViewCartInput",
+        "type": "object"
+      },
+      "Weather": {
+        "additionalProperties": false,
+        "properties": {
+          "condition": {
+            "enum": [
+              "clear",
+              "cloudy",
+              "rain",
+              "storm",
+              "fog",
+              "hot",
+              "cold"
+            ],
+            "title": "Condition",
+            "type": "string"
+          },
+          "observed_at": {
+            "format": "date-time",
+            "title": "Observed At",
+            "type": "string"
+          },
+          "temperature_c": {
+            "title": "Temperature C",
+            "type": "number"
+          }
+        },
+        "required": [
+          "condition",
+          "temperature_c",
+          "observed_at"
+        ],
+        "title": "Weather",
         "type": "object"
       },
       "WebAddInput": {
@@ -7024,6 +7083,107 @@
         "summary": "Transcribe",
         "tags": [
           "voice"
+        ]
+      }
+    },
+    "/api/weather": {
+      "get": {
+        "operationId": "current_api_weather_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "city",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/City"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CityWeather"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Current",
+        "tags": [
+          "weather"
         ]
       }
     }

@@ -1504,3 +1504,38 @@ Checks, run here after the agent: `npm run lint`, `npm run typecheck`, `npm test
 Seen and not changed: the card is `role="status"`, so a screen reader may announce each new "Checked h:mm" (every five minutes per order in progress). The snapshot's JSON is not checked against a schema in the browser, as for every other read of the API.
 
 Phase-end review of the diff against the plan and DevSTD: one feed and one map for every card, one table of status words, one rule for "ended" (`ended` in `useOrderFeed.ts`), no existing test weakened, and with the switch off the page behaves as before (two tests hold that no stream is opened).
+### Phase G: suggestions by time of day and weather · branch `feat/contextual-suggestions` (cut from `feat/live-tracking`)
+
+Built by a second agent in its own worktree in parallel with Phase F, then reviewed and applied here. Everything is behind `ENABLE_CONTEXTUAL_SUGGESTIONS`, off by default.
+
+**Task G1, the weather reading (done).**
+
+- `backend/app/connectors/weather.py`: `WeatherService.current(city)` gives `Weather` (`condition`, `temperature_c`, `observed_at`) or `None`. It asks Open-Meteo's forecast endpoint for `temperature_2m` and `weather_code` at the fixed centre of the city and sends nothing else (a test pins the exact parameters). Time-out 2 seconds, one retry, a reading kept 15 minutes per city, a reading older than 30 minutes not returned. Every failure gives `None` and one telemetry word (`unreachable`, `refused`, `malformed`). The service has its own clock, the real one, so a reading is never judged against the pinned clock of the eval.
+- `GET /api/weather?city=` (`backend/app/api/weather.py`), signed-in: `{city, weather}` with `weather: null` when there is no fresh reading; 404 with the switch off; `INVALID_ARGUMENT` for an unknown city. New types `CityWeather` and `Weather` in `openapi.json` and the generated types.
+- Settings `enable_contextual_suggestions` and `open_meteo_base_url` (https required when the switch is on).
+
+**The provider, read from its own pages on 25 December 2026 before the adapter was written** (open-meteo.com `/en/docs`, `/en/terms`, `/en/licence`): endpoint `/v1/forecast`, no key; `current` values come from 15-minute model data; `timeformat=unixtime`; errors are HTTP 400. The weather codes of the documentation map to the seven conditions (0, 1 clear; 2, 3 cloudy; 45, 48 fog; 51 to 67 and 80 to 82 rain; 71 to 77, 85, 86 snow, read as cold; 95 to 99 storm). Any other code is treated as malformed. Under a clear or cloudy sky, 35°C and above is `hot` and 15°C and below is `cold`: these two thresholds are our choice. A precipitation code covers the hour before, so "Raining" can be up to an hour late.
+
+**Two conditions of the provider that the owner must decide before the switch goes on:**
+
+1. **The free API is for non-commercial use only** (under 10,000 calls a day). A commercial deployment needs their paid plan, a key and another host name. The connector is written for the keyless endpoint, so the unused `OPEN_METEO_API_KEY` line was removed from `.env.example`.
+2. **The data is CC BY 4.0 and must be credited with a link wherever it is shown** ("Weather data by Open-Meteo.com"). **The web app does not show this link yet.** The plan lists no frontend file for this phase. Until the link is on the page, the switch must stay off.
+
+**Departures from the plan.** A failure is remembered for one minute per city, so an outage costs one wait a minute and not one in every chat turn. `observed_at` must carry a time zone.
+
+**Tests (written first by the second agent, then re-run here):** `tests/connectors/test_weather.py` (51 cases) and `tests/api/test_weather.py` (9): normalisation and the exact request, every code group and both thresholds, 12 refused or malformed answers, slow and failed answers with one retry, the 15-minute keep, the 30-minute rule, the one-minute failure memory, the route's answers and refusals. The connector tests first failed only because the module did not exist; the agent then broke the code seven ways (no keep, 60-minute freshness, one attempt, no failure memory, no hot rule, a retry of a malformed answer, an extra parameter) and each made a named test fail.
+
+**One live call per city**, through the connector, asked at 2026-12-25T10:15:43Z, all HTTP 200:
+
+| City | Condition | Temperature | Observed (UTC) | Code |
+| --- | --- | --- | --- | --- |
+| Bengaluru | cloudy | 29.0°C | 10:15 | 3 |
+| Mumbai | cloudy | 28.2°C | 10:15 | 2 |
+| Delhi | clear | 23.7°C | 10:15 | 0 |
+| Hyderabad | cloudy | 27.1°C | 10:15 | 2 |
+| Chennai | clear | 27.9°C | 10:15 | 1 |
+| Pune | cloudy | 30.0°C | 10:15 | 3 |
+
+The answer had the documented shape. `time` is the start of the 15-minute step, so a reading is 0 to 15 minutes old when fetched.
+
+Open, not built: no rate limit on `GET /api/weather` (upstream calls are bounded by the 15-minute keep); two turns on a cold cache each make their own request; a cache miss is awaited inside the turn (at most about 4 seconds, once a minute, during an outage).

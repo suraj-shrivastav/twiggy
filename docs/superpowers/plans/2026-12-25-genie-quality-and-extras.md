@@ -363,9 +363,9 @@ class WeatherService:
 
 ### Task G1: The weather reading
 
-- [ ] Tests with a stubbed HTTP transport and an injected clock: a good answer is normalised; a slow, failed or malformed answer gives `None`; a second call within 15 minutes makes no request; a reading older than 30 minutes is not returned; the route answers the reading or the unavailable state, and refuses an unknown city.
-- [ ] Code: the connector, the route, the settings, the contract and generated types.
-- [ ] One live call per city, recorded. Checks, commit: `feat(weather): read current city weather behind a switch`.
+- [x] Tests with a stubbed HTTP transport and an injected clock: a good answer is normalised; a slow, failed or malformed answer gives `None`; a second call within 15 minutes makes no request; a reading older than 30 minutes is not returned; the route answers the reading or the unavailable state, and refuses an unknown city.
+- [x] Code: the connector, the route, the settings, the contract and generated types.
+- [x] One live call per city, recorded. Checks, commit: `feat(weather): read current city weather behind a switch`.
 
 ### Task G2: Genie uses it
 

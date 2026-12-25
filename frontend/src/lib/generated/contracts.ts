@@ -91,6 +91,7 @@ export const CityValues = [
   "Chennai",
   "Pune",
 ] as const;
+export type CityWeather = { city: City; weather: Weather | null };
 export type Constraints = {
   diet?: Diet | null;
   excluded_allergens?: Array<string> | null;
@@ -542,6 +543,11 @@ export type UpdateCartInput = {
 export type VegType = "veg" | "egg" | "nonveg";
 export const VegTypeValues = ["veg", "egg", "nonveg"] as const;
 export type ViewCartInput = { cart_id?: string | null };
+export type Weather = {
+  condition: "clear" | "cloudy" | "rain" | "storm" | "fog" | "hot" | "cold";
+  observed_at: string;
+  temperature_c: number;
+};
 export type WebAddInput = {
   cart_id: string;
   constraints?: Constraints | null;
