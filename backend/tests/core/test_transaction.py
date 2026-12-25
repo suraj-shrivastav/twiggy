@@ -151,15 +151,22 @@ async def test_a_connection_lost_while_idle_is_replaced(own, owner_engine, monke
             assert (await tx.execute(PID)).scalar_one() not in lost
 
 
-async def test_an_idle_connection_is_tested_with_one_statement(own, monkeypatch):
-    tested = []
+async def test_an_idle_connection_is_tested_with_one_message(own, monkeypatch):
     await both_open(own)
+    async with own.engine.connect() as connection:
+        driver = type((await connection.get_raw_connection()).driver_connection)
+    sent = []
+    plain = driver.execute
+
+    async def noted(self, query, *args, **kwargs):
+        sent.append(query.split(";")[0])
+        return await plain(self, query, *args, **kwargs)
+
+    monkeypatch.setattr(driver, "execute", noted)
     monkeypatch.setattr(session, "IDLE_PING_SECONDS", 0.0)
-    # The dialect's own test wraps its statement in a transaction: three round trips.
-    monkeypatch.setattr(own.engine.sync_engine.dialect, "do_ping", tested.append)
     async with own.transaction(Role.ACTOR) as tx:
         assert (await tx.execute(STATE)).one()[0] == "twiggy_actor"
-    assert tested == []
+    assert sent == ["SELECT 1", "BEGIN ISOLATION LEVEL READ COMMITTED", "COMMIT"]
 
 
 async def test_an_idle_connection_that_still_works_is_kept(own, monkeypatch):
@@ -178,3 +185,61 @@ async def test_a_batch_statement_is_kept_for_the_life_of_its_connection(db):
     async with db.engine.connect() as connection:
         driver = (await connection.get_raw_connection()).driver_connection
         assert driver._stmt_cache.get_max_lifetime() == 0  # 0 is no limit.
+
+
+@pytest.mark.parametrize("how", ["in a statement", "twice"])
+async def test_a_cancelled_transaction_has_ended_before_its_connection_is_used_again(
+    own, owner_engine, how
+):
+    inside = asyncio.Event()
+
+    async def work() -> None:
+        async with own.transaction(Role.IDENTITY) as tx:
+            inside.set()
+            if how == "in a statement":
+                await tx.execute(text("SELECT pg_sleep(30)"))
+            await asyncio.sleep(30)
+
+    task = asyncio.create_task(work())
+    await inside.wait()
+    await asyncio.sleep(0.1)
+    task.cancel()
+    if how == "twice":  # The second arrives while the rollback is on its way.
+        await asyncio.sleep(0)
+        task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    for _ in range(4):  # More transactions than the pool has connections.
+        async with own.transaction(Role.ACTOR) as tx:
+            assert (await tx.execute(STATE)).one()[0] == "twiggy_actor"
+    assert await left_open(own, owner_engine) == 0
+
+
+async def test_an_ending_runs_to_its_end_however_often_it_is_cancelled():
+    ended = []
+
+    async def ending() -> None:
+        await asyncio.sleep(0.05)
+        ended.append(True)
+
+    task = asyncio.create_task(session._settled(ending()))
+    for _ in range(2):
+        await asyncio.sleep(0)
+        task.cancel()
+    with pytest.raises(asyncio.CancelledError):  # Raised once the ending is over.
+        await task
+    assert ended == [True]
+
+
+async def test_one_lost_connection_puts_the_others_to_the_test(own, owner_engine):
+    lost = await both_open(own)
+    async with owner_engine.connect() as connection:
+        await connection.execute(
+            text("SELECT pg_terminate_backend(pid) FROM unnest(CAST(:pids AS int[])) AS pid"),
+            {"pids": sorted(lost)},
+        )
+    with pytest.raises(DBAPIError):  # Neither sat idle long enough to be tested first.
+        async with own.transaction(Role.ACTOR):
+            pass
+    # The other one is lost too. It is tested before its next use, so no request fails.
+    assert lost.isdisjoint(await both_open(own))

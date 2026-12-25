@@ -1,6 +1,7 @@
 """The pool that reads credentials: the identity role for its whole life, and nothing more."""
 
 import pytest
+from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
 WHO = "SELECT current_user AS role, coalesce(current_setting('twiggy.actor_id', true), '') AS actor"
@@ -27,3 +28,11 @@ async def test_the_main_pool_still_starts_with_no_role(db):
     async with db.engine.connect() as connection:
         row = (await connection.exec_driver_sql("SELECT current_user")).one()
     assert row[0] == db.engine.url.username.split(".")[0]
+
+
+async def test_a_credential_read_starts_no_transaction(db):
+    # One statement is one round trip only while the driver starts nothing around it.
+    async with db.identity.connect() as connection:
+        await connection.execute(text(WHO))
+        driver = (await connection.get_raw_connection()).driver_connection
+        assert not driver.is_in_transaction()
