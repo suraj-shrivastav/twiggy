@@ -94,8 +94,8 @@ export function Conversation({
   const [now, setNow] = useState(0);
   const [retry, setRetry] = useState<Retry>();
   const [recheck, setRecheck] = useState(false);
-  // The review is being read again after a cart change, with nothing said in the chat.
-  const [updating, setUpdating] = useState(false);
+  // The review that a quiet turn is reading again, after a cart change.
+  const [rereading, setRereading] = useState<ReviewRequired>();
   const sentFrom = useRef(cart);
   const shown = useRef<Shown>({});
   const pending = useRef<TurnRequest | undefined>(undefined);
@@ -107,7 +107,7 @@ export function Conversation({
     follow = useRef(true);
   const blocked = disabled || !["idle", "terminal"].includes(phase);
   const working =
-    (phase === "submitting" || phase === "streaming") && !updating;
+    (phase === "submitting" || phase === "streaming") && !rereading;
   const visible =
     review && activeReview(review, cart, now) ? review : undefined;
   // The offer names only an ID. The cards shown in this conversation have the name.
@@ -139,7 +139,7 @@ export function Conversation({
   }, [history, review, offer, receipt, phase]);
   function finish() {
     pending.current = undefined;
-    setUpdating(false);
+    setRereading(undefined);
     setPhase("terminal");
     lock(false);
   }
@@ -261,7 +261,7 @@ export function Conversation({
     setReceipt(undefined);
     setReview(undefined);
     setOffer(undefined);
-    setUpdating(quiet);
+    setRereading(quiet ? review : undefined);
     if (!quiet) {
       follow.current = true;
       setHistory((prev) => [
@@ -359,9 +359,12 @@ export function Conversation({
     !cart.blockers.length &&
     cart.total_paise <= cart.max_total_paise;
   if (moved && !blocked && !orderable) setReview(undefined);
+  const following = !!review && moved && orderable;
+  // The review being replaced, from the cart change until its reading ends.
+  const previous = following ? review : rereading;
   const followed = useRef("");
   useEffect(() => {
-    if (!review || !moved || blocked || !orderable) return;
+    if (!following || blocked || document.hidden) return;
     const key = cart.cart_id + ":" + cart.cart_version;
     // One reading for each state of the cart, so a refusal cannot loop.
     if (followed.current === key) return;
@@ -396,8 +399,14 @@ export function Conversation({
     },
   }));
   useEffect(() => {
-    checkout({ review: visible, updating, expired, busy: blocked });
-  }, [checkout, visible, updating, expired, blocked]);
+    checkout({
+      review: visible,
+      updating: !!previous,
+      previous,
+      expired,
+      busy: blocked,
+    });
+  }, [checkout, visible, previous, expired, blocked]);
   return (
     <>
       <div

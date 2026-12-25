@@ -6,7 +6,7 @@ import { Api } from "../src/lib/api";
 import { inr } from "../src/lib/money";
 import { Orders } from "../src/features/orders/Orders";
 import { Checkout } from "../src/features/checkout/Checkout";
-import type { ReviewRequired } from "../src/lib/generated/contracts";
+import type { Cart, ReviewRequired } from "../src/lib/generated/contracts";
 import historyPage from "../../backend/tests/commerce/fixtures/list_orders.json";
 import detail from "../../backend/tests/commerce/fixtures/track_order.json";
 import cart from "../../backend/tests/commerce/fixtures/view_cart.json";
@@ -105,6 +105,7 @@ function review(order_at: string | null, scheduling = false, over = {}) {
   render(
     createElement(Checkout, {
       review: r,
+      cart: cart as Cart,
       actions,
       disabled: false,
       scheduling,

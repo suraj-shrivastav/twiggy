@@ -68,6 +68,7 @@ it("keeps its state when the same review is reported twice", () => {
   const off = result.current.state;
   expect(off).toEqual({
     review: undefined,
+    previous: undefined,
     updating: false,
     expired: false,
     busy: false,
@@ -85,6 +86,7 @@ it("keeps its state when the same review is reported twice", () => {
     { review: undefined },
     { review: { ...review, display_ref: "another" } },
     { review: { ...review, expires_at: "2030-01-01T00:00:00Z" } },
+    { previous: review },
   ]) {
     act(() => result.current.report({ ...next, ...change }));
     expect(result.current.state).toEqual({ ...next, ...change });

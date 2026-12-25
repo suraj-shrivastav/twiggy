@@ -649,12 +649,30 @@ it("asks for a review from the cart and keeps the phone sheet open", () => {
   expect(actions.open).toHaveBeenCalledOnce();
   expect(close).not.toHaveBeenCalled();
 });
-it("says the review is being read again, with nothing to confirm", () => {
-  panelWith({ ...idle, updating: true, busy: true });
+it("keeps the checkout in place, locked, while the review is read again", () => {
+  // The review being replaced priced one dosa fewer than the cart on screen.
+  const previous = reviewOf({ ...cart, total_paise: 22000 } as Cart);
+  const { actions } = panelWith({
+    ...idle,
+    updating: true,
+    busy: true,
+    previous,
+  });
+  const section = screen.getByRole("region", { name: "Order review" });
   expect(screen.getByRole("status").textContent).toBe("Updating your review…");
-  expect(screen.queryByRole("button", { name: /^Confirm order/ })).toBeNull();
+  expect(section.textContent).not.toContain("Expires");
+  expect(section.textContent).toContain("Total₹400");
+  expect(section.textContent).not.toContain("₹220");
+  const confirm = screen.getByRole<HTMLButtonElement>("button", {
+    name: /^Confirm order · ₹400/,
+  });
+  expect(confirm.disabled).toBe(true);
+  fireEvent.click(confirm);
+  expect(actions.approve).not.toHaveBeenCalled();
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", { name: "Decline" }).disabled,
+  ).toBe(true);
   expect(screen.queryByRole("button", { name: /^Review order/ })).toBeNull();
-  expect(screen.getByText("₹400")).toBeTruthy();
 });
 it("says the last review expired and offers a new one", () => {
   const { actions } = panelWith({ ...idle, expired: true });

@@ -146,6 +146,7 @@ function mount(options: { cart?: Cart; latest?: Cart; voice?: boolean } = {}) {
       state.review &&
         createElement(Checkout, {
           review: state.review,
+          cart: shown,
           actions,
           disabled: state.busy,
           scheduling: true,
@@ -598,13 +599,16 @@ it("reads the review again by itself when the person changes the cart", async ()
   await waitFor(() =>
     expect(chat.stage.state).toMatchObject({ updating: true, busy: true }),
   );
+  // Nothing can be approved meanwhile; the cart panel is given the review being replaced.
   expect(chat.stage.state.review).toBeUndefined();
+  expect(chat.stage.state.previous?.display_ref).toBe(review.display_ref);
   expect(screen.queryByText(/genie is working/i)).toBeNull();
   live.push(["review_required", { ...review, cart: more }]);
   live.push(done("completed"));
   live.close();
   expect(await button(/^Confirm order/)).toBeTruthy();
   expect(chat.stage.state.updating).toBe(false);
+  expect(chat.stage.state.previous).toBeUndefined();
   expect(screen.getAllByText(/Your order is/)).toHaveLength(1);
   expect(
     screen.getByTestId("chat").querySelectorAll(".scroll > *"),
@@ -624,6 +628,7 @@ it("shows in the chat why a quiet reading failed", async () => {
     "Genie is temporarily unavailable.",
   );
   expect(chat.stage.state).toMatchObject({ updating: false, busy: false });
+  expect(chat.stage.state.previous).toBeUndefined();
   absent(/^Confirm order/);
   expect(chat.sent).toHaveLength(2);
 });

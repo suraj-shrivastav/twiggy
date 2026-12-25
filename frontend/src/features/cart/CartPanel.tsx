@@ -92,6 +92,9 @@ export function CartPanel({
   const [confirm, setConfirm] = useState(false),
     [cap, setCap] = useState("");
   const proposed = paise(cap);
+  // While a review is read again, the one it replaces holds the checkout's place.
+  const reviewed =
+    checkout.review ?? (checkout.updating ? checkout.previous : undefined);
   return (
     <div className="cart">
       <section className="tile">
@@ -261,9 +264,11 @@ export function CartPanel({
         </Sheet>
       )}
       <footer className="tile">
-        {checkout.review ? (
+        {reviewed ? (
           <Checkout
-            review={checkout.review}
+            review={reviewed}
+            cart={c}
+            updating={!checkout.review}
             actions={actions}
             disabled={disabled || checkout.busy}
             scheduling={scheduling}
@@ -286,32 +291,26 @@ export function CartPanel({
               <h2>Total</h2>
               <strong className="total">{inr(c.total_paise)}</strong>
             </div>
-            {checkout.updating ? (
-              <p role="status">Updating your review…</p>
-            ) : (
-              <>
-                {checkout.expired && (
-                  <p className="meta">The last review expired.</p>
-                )}
-                <Button
-                  className="cta"
-                  disabled={disabled || !c.items.length || !!c.blockers.length}
-                  onClick={() => {
-                    // The review opens here, so the phone sheet stays. Only the
-                    // address form needs it out of the way.
-                    if (!profile.address?.serviceable) close();
-                    actions.open();
-                  }}
-                >
-                  {profile.address?.serviceable
-                    ? "Review order"
-                    : "Add delivery address"}
-                  <span className="go" aria-hidden="true">
-                    <ArrowUpRight />
-                  </span>
-                </Button>
-              </>
+            {checkout.expired && (
+              <p className="meta">The last review expired.</p>
             )}
+            <Button
+              className="cta"
+              disabled={disabled || !c.items.length || !!c.blockers.length}
+              onClick={() => {
+                // The review opens here, so the phone sheet stays. Only the
+                // address form needs it out of the way.
+                if (!profile.address?.serviceable) close();
+                actions.open();
+              }}
+            >
+              {profile.address?.serviceable
+                ? "Review order"
+                : "Add delivery address"}
+              <span className="go" aria-hidden="true">
+                <ArrowUpRight />
+              </span>
+            </Button>
           </>
         )}
       </footer>

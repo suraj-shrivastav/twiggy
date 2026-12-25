@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { CalendarClock, Clock, MapPin } from "lucide-react";
-import type { ReviewRequired } from "@/lib/generated/contracts";
+import type { Cart, ReviewRequired } from "@/lib/generated/contracts";
 import { Button } from "@/components/ui/button";
 import { inr } from "@/lib/money";
 import { clock } from "./Receipt";
@@ -16,17 +16,22 @@ const day = (s: string) =>
 // The review of the cart, drawn under the cart's own dishes and requirements.
 export function Checkout({
   review: r,
+  cart: c,
   actions,
-  disabled,
+  disabled: off,
   scheduling,
+  updating,
 }: {
   review: ReviewRequired;
+  cart: Cart; // The cart on screen. The amounts are its own, also while a review is read again.
   actions: CheckoutControl;
   disabled: boolean;
   scheduling?: boolean; // The order time can be chosen.
+  updating?: boolean; // The review is being replaced: everything is locked.
 }) {
   const [picking, setPicking] = useState(false);
-  const { address: a, cart: c, delivery_window: w } = r;
+  const { address: a, delivery_window: w } = r;
+  const disabled = off || !!updating;
   const high = r.step === "high_value";
   const timed = scheduling && !high;
   // It opens at the foot of the cart, which may be below the fold.
@@ -52,10 +57,16 @@ export function Checkout({
           </Button>
         )}
       </div>
-      <p className="cluster text-warning">
-        <Clock />
-        Expires {clock(r.expires_at)}
-      </p>
+      {updating ? (
+        <p className="cluster" role="status">
+          Updating your review…
+        </p>
+      ) : (
+        <p className="cluster text-warning">
+          <Clock />
+          Expires {clock(r.expires_at)}
+        </p>
+      )}
       <strong className="simulation">
         Simulated order · No payment required
       </strong>
