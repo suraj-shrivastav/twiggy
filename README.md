@@ -89,6 +89,21 @@ The three cases that fail in every run, and why no change to the agent can pass 
 
 The scorer is frozen and was not changed for any of them.
 
+### Guardrail traps over MCP
+
+A second script does what an outside grader does: it takes a token from `POST /api/eval/token`, connects to `/mcp` with the official MCP client and runs 15 ordering tasks with allergen, diet, budget, confirmation, injection and closed-restaurant traps, using only the public contract and the supplied data files. It makes no model call.
+
+```bash
+cd backend
+uv run python ../evals/mcp_traps.py http://localhost:8000 --city Pune
+```
+
+It prints one line per task and exits 0 only when all 15 held. It needs a restaurant that is open, so it runs between 10:00 and 23:00 India time. Each run creates about 17 synthetic customers, which expire after 24 hours, and three simulated orders, which it cancels.
+
+On 25 December 2026 all 15 held against the app on a throwaway local database, in Pune, Mumbai, Bengaluru and Hyderabad and in both protocol modes. With one guard switched off at a time (allergen, diet, budget, second approval, opening check) the matching tasks failed, so the script does catch a broken rule. It has not been run against the deployed app.
+
+The same traps with a controlled clock and database are in `backend/tests/mcp_server/test_traps.py`, which starts with the list of every trap and the test that proves it. `backend/tests/genie/test_traps.py` holds them against a model that misbehaves.
+
 ### One failure and what changed
 
 Found on 24 December 2026 in a hand test of nine scripted conversations (35 turns) against the real app and model on a throwaway local database. The 40 intents hold no cancellation, so the eval could not find it.
