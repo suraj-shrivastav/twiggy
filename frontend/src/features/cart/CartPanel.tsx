@@ -63,7 +63,8 @@ export function Constraints({
 }
 export function CartPanel({
   api,
-  cart: c,
+  cart,
+  pending,
   profile,
   name,
   disabled,
@@ -75,7 +76,8 @@ export function CartPanel({
   clearSwap,
 }: {
   api: Api;
-  cart: Cart;
+  cart: Cart; // The cart the server last sent.
+  pending?: Cart; // While a write runs: the cart it should leave, drawn in its place.
   profile: ProfileView;
   name?: string;
   disabled: boolean;
@@ -86,7 +88,9 @@ export function CartPanel({
   swap: (id: string, restaurant?: Restaurant, dish?: Dish) => void;
   clearSwap: () => void;
 }) {
-  const repair = useRepairMenu(api, c, profile);
+  // The menu is read for the server's cart. A write that runs changes nothing in it.
+  const repair = useRepairMenu(api, cart, profile);
+  const c = pending ?? cart;
   const menu = repair?.menu;
   const close = useContext(CloseCart);
   const [confirm, setConfirm] = useState(false),

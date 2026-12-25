@@ -1,7 +1,17 @@
 import { it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import type { Cart } from "../src/lib/generated/contracts";
-import { add, edit, accept, swap, canChoose } from "../src/features/cart/state";
+import {
+  add,
+  budget,
+  discard,
+  edit,
+  expected,
+  accept,
+  swap,
+  update,
+  canChoose,
+} from "../src/features/cart/state";
 const fixture = (name: string) =>
   JSON.parse(
     readFileSync(
@@ -54,4 +64,34 @@ it("accepts server-eligible unknown allergen coverage only without exclusions", 
       dish,
     ),
   ).toBe(false);
+});
+it("prices a change to the cart's own lines from their unit prices", () => {
+  const other = { ...cart.items[0], dish_id: "D0002", name: "Plain rice" };
+  const two: Cart = {
+    ...cart,
+    items: [cart.items[0], other],
+    subtotal_paise: 72000,
+    total_paise: 76000,
+  };
+  const more = expected(two, edit(two, "D0001", 3))!;
+  expect(more.items.map((i) => [i.quantity, i.line_total_paise])).toEqual([
+    [3, 54000],
+    [2, 36000],
+  ]);
+  expect(more.subtotal_paise).toBe(90000);
+  // What the server added to the subtotal stays as it last said.
+  expect(more.total_paise).toBe(94000);
+  expect(more.cart_version).toBe(two.cart_version);
+  const fewer = expected(two, edit(two, "D0001", 0))!;
+  expect(fewer.items).toEqual([other]);
+  expect(fewer.subtotal_paise).toBe(36000);
+  expect(expected(two, update(two, []))!.items).toEqual([]);
+});
+it("expects nothing of a write whose result only the server can price", () => {
+  expect(expected(cart, add(cart, "D0001"))).toBeUndefined();
+  expect(
+    expected(cart, update(cart, swap(cart, "D0001", "D0002"))),
+  ).toBeUndefined();
+  expect(expected(cart, discard(cart))).toBeUndefined();
+  expect(expected(cart, budget(cart, 90000))).toBeUndefined();
 });

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Cart } from "@/lib/generated/contracts";
 import { Api, Failure, message } from "@/lib/api";
-import { accept, type Write } from "./state";
+import { onComeback } from "@/lib/comeback";
+import { accept, expected, type Write } from "./state";
 
 // `first` is a cart request the caller already started, used for the first read only.
 export function useCart(api: Api, first?: Promise<Cart>) {
@@ -17,6 +18,8 @@ export function useCart(api: Api, first?: Promise<Cart>) {
     good = useRef(false),
     quiet = useRef(-1);
   const [retry, setRetry] = useState<Write>();
+  // While a write runs: the cart it should leave, drawn in place of the cart.
+  const [pending, setPending] = useState<Cart>();
   // Takes a cart the server just sent. Returns nothing when it is older than the one held.
   const apply = useCallback((next: Cart) => {
     const old = current.current;
@@ -89,17 +92,13 @@ export function useCart(api: Api, first?: Promise<Cart>) {
     }
     const active = seq;
     const initial = window.setTimeout(sync, 0);
-    window.addEventListener("online", sync);
+    const stop = onComeback(sync);
     window.addEventListener("offline", offline);
-    window.addEventListener("pageshow", sync);
-    document.addEventListener("visibilitychange", sync);
     return () => {
       clearTimeout(initial);
       active.current++;
-      window.removeEventListener("online", sync);
+      stop();
       window.removeEventListener("offline", offline);
-      window.removeEventListener("pageshow", sync);
-      document.removeEventListener("visibilitychange", sync);
     };
   }, [refresh]);
   async function write(op: Write) {
@@ -117,6 +116,7 @@ export function useCart(api: Api, first?: Promise<Cart>) {
     setBusy(true);
     setError("");
     setStatus("");
+    setPending(expected(cart, op));
     let problem = "",
       uncertain = false,
       returned: Cart | undefined;
@@ -132,21 +132,24 @@ export function useCart(api: Api, first?: Promise<Cart>) {
       problem = uncertain
         ? "Connection interrupted. Checking the cart before retrying."
         : message(e);
+      setPending(undefined); // Refused or lost: the cart from before comes back.
     } finally {
       writing.current = false;
     }
-    if (api.signal.aborted) return;
+    if (api.signal.aborted) return setPending(undefined);
     setRetry(uncertain ? op : undefined);
     // A first write that succeeded returns the cart it made. A repeated one may
     // return a stored answer, so that and every failure reads the cart again.
     const latest =
       (!problem && op !== retry && returned?.cart_id && apply(returned)) ||
       (await refresh());
+    setPending(undefined); // Held until here, so the server's cart takes its place.
     if (problem) setError(problem);
     if (latest && !problem) setStatus("Cart updated.");
   }
   return {
     cart,
+    pending,
     refresh,
     apply,
     write,

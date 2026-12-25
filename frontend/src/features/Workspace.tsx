@@ -3,7 +3,7 @@ import { useOrderSignals } from "./orders/signals";
 import { useOrderFeed } from "./orders/useOrderFeed";
 import { Conversation } from "./chat/Conversation";
 import { Composer } from "./chat/Composer";
-import { useCallback, useMemo, useState, useEffect } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   BookOpen,
   CalendarClock,
@@ -18,7 +18,6 @@ import type {
   Dish,
   Restaurant,
   ProfileView,
-  GetMenuResult,
 } from "@/lib/generated/contracts";
 import { Shell } from "@/components/Shell";
 import { Sheet } from "@/components/ui/Sheet";
@@ -29,6 +28,7 @@ import { useCheckout } from "./checkout/useCheckout";
 import { useCart } from "./cart/useCart";
 import { add, swap, update } from "./cart/state";
 import { Results } from "./catalogue/Results";
+import { note, useRestaurantName } from "./catalogue/restaurants";
 
 export function Workspace({
   api,
@@ -55,6 +55,7 @@ export function Workspace({
 }) {
   const {
     cart,
+    pending,
     write,
     refresh,
     apply,
@@ -101,31 +102,14 @@ export function Workspace({
     dish: Dish;
     restaurant: Restaurant;
   }>();
-  const [restaurant, setRestaurant] = useState<Restaurant>();
-  const restaurantId = cart?.restaurant_id;
-  useEffect(() => {
-    if (!restaurantId) return;
-    let live = true;
-    api
-      .request<GetMenuResult>(
-        "/restaurants/" + encodeURIComponent(restaurantId) + "/menu?limit=1",
-      )
-      .then((data) => {
-        if (live) setRestaurant(data.restaurant);
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [api, restaurantId]);
-  const name =
-    restaurantId === restaurant?.restaurant_id ? restaurant?.name : undefined;
+  const name = useRestaurantName(api, cart?.restaurant_id);
   const outgoing =
     target?.cart === cart
       ? cart?.items.find((i) => i.dish_id === target?.id)
       : undefined;
   function choose(r: Restaurant, d: Dish) {
     if (!cart || disabled) return;
+    note(api, r);
     if (
       outgoing ||
       (cart.restaurant_id && cart.restaurant_id !== r.restaurant_id)
@@ -144,7 +128,9 @@ export function Workspace({
     }),
     [actions, serviceable],
   );
-  const count = cart?.items.reduce((sum, i) => sum + i.quantity, 0);
+  // While a cart write runs, the cart panel and its summary draw what it will leave.
+  const shown = pending ?? cart;
+  const count = shown?.items.reduce((sum, i) => sum + i.quantity, 0);
   const feedback = (
     <>
       {!busy && error && <p role="alert">{error}</p>}
@@ -167,6 +153,7 @@ export function Workspace({
           api={api}
           key={cart.cart_id + ":" + cart.cart_version}
           cart={cart}
+          pending={pending}
           profile={profile}
           name={name}
           disabled={disabled}
@@ -262,14 +249,14 @@ export function Workspace({
       }
       cart={panel}
       summary={
-        cart && !stale && checkout.review
-          ? "Review order · " + inr(cart.total_paise)
-          : cart && !stale
+        shown && !stale && checkout.review
+          ? "Review order · " + inr(shown.total_paise)
+          : shown && !stale
             ? count +
               " " +
               (count === 1 ? "item" : "items") +
               " · " +
-              inr(cart.total_paise)
+              inr(shown.total_paise)
             : "Syncing"
       }
     >

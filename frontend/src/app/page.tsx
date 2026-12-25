@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import { Api, message } from "@/lib/api";
+import { onComeback } from "@/lib/comeback";
 import type {
   Cart,
   ProfileView,
@@ -24,12 +25,10 @@ type Account = {
   saves: number;
   callback: string;
 };
-// Only after the session check: a 401 here signs the person out.
-function readCart(api: Api) {
-  const cart = api.request<Cart>("/cart");
-  // The workspace reports a failure when it reads this.
-  cart.catch(() => {});
-  return cart;
+// A request already on its way. Whoever awaits it reports its failure.
+function ahead<T>(request: Promise<T>) {
+  request.catch(() => {});
+  return request;
 }
 export default function Page() {
   const [unverified, setUnverified] = useState(false);
@@ -66,15 +65,20 @@ export default function Page() {
     tabs.current = channel;
     async function initialize() {
       try {
-        const session = await api.session();
+        // One round: the profile and the cart leave with the session check. They are
+        // early reads, so a visitor who is not signed in is not told a session expired,
+        // and they are used only when the check finds a complete account. A reset link
+        // shows its own form and reads neither.
+        const checking = api.session();
+        const early = callback !== "reset" && {
+          profile: ahead(api.early<ProfileView>("/profile")),
+          cart: ahead(api.early<Cart>("/cart")),
+        };
+        const session = await checking;
         const ready =
-          session.authenticated &&
-          session.profile_complete &&
-          callback !== "reset";
-        const cart = ready ? readCart(api) : undefined;
-        const profile = ready
-          ? await api.request<ProfileView>("/profile")
-          : undefined;
+          early && session.authenticated && session.profile_complete;
+        const cart = ready ? early.cart : undefined;
+        const profile = ready ? await early.profile : undefined;
         if (api.signal.aborted) return;
         if (callback && callback !== "reset") {
           url.searchParams.delete("auth");
@@ -117,17 +121,13 @@ export default function Page() {
       }
     }
     void initialize();
-    document.addEventListener("visibilitychange", recheck);
-    window.addEventListener("online", recheck);
-    window.addEventListener("pageshow", recheck);
+    const stop = onComeback(recheck);
     return () => {
       api.close();
       channel.close();
       live.current = undefined;
       tabs.current = undefined;
-      document.removeEventListener("visibilitychange", recheck);
-      window.removeEventListener("online", recheck);
-      window.removeEventListener("pageshow", recheck);
+      stop();
     };
   }, [epoch]);
   function changed(info = "") {
@@ -162,7 +162,8 @@ export default function Page() {
     const updated = {
       ...account,
       profile: next,
-      cart: readCart(api),
+      // The session is known here: a 401 on this read signs the person out.
+      cart: ahead(api.request<Cart>("/cart")),
       saves: account.saves + 1,
     };
     live.current = updated;

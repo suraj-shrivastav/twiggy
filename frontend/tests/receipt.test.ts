@@ -11,7 +11,7 @@ import {
 import { afterEach, expect, it, vi } from "vitest";
 import { Api } from "../src/lib/api";
 import { Receipt } from "../src/features/checkout/Receipt";
-import { useOrderSignals } from "../src/features/orders/signals";
+import { EVERY, useOrderSignals } from "../src/features/orders/signals";
 import type { OrderFeed } from "../src/features/orders/useOrderFeed";
 import type { Order } from "../src/lib/generated/contracts";
 import detail from "../../backend/tests/commerce/fixtures/track_order.json";
@@ -20,6 +20,7 @@ const placed = { ...detail.order, status: "PLACED" } as unknown as Order;
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 it("says the order is placed with its dishes, arrival time and cost", () => {
   const track = vi.fn();
@@ -156,6 +157,35 @@ it("takes the navbar's marks from the feed's orders after its first read, and re
   expect(request).toHaveBeenCalledTimes(2);
   await act(async () => vi.advanceTimersByTime(60_000));
   expect(request).toHaveBeenCalledTimes(2);
+});
+it("leaves the orders unread while the tab is hidden, and reads once when it is seen again", async () => {
+  vi.useFakeTimers();
+  const api = new Api(vi.fn());
+  const request = vi
+    .spyOn(api, "request")
+    .mockImplementation(async (p) => lists(p));
+  let hidden = false;
+  vi.spyOn(document, "hidden", "get").mockImplementation(() => hidden);
+  const turn = (to: boolean) =>
+    act(async () => {
+      hidden = to;
+      fireEvent(document, new Event("visibilitychange"));
+    });
+  render(createElement(Marks, { api }));
+  await act(async () => {});
+  // One read asks for the orders and for the bookings.
+  expect(request).toHaveBeenCalledTimes(2);
+  await turn(true);
+  await act(async () => vi.advanceTimersByTime(3 * EVERY));
+  expect(request).toHaveBeenCalledTimes(2);
+  await turn(false);
+  expect(request).toHaveBeenCalledTimes(4);
+  // Nothing came due while it was hidden this time.
+  await turn(true);
+  await turn(false);
+  expect(request).toHaveBeenCalledTimes(4);
+  await act(async () => vi.advanceTimersByTime(EVERY));
+  expect(request).toHaveBeenCalledTimes(6);
 });
 it("reads the orders itself while the feed is away, and stops when it is back", async () => {
   vi.useFakeTimers();
