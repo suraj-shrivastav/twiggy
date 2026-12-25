@@ -968,3 +968,10 @@ Owner's decision: Genie adds no schedules. The person chooses the time.
 Checks: backend 580 tests (api 93, commerce 111, connectors 32, core 156, genie 141, mcp_server 47), ruff, ruff format, mypy; frontend lint, typecheck, 138 unit tests, build. Eval `20261225T050411-manual-schedule`: 37/40 strict, 37/38 feasible, 0 violations, failed ids 5, 6, 34, run before the wording change of the review line. Tried on the local app with the real model and the hosted database: words set no time; the chosen time gave a review "to be placed on Saturday 26 December, 8:00 pm"; 3 am gave "The restaurant is closed."; Genie pointed to "Order time" when asked to schedule. The test cart was emptied afterwards.
 
 Open: the picker was not clicked in a browser, only its unit tests and the server path were run. The picker reads the time in the browser's time zone. MCP clients can still pass `order_at` to `preview_order`.
+
+### Owner's trial of the picker and of Browse menus · 25 December 2026
+
+- Order time: a time in the past or more than 7 days ahead was refused with "The request is not valid." and no reason (reproduced on the local app; times in range work). The review card now refuses such a time before sending, with "Choose a time after now and within 7 days." A refusal with a known reason now carries its own sentence from the server (`REASONS` in `app/core/errors.py`).
+- Browse menus: the only text field was "Cuisine", so the dish name "Bhel Puri" matched nothing. The form now has a "Dish" field that sends `dish_name`, which the API already supported. On the hosted data "Bhel Puri" finds 4 restaurants in Pune; with "Spicy · 4–5" it rightly finds none, since Bhel Puri is spice 2.
+
+Checks: backend 581 tests, ruff, ruff format, mypy; frontend lint, typecheck, 141 unit tests, build. Both tests were watched failing first. Not clicked in a browser.

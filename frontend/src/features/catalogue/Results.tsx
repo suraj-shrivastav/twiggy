@@ -192,8 +192,10 @@ export function Results({
       return;
     }
     if (price) params.set("max_price_paise", String(paise(price)));
-    const cuisine = String(form.get("cuisine")).trim();
-    if (cuisine) params.set("cuisine", cuisine);
+    for (const field of ["dish_name", "cuisine"]) {
+      const said = String(form.get(field)).trim();
+      if (said) params.set(field, said);
+    }
     if (form.has("spicy")) params.set("min_spice_level", "4");
     const n = ++seq.current;
     setLoading(true);
@@ -231,6 +233,10 @@ export function Results({
           <h2>Explore menus in {profile.city}</h2>
           <form onSubmit={search}>
             <div className="fields">
+              <label>
+                Dish
+                <input name="dish_name" placeholder="Any dish" />
+              </label>
               <label>
                 Cuisine
                 <input name="cuisine" placeholder="Any cuisine" />

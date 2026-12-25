@@ -25,6 +25,7 @@ export function Receipt({ order }: { order: Order }) {
     </section>
   );
 }
+const MINUTE = 60_000;
 export function ReviewCard({
   review: r,
   profile,
@@ -46,6 +47,13 @@ export function ReviewCard({
   schedule?: (at: string | null) => void;
 }) {
   const [when, setWhen] = useState("");
+  const [late, setLate] = useState(false);
+  function setTime() {
+    const ahead = new Date(when).getTime() - Date.now();
+    const fits = ahead >= MINUTE && ahead <= 7 * 24 * 60 * MINUTE;
+    setLate(!fits);
+    if (fits) schedule?.(new Date(when).toISOString());
+  }
   const { address: a, cart: c, delivery_window: w } = r;
   const high = r.step === "high_value";
   return (
@@ -80,7 +88,7 @@ export function ReviewCard({
           <Button
             variant="outline"
             disabled={disabled || !when}
-            onClick={() => schedule(new Date(when).toISOString())}
+            onClick={setTime}
           >
             Set time
           </Button>
@@ -95,6 +103,7 @@ export function ReviewCard({
           )}
         </div>
       )}
+      {late && <p role="alert">Choose a time after now and within 7 days.</p>}
       <h3>{name ?? c.restaurant_id}</h3>
       {c.items.map((i) => (
         <div className="row" key={i.dish_id}>

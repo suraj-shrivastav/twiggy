@@ -78,3 +78,13 @@ def test_domain_error_envelope_carries_code_specific_details():
 
 def test_error_without_details_omits_the_key():
     assert "details" not in DomainError(ErrorCode.NOT_FOUND).envelope()["error"]
+
+
+def test_a_refusal_with_a_known_reason_says_what_to_do():
+    refused = DomainError(ErrorCode.INVALID_ARGUMENT, reason="order_time_out_of_range")
+    assert refused.envelope()["error"]["message"] == (
+        "Choose an order time from 1 minute to 7 days from now."
+    )
+    assert DomainError(ErrorCode.INVALID_ARGUMENT, reason="other").envelope()["error"][
+        "message"
+    ] == ("The request is not valid.")

@@ -31,6 +31,7 @@ function start() {
   return { api, request: vi.spyOn(api, "request") };
 }
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   vi.restoreAllMocks();
 });
@@ -121,6 +122,7 @@ it("leaves an immediate review as it was", () => {
   ).toBeTruthy();
 });
 it("lets the person choose the order time on the review", () => {
+  vi.useFakeTimers({ now: new Date("2026-12-25T05:00:00Z") });
   const schedule = vi.fn();
   review(null, schedule);
   const set = screen.getByRole("button", { name: "Set time" });
@@ -146,3 +148,17 @@ it("shows no time to choose where scheduling is off", () => {
   review(null);
   expect(screen.queryByLabelText("Order time")).toBeNull();
 });
+it.each(["2026-12-25T00:00", "2027-01-05T12:00"])(
+  "sends no time that is past or more than 7 days ahead: %s",
+  (value) => {
+    vi.useFakeTimers({ now: new Date("2026-12-25T05:00:00Z") });
+    const schedule = vi.fn();
+    review(null, schedule);
+    fireEvent.change(screen.getByLabelText("Order time"), {
+      target: { value },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Set time" }));
+    expect(schedule).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert").textContent).toMatch(/within 7 days/);
+  },
+);

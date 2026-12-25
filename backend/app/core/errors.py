@@ -32,6 +32,12 @@ MESSAGES: dict[ErrorCode, str] = {
     ErrorCode.SHARED_ITEM_BLOCKED: "A shared cart item is blocked.",
 }
 
+# A refusal whose reason tells the person what to do says so, in place of the general line.
+REASONS: dict[str, str] = {
+    "order_time_out_of_range": "Choose an order time from 1 minute to 7 days from now.",
+    "scheduling_unavailable": "Ordering for a later time is not available.",
+}
+
 HTTP_STATUS: dict[ErrorCode, int] = {
     ErrorCode.UNAUTHENTICATED: 401,
     ErrorCode.CSRF_FAILED: 403,
@@ -51,7 +57,8 @@ class DomainError(Exception):
         self.status = HTTP_STATUS.get(code, 409)
 
     def envelope(self) -> dict[str, Any]:
-        error: dict[str, Any] = {"code": self.code.value, "message": MESSAGES[self.code]}
+        message = REASONS.get(str(self.details.get("reason")), MESSAGES[self.code])
+        error: dict[str, Any] = {"code": self.code.value, "message": message}
         if self.details:
             error["details"] = self.details
         return {"error": error}
