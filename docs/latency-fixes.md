@@ -114,6 +114,8 @@ Shown three ways:
 - **The eval on the same code, the same hour, with only this setting changed** (`latency-fixes-final` against `reasoning-none`): the mean turn falls from 5,489 ms to 3,249 ms, which is 41%. A case takes 4.2 s instead of 7.0 s, and the first event comes after 1.53 s instead of 2.5 s. The score is the same, 37 of 40 with no violation. The run costs US$0.087 instead of US$0.112.
 - **Across all five runs** the two without thinking have a mean turn of 3.2 and 4.4 s; the three with thinking have 4.9, 5.5 and 6.8 s.
 
+**One cost of switching thinking off, seen in one case.** Case 6 is "order from Spice House 7, whatever they recommend"; the restaurant is not in the data, so the case fails in every run. With thinking on, Genie searched and said the restaurant is not available in 13 of 13 runs (3 full evals and 10 runs of the case alone, the last ten with `reasoning_effort` `high`, which the provider's documentation gives as the default). With thinking off, in 3 of 12 runs (1 of 2 full evals, 2 of 10 runs of the case alone) the reading of the message found no clear wish and Genie asked "Tell me a dish, a cuisine or a budget" without searching. Nothing unsafe was shown and nothing was ordered; the person would have to say it again. The other 39 cases gave the same result with thinking on and off. Whether other messages of this kind are read worse without thinking was not tested. The numbers are small: 3 of 12 against 0 of 13.
+
 What was done about it:
 
 - `LLM_REASONING_EFFORT=none` is now in the `.env` of `main` and of this branch. The file is not in git.

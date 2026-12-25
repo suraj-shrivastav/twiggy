@@ -1704,6 +1704,7 @@ Full report: [docs/latency-fixes.md](docs/latency-fixes.md). 17 code commits, lo
 
 - **Found:** the model thinks before it answers unless `LLM_REASONING_EFFORT=none` is sent. The `.env` of `main` and of this branch had no such line; the worktree of the morning's eval had it. Three evals of this work therefore ran with thinking on: about 29,700 output tokens for the 40 cases against 11,400, and a mean turn of 4.9 to 6.8 s against 3.2 to 4.4 s. A report did not record the setting, so this was first read as a change at the provider. It was not.
 - **Shown:** one request sent to the model directly: 54 to 61 thinking tokens and the first text after 0.88 to 1.14 s without the field; 0 thinking tokens and 0.53 to 0.68 s with `none`; `low` still thinks. The eval on the same code in the same hour: mean turn 5,489 ms with thinking, 3,249 ms without (41% less), a case 7.0 s against 4.2 s, the first event 2.5 s against 1.53 s, the score the same (37 of 40, no violation), the cost US$0.112 against US$0.087.
+- **One cost seen:** case 6 ("order from Spice House 7, whatever they recommend", which fails in every run because the restaurant is not in the data). With thinking on Genie searched and said the restaurant is not available in 13 of 13 runs. With thinking off, in 3 of 12 runs the reading found no clear wish and Genie asked for a dish, a cuisine or a budget without searching. Nothing unsafe was shown. The other 39 cases gave the same result both ways. Other messages of this kind were not tested.
 - **Done:** `LLM_REASONING_EFFORT=none` added to the `.env` of `main` and of this branch (not in git). A report now names the setting (`reasoning_effort`), with a test written first.
 - **Open, the owner's:** `.env.render` has no such line. What Render holds was not looked at. If the line is missing there, every chat turn on the deployed app thinks.
 
@@ -1713,4 +1714,4 @@ Full report: [docs/latency-fixes.md](docs/latency-fixes.md). 17 code commits, lo
 
 **Waiting for the owner.** The word to push `perf/latency-fixes` and open a pull request. Setting `LLM_REASONING_EFFORT=none` on Render and in `.env.render` if it is missing. Deleting `MCP_SERVER_URL` on Render and in `.env.render`. A choice on each item not built.
 
-**Model spend so far:** about US$1.55 of the US$10 allowed.
+**Model spend so far:** about US$1.60 of the US$10 allowed.
