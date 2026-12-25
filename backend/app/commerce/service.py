@@ -490,5 +490,6 @@ class Commerce:
     async def _current_order(self, tx: AsyncConnection, principal: Principal, order_id: str) -> Any:
         """The order after every due simulated step has been applied."""
         row = await orders.order_row(tx, principal.actor_id, order_id)
-        await orders.reconcile(tx, row, self.timeline, self.clock())
-        return await orders.order_row(tx, principal.actor_id, order_id)
+        if await orders.reconcile(tx, row, self.timeline, self.clock()):
+            row = await orders.order_row(tx, principal.actor_id, order_id)
+        return row
