@@ -1037,4 +1037,19 @@ Checks: both tests watched failing first; frontend lint, typecheck, 160 unit tes
 
 Differs from the plan: `tests/checkout.test.ts` already existed (the approval tests), so the two new tests were added to it and the file now runs in jsdom.
 
-Open: Tasks 2 to 7.
+Tasks 2, 3 and 4 done, as one change:
+- The chat no longer draws the review card or the "This review has expired." alert. `Conversation` reports `{ review, updating, expired, busy }` through `checkout` and takes `open`, `approve`, `decline` and `schedule` through `control`. Each command is a `send` of the same action as before, so an approval is still sent only with the review that is on screen, and `turn()` is unchanged.
+- `Checkout` (`features/checkout/Checkout.tsx`) replaces `ReviewCard`: heading, "Schedule", expiry, the simulated label, subtotal, fees, total, address, estimate and window, the ₹2,000 notice, "Confirm order" and "Decline". It lists no dishes and no requirements, and "Edit cart" is gone. `ReviewCard.tsx` is now `Receipt.tsx`.
+- The cart panel's footer draws `Checkout` while a review is reported, "Updating your review…" while one is read again, and otherwise the total with "Review order", with "The last review expired." above it after an expiry. "Review order" no longer closes the phone sheet; "Add delivery address" still does.
+- `Workspace` uses `useCheckout`. The phone bar reads "Review order · ₹X · View cart" while a review is open (`Shell` adds "· View cart" to every summary).
+
+Checks: every new test watched failing first; frontend lint, typecheck, 171 unit tests, build.
+
+Differs from the plan:
+- Order of work: Task 3 before Task 2, because Task 2's tests render `Checkout`. Tasks 2 and 4 are one commit with Task 3: `Workspace` does not compile against the new `Conversation` without Task 4, and the tests through `Page` need the cart panel to draw the review.
+- `Conversation` no longer takes `scheduling`; the cart panel does. `schedule` does nothing without a review on screen, as the card's button could not be pressed without one.
+- "Updating your review…" cannot show yet: `updating` is always false until Task 5.
+
+Known limit of the design: the cart panel draws the review one render after `Conversation` judges it, so for that instant a just-changed cart can sit above the old review. A press then is refused by the guard in `send`.
+
+Open: Tasks 5 to 7. Not seen in a browser yet, so the look of the checkout in the footer is unchecked.

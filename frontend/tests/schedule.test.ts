@@ -3,12 +3,10 @@ import { createElement } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { Api } from "../src/lib/api";
+import { inr } from "../src/lib/money";
 import { Orders } from "../src/features/orders/Orders";
-import { ReviewCard } from "../src/features/checkout/ReviewCard";
-import type {
-  ProfileView,
-  ReviewRequired,
-} from "../src/lib/generated/contracts";
+import { Checkout } from "../src/features/checkout/Checkout";
+import type { ReviewRequired } from "../src/lib/generated/contracts";
 import historyPage from "../../backend/tests/commerce/fixtures/list_orders.json";
 import detail from "../../backend/tests/commerce/fixtures/track_order.json";
 import cart from "../../backend/tests/commerce/fixtures/view_cart.json";
@@ -81,10 +79,7 @@ it("shows why a booking was not placed and offers only to cancel it", async () =
     screen.getByRole("button", { name: /Confirm cancellation/ }),
   ).toBeTruthy();
 });
-function review(
-  order_at: string | null,
-  schedule?: (at: string | null) => void,
-) {
+function review(order_at: string | null, scheduling = false, over = {}) {
   const r = {
     display_ref: "rv_1",
     step: "review",
@@ -99,20 +94,63 @@ function review(
     expires_at: "2026-12-24T07:35:00Z",
     delivery_window: null,
     order_at,
+    ...over,
   } as unknown as ReviewRequired;
-  const profile = { diet: "nonveg", allergens: [] } as unknown as ProfileView;
+  const actions = {
+    open: vi.fn(),
+    approve: vi.fn(),
+    decline: vi.fn(),
+    schedule: vi.fn(),
+  };
   render(
-    createElement(ReviewCard, {
+    createElement(Checkout, {
       review: r,
-      profile,
+      actions,
       disabled: false,
-      approve: vi.fn(),
-      decline: vi.fn(),
-      edit: vi.fn(),
-      schedule,
+      scheduling,
     }),
   );
+  return actions;
 }
+it("shows where, when and how much, and leaves the dishes to the cart", () => {
+  const actions = review(null, false, {
+    delivery_window: {
+      start: "2026-12-24T12:35:00Z",
+      end: "2026-12-24T12:45:00Z",
+    },
+  });
+  const section = screen.getByRole("region", { name: "Order review" });
+  expect(screen.getByRole("heading", { name: "Review order" })).toBeTruthy();
+  expect(section.textContent).toContain("Expires 1:05 pm");
+  expect(
+    screen.getByText("Simulated order · No payment required"),
+  ).toBeTruthy();
+  expect(section.textContent).toContain("Deliver to Home");
+  expect(screen.getByText("12 Test Road, Kothrud, Pune")).toBeTruthy();
+  expect(section.textContent).toContain("6:05:00 pm IST");
+  expect(section.textContent).toContain("6:15:00 pm IST");
+  expect(section.textContent).toContain("Total" + inr(cart.total_paise));
+  expect(section.textContent).not.toContain(cart.items[0].name);
+  expect(section.textContent).not.toContain("Your requirements");
+  expect(screen.queryByRole("button", { name: "Edit cart" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /^Confirm order · / }));
+  expect(actions.approve).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole("button", { name: "Decline" }));
+  expect(actions.decline).toHaveBeenCalledOnce();
+});
+it("asks a second time above ₹2,000, with no change of time", () => {
+  review(null, true, { step: "high_value" });
+  expect(
+    screen.getByRole("heading", {
+      name: "Confirm " + inr(cart.total_paise) + " again",
+    }),
+  ).toBeTruthy();
+  expect(screen.getByRole("status").textContent).toMatch(/exceeds ₹2,000/);
+  expect(
+    screen.getByRole("button", { name: /^Confirm again · / }),
+  ).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Schedule" })).toBeNull();
+});
 it("states the booked time on the review and names the button for it", () => {
   review(at);
   expect(
@@ -131,8 +169,7 @@ it("leaves an immediate review as it was", () => {
 });
 it("lets the person choose the order time in a dialog of the app", () => {
   vi.useFakeTimers({ now: NOW });
-  const schedule = vi.fn();
-  review(null, schedule);
+  const { schedule } = review(null, true);
   expect(screen.queryByRole("dialog", { hidden: true })).toBeNull();
   pick("Schedule");
   const set = screen.getByRole("button", { name: "Set time", hidden: true });
@@ -150,8 +187,7 @@ it("lets the person choose the order time in a dialog of the app", () => {
   ).toBeNull();
 });
 it("lets the person take the chosen time off again", () => {
-  const schedule = vi.fn();
-  review(at, schedule);
+  const { schedule } = review(at, true);
   pick("Change time");
   fireEvent.click(
     screen.getByRole("button", { name: "Order now instead", hidden: true }),
@@ -164,8 +200,7 @@ it("shows no schedule button where scheduling is off", () => {
 });
 it("sends no time that is already past", () => {
   vi.useFakeTimers({ now: NOW });
-  const schedule = vi.fn();
-  review(null, schedule);
+  const { schedule } = review(null, true);
   pick("Schedule");
   for (const name of ["Today", "12", "00", "AM"])
     fireEvent.click(screen.getByRole("button", { name, hidden: true }));

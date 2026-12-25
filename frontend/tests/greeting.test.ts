@@ -6,6 +6,7 @@ import { Api } from "../src/lib/api";
 import { Composer } from "../src/features/chat/Composer";
 import { Conversation } from "../src/features/chat/Conversation";
 import { usualStarter } from "../src/features/chat/greeting";
+import type { CheckoutControl } from "../src/features/checkout/useCheckout";
 import type { Cart, Memory, ProfileView } from "../src/lib/generated/contracts";
 import cart from "../../backend/tests/commerce/fixtures/view_cart.json";
 
@@ -94,7 +95,8 @@ it("reads the memory for the empty chat only when the server keeps one", async (
       apply: vi.fn(),
       choose: vi.fn(),
       lock: vi.fn(),
-      reviewControl: createRef<() => void>(),
+      control: createRef<CheckoutControl>(),
+      checkout: vi.fn(),
       memory,
     });
   const { rerender } = render(chat(false));

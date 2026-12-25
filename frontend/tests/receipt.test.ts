@@ -9,7 +9,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { Api } from "../src/lib/api";
-import { Receipt } from "../src/features/checkout/ReviewCard";
+import { Receipt } from "../src/features/checkout/Receipt";
 import { useOrderSignals } from "../src/features/orders/signals";
 import type { Order } from "../src/lib/generated/contracts";
 import detail from "../../backend/tests/commerce/fixtures/track_order.json";

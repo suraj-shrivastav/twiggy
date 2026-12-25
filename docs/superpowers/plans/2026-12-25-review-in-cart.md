@@ -85,12 +85,12 @@ export function useCheckout(): {
 
 **Files:** `src/features/chat/Conversation.tsx`, `tests/chat.test.ts`.
 
-- [ ] In `tests/chat.test.ts`, change `mount()` to render a small `Stage` component: it calls `useCheckout()`, renders `Conversation` with `control` and `checkout={report}`, and renders `Checkout` (Task 3) when `state.review` is set. Every existing test that presses "Confirm order", "Decline", "Schedule" or "Refresh review" then runs through the real wiring. Tests that used `chat.control.current()` use `chat.control.current.open()`.
-- [ ] New test: after a `review_required` event, the chat scroll holds no region named "Order review"; the `Stage` holds exactly one.
-- [ ] New test: `control.approve()` sends the action `approve` with the review's `display_ref`; with no valid review it sends nothing (the guard in `send` stays).
-- [ ] Code: `useImperativeHandle(control, () => ({ open, approve, decline, schedule }))`, each a `send` of the matching action (`schedule` sends `refresh_review` with `order_at`, as the card does now).
-- [ ] Code: one effect reports `{ review: visible, updating, expired: !!review && !visible && !moved, busy: blocked }` through `checkout`. It runs when those four values change.
-- [ ] Code: remove the `ReviewCard` block and the "This review has expired." block from the scroll. Keep the replacement offer, the errors, "Try again" and the receipt where they are.
+- [x] In `tests/chat.test.ts`, change `mount()` to render a small `Stage` component: it calls `useCheckout()`, renders `Conversation` with `control` and `checkout={report}`, and renders `Checkout` (Task 3) when `state.review` is set. Every existing test that presses "Confirm order", "Decline", "Schedule" or "Refresh review" then runs through the real wiring. Tests that used `chat.control.current()` use `chat.control.current.open()`.
+- [x] New test: after a `review_required` event, the chat scroll holds no region named "Order review"; the `Stage` holds exactly one.
+- [x] New test: `control.approve()` sends the action `approve` with the review's `display_ref`; with no valid review it sends nothing (the guard in `send` stays).
+- [x] Code: `useImperativeHandle(control, () => ({ open, approve, decline, schedule }))`, each a `send` of the matching action (`schedule` sends `refresh_review` with `order_at`, as the card does now).
+- [x] Code: one effect reports `{ review: visible, updating, expired: !!review && !visible && !moved, busy: blocked }` through `checkout`. It runs when those four values change.
+- [x] Code: remove the `ReviewCard` block and the "This review has expired." block from the scroll. Keep the replacement offer, the errors, "Try again" and the receipt where they are.
 
 ### Task 3: The checkout section
 
@@ -107,20 +107,20 @@ export function useCheckout(): {
 
 It does not list the dishes or the requirements: the cart panel shows both directly above. "Edit cart" is gone: the cart is editable in place.
 
-- [ ] Move the tests of `schedule.test.ts` from `ReviewCard` to `Checkout` (same assertions on the button, the dialog and the action sent).
-- [ ] New test: `Checkout` shows the address, the window, the total and the simulated label, and no dish line.
-- [ ] Code: `Checkout({ review, actions, disabled, scheduling })`, using `SchedulePicker` as now.
+- [x] Move the tests of `schedule.test.ts` from `ReviewCard` to `Checkout` (same assertions on the button, the dialog and the action sent).
+- [x] New test: `Checkout` shows the address, the window, the total and the simulated label, and no dish line.
+- [x] Code: `Checkout({ review, actions, disabled, scheduling })`, using `SchedulePicker` as now.
 
 ### Task 4: The cart panel becomes the checkout
 
 **Files:** `src/features/cart/CartPanel.tsx`, `src/features/Workspace.tsx`, `tests/review.test.ts`.
 
-- [ ] Test (through `Page`, as the other tests of `review.test.ts`): pressing "Review order" in the cart puts the region "Order review" inside the complementary landmark "Your cart", and the quantity buttons are still there and enabled once the turn ends.
-- [ ] Test: with `updating` true the footer shows "Updating your review…" and no "Confirm order".
-- [ ] Test: with `expired` true the footer shows "The last review expired." and the button "Review order".
-- [ ] Code (`CartPanel`): new props `checkout: CheckoutState`, `actions: CheckoutControl`, `scheduling`. The footer shows `Checkout` when `checkout.review` is set, the updating line when `checkout.updating`, and otherwise the present footer, with the expiry note when `checkout.expired`. The button "Review order" calls `actions.open()` and no longer closes the phone sheet.
-- [ ] Code (`Workspace`): `const { state, report, control, actions } = useCheckout()`; pass `control` and `checkout={report}` to `Conversation`, `checkout={state}` and `actions` to `CartPanel`. "Schedule this cart" in the schedules dialog calls `actions.open()`. With no serviceable address "Review order" still opens the preferences, as now.
-- [ ] Code (`Workspace`): the phone bar's `summary` is "Review order · ₹X" while `state.review` is set.
+- [x] Test (through `Page`, as the other tests of `review.test.ts`): pressing "Review order" in the cart puts the region "Order review" inside the complementary landmark "Your cart", and the quantity buttons are still there and enabled once the turn ends.
+- [x] Test: with `updating` true the footer shows "Updating your review…" and no "Confirm order".
+- [x] Test: with `expired` true the footer shows "The last review expired." and the button "Review order".
+- [x] Code (`CartPanel`): new props `checkout: CheckoutState`, `actions: CheckoutControl`, `scheduling`. The footer shows `Checkout` when `checkout.review` is set, the updating line when `checkout.updating`, and otherwise the present footer, with the expiry note when `checkout.expired`. The button "Review order" calls `actions.open()` and no longer closes the phone sheet.
+- [x] Code (`Workspace`): `const { state, report, control, actions } = useCheckout()`; pass `control` and `checkout={report}` to `Conversation`, `checkout={state}` and `actions` to `CartPanel`. "Schedule this cart" in the schedules dialog calls `actions.open()`. With no serviceable address "Review order" still opens the preferences, as now.
+- [x] Code (`Workspace`): the phone bar's `summary` is "Review order · ₹X" while `state.review` is set.
 
 ### Task 5: A re-read after a cart change is quiet
 

@@ -18,7 +18,8 @@ import { Composer } from "./Composer";
 import { usualStarter } from "./greeting";
 import { hush, speak } from "../voice/speak";
 import { Transcript, type Exchange } from "./Transcript";
-import { Receipt, ReviewCard } from "../checkout/ReviewCard";
+import { Receipt } from "../checkout/Receipt";
+import type { CheckoutControl, CheckoutState } from "../checkout/useCheckout";
 import {
   activeReview,
   approves,
@@ -38,10 +39,10 @@ type Props = {
   apply: (cart: Cart) => Cart | undefined;
   choose: (r: Restaurant, d: Dish) => void;
   lock: (busy: boolean) => void;
-  reviewControl: React.Ref<() => void>;
+  control: React.Ref<CheckoutControl>; // The cart panel's commands arrive here.
+  checkout: (state: CheckoutState) => void; // Told what the cart panel must draw.
   voice?: boolean;
   speech?: boolean; // The server reads replies aloud.
-  scheduling?: boolean; // The order time can be chosen on the review.
   ordered?: () => void; // An order was placed, booked or cancelled here.
   track: (id: string) => void; // Opens that order in Orders.
   memory?: boolean; // The server remembers what this person usually orders.
@@ -72,10 +73,10 @@ export function Conversation({
   apply,
   choose,
   lock,
-  reviewControl,
+  control,
+  checkout,
   voice,
   speech,
-  scheduling,
   ordered,
   track,
   memory,
@@ -357,9 +358,26 @@ export function Conversation({
       ...(review.order_at ? { order_at: review.order_at } : {}),
     });
   });
-  useImperativeHandle(reviewControl, () => () => {
-    void send({ kind: "review", cart_id: cart.cart_id });
-  });
+  // The last review ran out of time and nothing replaced it.
+  const expired = !!review && !visible && !moved;
+  // The review is drawn in the cart panel. Every command comes back through `send`,
+  // so an approval still needs the review that is on screen.
+  useImperativeHandle(control, () => ({
+    open: () => void send({ kind: "review", cart_id: cart.cart_id }),
+    approve: () => void send({ kind: "approve" }),
+    decline: () => void send({ kind: "decline" }),
+    schedule(at) {
+      if (visible)
+        void send({
+          kind: "refresh_review",
+          cart_id: visible.cart.cart_id,
+          order_at: at,
+        });
+    },
+  }));
+  useEffect(() => {
+    checkout({ review: visible, updating: false, expired, busy: blocked });
+  }, [checkout, visible, expired, blocked]);
   return (
     <>
       <div
@@ -447,44 +465,6 @@ export function Conversation({
             track={track}
           />
         )}
-        {visible ? (
-          <ReviewCard
-            review={visible}
-            profile={profile}
-            name={name}
-            disabled={blocked}
-            approve={() => send({ kind: "approve" })}
-            decline={() => send({ kind: "decline" })}
-            edit={() => setReview(undefined)}
-            schedule={
-              scheduling
-                ? (at) =>
-                    void send({
-                      kind: "refresh_review",
-                      cart_id: visible.cart.cart_id,
-                      order_at: at,
-                    })
-                : undefined
-            }
-          />
-        ) : (
-          review &&
-          !moved && (
-            <>
-              <p role="alert">This review has expired.</p>
-              <Button
-                disabled={
-                  blocked || !cart.items.length || !!cart.blockers.length
-                }
-                onClick={() =>
-                  send({ kind: "refresh_review", cart_id: cart.cart_id })
-                }
-              >
-                Refresh review
-              </Button>
-            </>
-          )
-        )}
         {offer && validOffer(offer, cart, now) && (
           <section className="stack">
             <p>
@@ -528,9 +508,7 @@ export function Conversation({
         history={history}
         busy={phase === "submitting" || phase === "streaming"}
         approval={!!visible || (!!offer && validOffer(offer, cart, now))}
-        trouble={
-          !!error || phase === "pending" || (!!review && !visible && !moved)
-        }
+        trouble={!!error || phase === "pending" || expired}
         offline={disabled || phase === "reconciling"}
         order={receipt}
       />

@@ -1,16 +1,24 @@
 // @vitest-environment jsdom
-import { createElement, createRef } from "react";
+import { createElement, Fragment } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import Page from "../src/app/page";
 import { Conversation } from "../src/features/chat/Conversation";
+import { Checkout } from "../src/features/checkout/Checkout";
+import {
+  useCheckout,
+  type CheckoutControl,
+  type CheckoutState,
+} from "../src/features/checkout/useCheckout";
 import { Api, Failure } from "../src/lib/api";
 import type {
   Cart,
@@ -106,22 +114,45 @@ function mount(options: { cart?: Cart; latest?: Cart; voice?: boolean } = {}) {
   const current = options.cart ?? cart;
   const refresh = vi.fn(async () => options.latest ?? current);
   const apply = vi.fn((next: Cart): Cart | undefined => next);
-  const control = createRef<() => void>();
-  const page = (shown: Cart) =>
-    createElement(Conversation, {
-      api,
-      cart: shown,
-      profile,
-      disabled: false,
-      refresh,
-      track: vi.fn(),
-      apply,
-      choose: vi.fn(),
-      lock: vi.fn(),
-      reviewControl: control,
-      voice: options.voice,
-      speech: options.voice,
-    });
+  // What the real wiring holds, for the tests to read and to command.
+  const stage = {} as { state: CheckoutState; control: CheckoutControl };
+  // The chat beside the checkout, wired as in the workspace.
+  function Stage({ shown }: { shown: Cart }) {
+    const { state, report, control, actions } = useCheckout();
+    stage.state = state;
+    stage.control = actions;
+    return createElement(
+      Fragment,
+      null,
+      createElement(
+        "div",
+        { "data-testid": "chat" },
+        createElement(Conversation, {
+          api,
+          cart: shown,
+          profile,
+          disabled: false,
+          refresh,
+          track: vi.fn(),
+          apply,
+          choose: vi.fn(),
+          lock: vi.fn(),
+          control,
+          checkout: report,
+          voice: options.voice,
+          speech: options.voice,
+        }),
+      ),
+      state.review &&
+        createElement(Checkout, {
+          review: state.review,
+          actions,
+          disabled: state.busy,
+          scheduling: true,
+        }),
+    );
+  }
+  const page = (shown: Cart) => createElement(Stage, { shown });
   const { rerender } = render(page(current));
   // The person changed the cart in the cart panel.
   const change = (next: Cart) => rerender(page(next));
@@ -134,7 +165,7 @@ function mount(options: { cart?: Cart; latest?: Cart; voice?: boolean } = {}) {
       if (reply instanceof Error) throw reply;
       return reply;
     });
-  return { sent, request, refresh, apply, control, answer, change };
+  return { sent, request, refresh, apply, stage, answer, change };
 }
 function say(text: string) {
   fireEvent.change(screen.getByLabelText("Message Genie"), {
@@ -576,3 +607,86 @@ it("closes the review without an alarm when the cart is emptied", async () => {
   absent("Refresh review");
   expect(chat.sent).toHaveLength(1);
 });
+
+it("shows the review beside the chat, never inside it", async () => {
+  const chat = mount();
+  chat.answer(reviewed);
+  say("review my order");
+  await button(/^Confirm order/);
+  expect(screen.getAllByRole("region", { name: "Order review" })).toHaveLength(
+    1,
+  );
+  const scroll = within(screen.getByTestId("chat"));
+  expect(scroll.queryByRole("region", { name: "Order review" })).toBeNull();
+  expect(scroll.queryByRole("button", { name: /^Confirm order/ })).toBeNull();
+  expect(chat.stage.state).toMatchObject({
+    review: { display_ref: review.display_ref },
+    updating: false,
+    expired: false,
+    busy: false,
+  });
+});
+
+it("approves only the review on screen when commanded", async () => {
+  const chat = mount();
+  chat.answer(reviewed, (r) => sse(r, [done("completed")]).response);
+  act(() => chat.stage.control.approve());
+  act(() => chat.stage.control.decline());
+  expect(chat.sent).toHaveLength(0);
+  say("review my order");
+  await button(/^Confirm order/);
+  act(() => chat.stage.control.approve());
+  await waitFor(() => expect(chat.sent).toHaveLength(2));
+  expect(chat.sent[1]).toMatchObject({
+    action: { kind: "approve" },
+    display_ref: review.display_ref,
+    step: review.step,
+    conversation_id: CONVERSATION,
+  });
+});
+
+it("asks for a review, declines it and sets its time when commanded", async () => {
+  const chat = mount();
+  chat.answer(reviewed);
+  act(() => chat.stage.control.open());
+  await button(/^Confirm order/);
+  expect(chat.sent[0].action).toEqual({
+    kind: "review",
+    cart_id: cart.cart_id,
+  });
+  const at = new Date(Date.now() + 3_600_000).toISOString();
+  act(() => chat.stage.control.schedule(at));
+  await waitFor(() => expect(chat.sent).toHaveLength(2));
+  expect(chat.sent[1].action).toEqual({
+    kind: "refresh_review",
+    cart_id: cart.cart_id,
+    order_at: at,
+  });
+  expect(chat.sent[1].display_ref).toBeUndefined();
+  fireEvent.click(await button("Decline"));
+  await waitFor(() => expect(chat.sent).toHaveLength(3));
+  expect(chat.sent[2]).toMatchObject({
+    action: { kind: "decline" },
+    display_ref: review.display_ref,
+  });
+});
+
+it("reports a review that ran out of time, with no alert in the chat", async () => {
+  const chat = mount();
+  const brief = {
+    ...review,
+    expires_at: new Date(Date.now() + 1500).toISOString(),
+  };
+  chat.answer(
+    (r) => sse(r, [["review_required", brief], done("completed")]).response,
+  );
+  say("review my order");
+  await button(/^Confirm order/);
+  await waitFor(() => expect(chat.stage.state.expired).toBe(true), {
+    timeout: 5000,
+  });
+  expect(chat.stage.state.review).toBeUndefined();
+  absent(/^Confirm order/);
+  expect(screen.queryByRole("alert")).toBeNull();
+  absent("Refresh review");
+}, 10000);

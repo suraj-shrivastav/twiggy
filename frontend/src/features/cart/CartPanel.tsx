@@ -23,6 +23,8 @@ import type {
 import { inr, paise } from "@/lib/money";
 import { diets } from "../account/ProfileForm";
 import { canChoose, budget, discard, edit, update, type Write } from "./state";
+import { Checkout } from "../checkout/Checkout";
+import type { CheckoutControl, CheckoutState } from "../checkout/useCheckout";
 export function Constraints({
   cart: c,
   profile,
@@ -66,7 +68,9 @@ export function CartPanel({
   name,
   disabled,
   write,
-  review,
+  checkout,
+  actions,
+  scheduling,
   swap,
   clearSwap,
 }: {
@@ -76,7 +80,9 @@ export function CartPanel({
   name?: string;
   disabled: boolean;
   write: (w: Write) => void;
-  review?: () => void;
+  checkout: CheckoutState; // What the chat reports about the review of this cart.
+  actions: CheckoutControl;
+  scheduling?: boolean; // The order time can be chosen on the review.
   swap: (id: string, restaurant?: Restaurant, dish?: Dish) => void;
   clearSwap: () => void;
 }) {
@@ -255,38 +261,58 @@ export function CartPanel({
         </Sheet>
       )}
       <footer className="tile">
-        {!!c.items.length && (
+        {checkout.review ? (
+          <Checkout
+            review={checkout.review}
+            actions={actions}
+            disabled={disabled || checkout.busy}
+            scheduling={scheduling}
+          />
+        ) : (
           <>
-            <div className="row meta">
-              Fees<span>{inr(c.fees_paise)}</span>
+            {!!c.items.length && (
+              <>
+                <div className="row meta">
+                  Fees<span>{inr(c.fees_paise)}</span>
+                </div>
+                <p className="meta">
+                  {c.eta_minutes == null
+                    ? "ETA unavailable"
+                    : c.eta_minutes + " min estimate"}
+                </p>
+              </>
+            )}
+            <div className="row">
+              <h2>Total</h2>
+              <strong className="total">{inr(c.total_paise)}</strong>
             </div>
-            <p className="meta">
-              {c.eta_minutes == null
-                ? "ETA unavailable"
-                : c.eta_minutes + " min estimate"}
-            </p>
+            {checkout.updating ? (
+              <p role="status">Updating your review…</p>
+            ) : (
+              <>
+                {checkout.expired && (
+                  <p className="meta">The last review expired.</p>
+                )}
+                <Button
+                  className="cta"
+                  disabled={disabled || !c.items.length || !!c.blockers.length}
+                  onClick={() => {
+                    // The review opens here, so the phone sheet stays. Only the
+                    // address form needs it out of the way.
+                    if (!profile.address?.serviceable) close();
+                    actions.open();
+                  }}
+                >
+                  {profile.address?.serviceable
+                    ? "Review order"
+                    : "Add delivery address"}
+                  <span className="go" aria-hidden="true">
+                    <ArrowUpRight />
+                  </span>
+                </Button>
+              </>
+            )}
           </>
-        )}
-        <div className="row">
-          <h2>Total</h2>
-          <strong className="total">{inr(c.total_paise)}</strong>
-        </div>
-        {review && (
-          <Button
-            className="cta"
-            disabled={disabled || !c.items.length || !!c.blockers.length}
-            onClick={() => {
-              close();
-              review();
-            }}
-          >
-            {profile.address?.serviceable
-              ? "Review order"
-              : "Add delivery address"}
-            <span className="go" aria-hidden="true">
-              <ArrowUpRight />
-            </span>
-          </Button>
         )}
       </footer>
     </div>

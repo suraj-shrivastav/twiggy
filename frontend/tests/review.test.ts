@@ -9,6 +9,7 @@ import {
   renderHook,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { add } from "../src/features/cart/state";
 import { Api, Failure } from "../src/lib/api";
@@ -20,7 +21,14 @@ import Page from "../src/app/page";
 import { AuthForm } from "../src/features/account/AuthForm";
 import { TokenPanel } from "../src/features/account/TokenPanel";
 import { CartPanel } from "../src/features/cart/CartPanel";
-import type { Cart, GetMenuResult } from "../src/lib/generated/contracts";
+import type {
+  Cart,
+  GetMenuResult,
+  ReviewRequired,
+  TurnRequest,
+} from "../src/lib/generated/contracts";
+import { CloseCart } from "../src/components/Shell";
+import type { CheckoutState } from "../src/features/checkout/useCheckout";
 import menu from "../../backend/tests/commerce/fixtures/get_menu.json";
 
 afterEach(() => {
@@ -248,6 +256,13 @@ it("handles copy denial and revokes by id without revealing a token again", asyn
   expect(screen.queryByText("sample-only")).toBeNull();
 });
 
+const idle: CheckoutState = { updating: false, expired: false, busy: false };
+const commands = () => ({
+  open: vi.fn(),
+  approve: vi.fn(),
+  decline: vi.fn(),
+  schedule: vi.fn(),
+});
 it("offers an eligible swap on the restricted line and leaves the other line alone", async () => {
   const api = new Api(vi.fn());
   const first = cart.items[0];
@@ -289,6 +304,8 @@ it("offers an eligible swap on the restricted line and leaves the other line alo
     disabled: false,
     swap,
     clearSwap: vi.fn(),
+    checkout: idle,
+    actions: commands(),
   };
   render(createElement(CartPanel, props));
   const label = await screen.findByText(/Sample Dosa is restricted/);
@@ -523,4 +540,134 @@ it("starts a schedule from the schedules dialog: the chat with an empty cart", a
     expect(document.activeElement).toBe(screen.getByLabelText("Message Genie")),
   );
   expect(screen.queryByText(/Nothing is scheduled/)).toBeNull();
+});
+
+const reviewOf = (c: Cart) =>
+  ({
+    display_ref: "rv_1",
+    step: "review",
+    cart: c,
+    address: {
+      label: "Home",
+      street: "12 Test Road",
+      locality: "Kothrud",
+      city: "Pune",
+    },
+    destination_label: "Home",
+    expires_at: new Date(Date.now() + 300_000).toISOString(),
+    delivery_window: null,
+    order_at: null,
+  }) as unknown as ReviewRequired;
+// One turn's reply, as the server streams it.
+function stream(request: TurnRequest, ...frames: [string, unknown][]) {
+  const text = frames
+    .map(([type, payload], n) => {
+      const event = {
+        turn_id: request.turn_id,
+        conversation_id: "conversation-1",
+        seq: n + 1,
+        type,
+        payload,
+      };
+      return "id: " + (n + 1) + "\ndata: " + JSON.stringify(event) + "\n\n";
+    })
+    .join("");
+  return new Response(text, {
+    headers: { "content-type": "text/event-stream" },
+  });
+}
+it("reviews the order inside the cart, which stays editable", async () => {
+  mountPage();
+  const sent: TurnRequest[] = [];
+  vi.spyOn(Api.prototype, "send").mockImplementation(
+    async (_path, _method, body) => {
+      const request = body as TurnRequest;
+      sent.push(request);
+      return stream(
+        request,
+        ["review_required", reviewOf(cart as Cart)],
+        ["done", { state: "completed" }],
+      );
+    },
+  );
+  const panel = within(
+    await screen.findByRole("complementary", { name: "Your cart" }),
+  );
+  fireEvent.click(await panel.findByRole("button", { name: /^Review order/ }));
+  const section = await panel.findByRole("region", { name: "Order review" });
+  expect(sent[0].action).toEqual({ kind: "review", cart_id: cart.cart_id });
+  expect(screen.getAllByRole("region", { name: "Order review" })).toEqual([
+    section,
+  ]);
+  expect(panel.queryByRole("button", { name: /^Review order/ })).toBeNull();
+  await waitFor(() =>
+    expect(
+      panel.getByRole<HTMLButtonElement>("button", {
+        name: /^Confirm order · ₹400/,
+      }).disabled,
+    ).toBe(false),
+  );
+  for (const name of ["Increase Sample Dosa", "Decrease Sample Dosa"])
+    expect(
+      panel.getByRole<HTMLButtonElement>("button", { name }).disabled,
+    ).toBe(false);
+  expect(
+    screen.getByRole("button", { name: /^Review order · ₹400 · View cart/ }),
+  ).toBeTruthy();
+  fireEvent.click(panel.getByRole("button", { name: /^Confirm order/ }));
+  await waitFor(() => expect(sent).toHaveLength(2));
+  expect(sent[1]).toMatchObject({
+    action: { kind: "approve" },
+    display_ref: "rv_1",
+  });
+});
+function panelWith(checkout: CheckoutState, close = vi.fn()) {
+  const actions = commands();
+  render(
+    createElement(
+      CloseCart.Provider,
+      { value: close },
+      createElement(CartPanel, {
+        api: new Api(vi.fn()),
+        cart: cart as Cart,
+        profile,
+        write: vi.fn(),
+        disabled: false,
+        swap: vi.fn(),
+        clearSwap: vi.fn(),
+        checkout,
+        actions,
+      }),
+    ),
+  );
+  return { actions, close };
+}
+it("asks for a review from the cart and keeps the phone sheet open", () => {
+  const { actions, close } = panelWith(idle);
+  expect(screen.queryByText("The last review expired.")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /^Review order/ }));
+  expect(actions.open).toHaveBeenCalledOnce();
+  expect(close).not.toHaveBeenCalled();
+});
+it("says the review is being read again, with nothing to confirm", () => {
+  panelWith({ ...idle, updating: true, busy: true });
+  expect(screen.getByRole("status").textContent).toBe("Updating your review…");
+  expect(screen.queryByRole("button", { name: /^Confirm order/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Review order/ })).toBeNull();
+  expect(screen.getByText("₹400")).toBeTruthy();
+});
+it("says the last review expired and offers a new one", () => {
+  const { actions } = panelWith({ ...idle, expired: true });
+  expect(screen.getByText("The last review expired.")).toBeTruthy();
+  expect(screen.queryByRole("region", { name: "Order review" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /^Review order/ }));
+  expect(actions.open).toHaveBeenCalledOnce();
+});
+it("draws the checkout it is given and passes its buttons on", () => {
+  const { actions } = panelWith({ ...idle, review: reviewOf(cart as Cart) });
+  expect(screen.getByRole("region", { name: "Order review" })).toBeTruthy();
+  expect(screen.getAllByText("Total")).toHaveLength(1);
+  expect(screen.queryByRole("button", { name: "Schedule" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Decline" }));
+  expect(actions.decline).toHaveBeenCalledOnce();
 });
