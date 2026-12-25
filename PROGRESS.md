@@ -975,3 +975,9 @@ Open: the picker was not clicked in a browser, only its unit tests and the serve
 - Browse menus: the only text field was "Cuisine", so the dish name "Bhel Puri" matched nothing. The form now has a "Dish" field that sends `dish_name`, which the API already supported. On the hosted data "Bhel Puri" finds 4 restaurants in Pune; with "Spicy · 4–5" it rightly finds none, since Bhel Puri is spice 2.
 
 Checks: backend 581 tests, ruff, ruff format, mypy; frontend lint, typecheck, 141 unit tests, build. Both tests were watched failing first. Not clicked in a browser.
+
+### Schedule button on the review card · 25 December 2026
+
+Owner's request: the order time field is now behind a "Schedule" button with a clock icon at the top right of the review card ("Change time" once a time is set). The page declares `color-scheme: dark`, so the browser's date and time picker matches the theme. Checked in Chromium on the local app: the button opens the field, "Set time" gives a review "Will be ordered 26 Dec 2026, 8:00:00 pm IST" with the button "Schedule order", no console errors. Frontend lint, typecheck, 141 unit tests and build pass.
+
+The mascot is a build-time flag, `NEXT_PUBLIC_FEATURE_MASCOT`. The Dockerfile sets it to 1, so the hosted app has it; `npm run dev` shows it only with that variable set.

@@ -48,6 +48,7 @@ export function ReviewCard({
 }) {
   const [when, setWhen] = useState("");
   const [late, setLate] = useState(false);
+  const [picking, setPicking] = useState(false);
   function setTime() {
     const ahead = new Date(when).getTime() - Date.now();
     const fits = ahead >= MINUTE && ahead <= 7 * 24 * 60 * MINUTE;
@@ -58,9 +59,22 @@ export function ReviewCard({
   const high = r.step === "high_value";
   return (
     <section className="quote stack" aria-label="Order review">
-      <h2>
-        {high ? "Confirm " + inr(c.total_paise) + " again" : "Review order"}
-      </h2>
+      <div className="row">
+        <h2>
+          {high ? "Confirm " + inr(c.total_paise) + " again" : "Review order"}
+        </h2>
+        {schedule && !high && (
+          <Button
+            variant="outline"
+            disabled={disabled}
+            aria-expanded={picking}
+            onClick={() => setPicking(!picking)}
+          >
+            <CalendarClock />
+            {r.order_at ? "Change time" : "Schedule"}
+          </Button>
+        )}
+      </div>
       <p className="cluster text-warning">
         <Clock />
         Expires {localTime(r.expires_at)}
@@ -74,7 +88,7 @@ export function ReviewCard({
           Will be ordered {localTime(r.order_at)}
         </strong>
       )}
-      {schedule && !high && (
+      {schedule && !high && picking && (
         <div className="row">
           <label>
             Order time

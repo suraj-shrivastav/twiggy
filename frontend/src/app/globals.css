@@ -1,6 +1,9 @@
 @import "tailwindcss" source(none);
 @source "../";
 :root {
+  /* The app is dark, so the browser's own controls (date picker, scrollbars) are too. */
+  color-scheme: dark;
+  accent-color: var(--ember);
   /* Ink and bone: two tones and one accent. */
   --ink: #0b0b0b;
   --coal: #161616;

@@ -125,6 +125,8 @@ it("lets the person choose the order time on the review", () => {
   vi.useFakeTimers({ now: new Date("2026-12-25T05:00:00Z") });
   const schedule = vi.fn();
   review(null, schedule);
+  expect(screen.queryByLabelText("Order time")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Schedule" }));
   const set = screen.getByRole("button", { name: "Set time" });
   expect((set as HTMLButtonElement).disabled).toBe(true);
   fireEvent.change(screen.getByLabelText("Order time"), {
@@ -141,12 +143,13 @@ it("lets the person choose the order time on the review", () => {
 it("lets the person take the chosen time off again", () => {
   const schedule = vi.fn();
   review(at, schedule);
+  fireEvent.click(screen.getByRole("button", { name: "Change time" }));
   fireEvent.click(screen.getByRole("button", { name: "Order now instead" }));
   expect(schedule).toHaveBeenCalledWith(null);
 });
 it("shows no time to choose where scheduling is off", () => {
   review(null);
-  expect(screen.queryByLabelText("Order time")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Schedule" })).toBeNull();
 });
 it.each(["2026-12-25T00:00", "2027-01-05T12:00"])(
   "sends no time that is past or more than 7 days ahead: %s",
@@ -154,6 +157,7 @@ it.each(["2026-12-25T00:00", "2027-01-05T12:00"])(
     vi.useFakeTimers({ now: new Date("2026-12-25T05:00:00Z") });
     const schedule = vi.fn();
     review(null, schedule);
+    fireEvent.click(screen.getByRole("button", { name: "Schedule" }));
     fireEvent.change(screen.getByLabelText("Order time"), {
       target: { value },
     });
