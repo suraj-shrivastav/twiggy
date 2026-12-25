@@ -137,6 +137,39 @@ LINES: dict[str, dict[Language, str]] = {
         "You said you like {term}.",
         "Aapne kaha tha aapko {term} pasand hai.",
     ),
+    # On a card the model chose for the weather. The city and the figure come from the reading.
+    "why_weather_clear": _line(
+        "Clear skies in {city}, {temperature}.",
+        "{city} mein aasman saaf hai, {temperature}.",
+    ),
+    "why_weather_cloudy": _line(
+        "Cloudy in {city}, {temperature}.",
+        "{city} mein badal chhaye hain, {temperature}.",
+    ),
+    "why_weather_rain": _line(
+        "Raining in {city}, {temperature}.",
+        "{city} mein baarish ho rahi hai, {temperature}.",
+    ),
+    "why_weather_storm": _line(
+        "Thunderstorm in {city}, {temperature}.",
+        "{city} mein aandhi aur baarish hai, {temperature}.",
+    ),
+    "why_weather_fog": _line(
+        "Foggy in {city}, {temperature}.",
+        "{city} mein kohra hai, {temperature}.",
+    ),
+    "why_weather_hot": _line(
+        "Hot in {city}, {temperature}.",
+        "{city} mein garmi hai, {temperature}.",
+    ),
+    "why_weather_cold": _line(
+        "Cold in {city}, {temperature}.",
+        "{city} mein thand hai, {temperature}.",
+    ),
+    "why_time": _line(
+        "It is {meal} time.",
+        "Abhi {meal} ka time hai.",
+    ),
     "cap_stays": _line(
         "Your order cap is {amount}. To change it, tell me the new amount or set it "
         "under Manage draft.",
@@ -153,6 +186,10 @@ def say(key: str, language: Language = "en", **values: Any) -> str:
 def rupees(paise: int) -> str:
     whole, rest = divmod(paise, 100)
     return f"₹{whole:,}.{rest:02d}" if rest else f"₹{whole:,}"
+
+
+def celsius(degrees: float) -> str:
+    return f"{round(degrees)}°C"
 
 
 def said_time(at: datetime) -> str:

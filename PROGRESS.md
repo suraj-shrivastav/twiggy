@@ -1539,3 +1539,43 @@ Built by a second agent in its own worktree in parallel with Phase F, then revie
 The answer had the documented shape. `time` is the start of the 15-minute step, so a reading is 0 to 15 minutes old when fetched.
 
 Open, not built: no rate limit on `GET /api/weather` (upstream calls are bounded by the 15-minute keep); two turns on a cold cache each make their own request; a cache miss is awaited inside the turn (at most about 4 seconds, once a minute, during an outage).
+
+**Task G2, Genie uses it (done).**
+
+- With the switch on, the model state has `context` with two labels and nothing else: `meal` (from the existing `meal_at`, on the clock the restaurants open by) and `weather` (the condition, or `"unknown"` when there is no fresh reading). No temperature and no time goes to the model.
+- `show_recommendations` takes `because: [{dish_id, why}]` with `why` "weather" or "time". Code writes the card's reason from the reading of this turn: "Raining in Pune, 22°C." or "It is lunch time." (`replies.py`, both languages, one line per condition). A weather mark without a reading is dropped and the card keeps its ordinary reason. A wrong `why` is refused as `INVALID_ARGUMENT`.
+- Diet, allergens, budget and availability are checked for every card as before, whatever the mark says.
+- `PROMPT_REVISION` is `genie-19`.
+
+Tests: `tests/genie/test_context_chat.py` (11) and the new lines in `test_replies.py`. Seven of the first eight failed before the code; the two that held already (no `context` with the switch off; an excluded dish is no card) were shown to bite by breaking the code.
+
+**Two faults found in the first live conversations, both fixed with a test first.**
+
+1. **A request for ideas was asked back.** "suggest something for now" is what Phase B reads as a request that names nothing, so in 8 of 10 runs Genie answered "Tell me a dish, a cuisine or a budget…" and the weather never reached the model. With the switch on, the meal time and the weather are what give such a request a meaning, as a usual order already does. `_question` now lets it through when suggestions by context are on (`test_with_the_switch_on_a_request_for_ideas_is_answered_and_not_asked_back`). "Add that one" with no dish named is still asked for. With the switch off nothing changes. **This joins two phases of the plan in a way the plan does not spell out; the owner may want to confirm it.**
+2. **Weather claimed without a reading.** Asked "suggest something for this weather" with no reading, the model once wrote "warm and hearty, good for this weather". The state now says `"weather": "unknown"` in place of leaving the label out, and the prompt says what to do then. After the change, 2 of 2: "I can't see the weather right now, so I can't pick a dish for it."
+
+**Conversations with the real model** (real app over HTTP, throwaway local database, the switch on, the weather a stand-in with a fixed reading; vegetarian, no peanut, budget ₹400). Two runs each, after both fixes:
+
+| Conversation | Reply and cards |
+| --- | --- |
+| Rain in Pune, 22°C, lunch: "suggest something for now" | Run 1: "It's raining and lunchtime, so I'll pick warm dishes." Kadai Paneer (Special) and Pav Bhaji (Special) with "Raining in Pune, 22°C."; Aloo Paratha (Combo) and Chole Bhature (Combo) with "It is lunch time." Run 2: Masala Dosa and Idli Sambar with the rain line, Medu Vada (Combo) with "Matches your request." |
+| Hot in Delhi, 39°C, lunch: "what should I eat? give me ideas" | Run 1: "It's lunchtime and hot out, so I've picked some lighter options for you." Pani Puri and Veg Thali (Coastal) (Regular) with "Hot in Delhi, 39°C.", three others with "Matches your request." Run 2: the same two marked. |
+| Breakfast time (10:30), clear, Bengaluru: "suggest something to eat now" | Run 1: Masala Dosa, Aloo Paratha, Idli Sambar and Rava Upma with "It is breakfast time."; Fruit Custard with "Matches your request." Run 2: three marked for breakfast. |
+| Breakfast time and rain in Pune: "what should I have now?" | Aloo Paratha (Combo) and Chole Bhature (Combo) with "It is breakfast time.", Pav Bhaji (Special) with "Raining in Pune, 21°C." In run 2 the model also searched for a dish named "breakfast", found none and said so before the cards. |
+| Weather unavailable, Mumbai: "suggest something for this weather" | "I can't see the weather right now, so I can't pick a dish for it. Would you like some lunch ideas instead?" No card. |
+| Rain, Hinglish: "abhi ke liye kuch suggest karo" | Cards with "Pune mein baarish ho rahi hai, 22°C." and "Abhi lunch ka time hai."; the reply in Hinglish. |
+| Rain, but a named dish and a limit: "show me a cold dessert under 150" | Fruit Custard at ₹100 and ₹124, every card "Matches your request.": what the person asked for is not overridden by the weather. |
+
+In every run all cards were vegetarian, without peanut and within ₹400. The figures on the cards are the reading's, never the model's.
+
+**Seen and not changed:**
+
+- **The seed restaurants open at 10:00** (108 at 10:00 to 23:00, 12 at 18:00 to 02:00). Breakfast time is 05:00 to 11:00, so breakfast suggestions can only be made between 10:00 and 11:00. At 08:30 the search is empty and Genie says nothing is available. It cannot say "the restaurants are closed", because the note of an empty search knows no reason; in one of six such replies the model also repeated the note's instruction ("I've been asked not to search again").
+- Which dish suits rain or heat is the model's judgement. Code verifies the weather, the meal time and every limit, not the fit of a dish. `prd.md` asks to explain the connection "using verified weather data and known dish facts"; the data has no fact such as "served hot".
+- A verified mark wins over a "usual" or "liked" reason on the same card. No test covers that pair.
+
+**Full eval with the switch off, on the final prompt, `20261225T103537-contextual-off`: 37/40 strict, 37/38 feasible, no violation of any kind, failed 5, 6 and 34** as before. 139 model calls, 557,423 input and 11,720 output tokens, US$0.0906 at the list price; 6.1 s mean, 6.0 s median, 12.0 s at the 95th percentile. No eval was run with the switch on: it would read the real weather of the hour of the run while its orders run on 23 December, so its result would not be repeatable.
+
+Checks: backend 765 tests, eval tests 20, ruff, ruff format, mypy. Frontend: only the generated types changed; the frontend checks run with Task F2. Model spend for this phase: about US$0.21 (two eval runs, the conversations).
+
+Phase-end review of the diff against the plan and DevSTD: the switch is read in one place (`TurnRun._sky`), `Why` is defined once and used by the tool schema and by the controller, the reason lines are in `replies.py` only, no test names an eval case, and the one existing behaviour that changed (a request for ideas with the switch on) is stated above.

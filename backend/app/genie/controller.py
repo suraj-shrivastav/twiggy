@@ -17,12 +17,14 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 
 from app.commerce import data
+from app.commerce.habits import meal_at
 from app.commerce.profile import read_street
 from app.commerce.service import Commerce
 from app.commerce.similar import DishQuery
 from app.connectors.embeddings import EmbeddingError
 from app.connectors.llm import Completion, LlmClient, LlmError, Message, ToolCall
 from app.connectors.pricing import cost_usd
+from app.connectors.weather import Weather, WeatherService
 from app.core.chat_contracts import (
     ApprovalAction,
     CartUpdated,
@@ -46,11 +48,13 @@ from app.core.contracts import (
     SPICE_MOST,
     CancelOrderInput,
     Cart,
+    City,
     Constraints,
     Dish,
     DishFilters,
     ErrorBody,
     ErrorCode,
+    Meal,
     Memory,
     Order,
     PlaceOrderInput,
@@ -70,9 +74,17 @@ from app.core.turns import Turn, TurnStore
 from app.db.session import Role
 from app.genie import taste
 from app.genie.approval import is_affirmative
-from app.genie.prompts import PROMPT_REVISION, REPLY_IN, SYSTEM, TOOL_DEFINITIONS
+from app.genie.prompts import PROMPT_REVISION, REPLY_IN, SYSTEM, TOOL_DEFINITIONS, Why
 from app.genie.reading import Reading, read
-from app.genie.replies import Language, noted_line, review_line, rupees, said_time, say
+from app.genie.replies import (
+    Language,
+    celsius,
+    noted_line,
+    review_line,
+    rupees,
+    said_time,
+    say,
+)
 from app.genie.tool_client import Connect, ToolError, Tools
 
 Emit = Callable[[str, BaseModel], Awaitable[None]]
@@ -237,9 +249,15 @@ class Liked(BaseModel):
     term: str
 
 
+class Because(BaseModel):
+    dish_id: str
+    why: Why
+
+
 class Shown(BaseModel):
     dish_ids: list[str]
     liked: list[Liked] = []
+    because: list[Because] = []
 
 
 class Forgotten(BaseModel):
@@ -319,6 +337,8 @@ class TurnRun:
         self.limits = Constraints()
         self.reading = Reading()
         self.memory: Memory | None = None  # None when switched off or not readable.
+        self.meal: Meal | None = None  # None when suggestions by context are switched off.
+        self.weather: Weather | None = None  # None also when there is no fresh reading.
         self.seen: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {}
         self.writes = 0
         self.shown: list[str] = []
@@ -650,6 +670,8 @@ class TurnRun:
                 state["cart_spice_levels"] = spice
             if self.memory:
                 state["memory"] = taste.for_model(self.memory)
+            if context := await self._read_context():
+                state["context"] = context
             wanted = self.reading.portions or 1
             if wanted > 1:  # So that the suggestions fit the budget at that quantity.
                 left = max(cart.max_total_paise - cart.total_paise, 0)
@@ -678,7 +700,8 @@ class TurnRun:
 
         The reader says what the words lack. Code checks that nothing else gives them a
         meaning: a limit or wish in the same message, the cart, a dish of this conversation,
-        a past order, or the usual order at this time of day.
+        a past order, the usual order at this time of day, or, when suggestions by context
+        are switched on, the meal time and the weather.
         """
         assert self.tools
         said = self.reading
@@ -693,6 +716,8 @@ class TurnRun:
                 return None
             past = await self.tools.call("list_orders", {"limit": 1})
             return None if past["orders"] else "ask_which"
+        if self._sky:
+            return None  # A request for ideas is what the meal time and the weather answer.
         habit = taste.habit_now(self.memory) if self.memory else None
         return None if habit and habit.usual else "ask_what"
 
@@ -724,6 +749,40 @@ class TurnRun:
             self.memory = await self.commerce.memory(self.principal)
         except Exception as error:
             event("memory_read_failed", reason=type(error).__name__)
+
+    @property
+    def _sky(self) -> WeatherService | None:
+        """The weather service. None when suggestions by context are switched off."""
+        service: WeatherService | None = self.genie.app.state.weather
+        return service
+
+    async def _read_context(self) -> dict[str, str]:
+        """The meal time and the weather of this turn, as the labels the model is told.
+
+        No figure goes to the model, so it cannot word the weather itself: code writes the
+        line on the card. Empty when suggestions by context are switched off.
+        """
+        service = self._sky
+        if service is None or self.city is None:
+            return {}
+        # The meal time of the clock the restaurants open by. The weather has its own clock.
+        self.meal = meal_at(self.commerce.clock())
+        self.weather = await service.current(City(self.city))
+        # "unknown" is said, so that the model does not take silence for fair weather.
+        sky = self.weather.condition if self.weather else "unknown"
+        return {"meal": self.meal.value, "weather": sky}
+
+    def _because(self, why: Why | None) -> tuple[str, dict[str, Any]] | None:
+        """The card line for a dish the model chose for the meal time or the weather.
+
+        Only what this turn read is said: without it the mark is dropped.
+        """
+        if why == "time" and self.meal:
+            return "why_time", {"meal": self.meal.value}
+        if why == "weather" and self.weather:
+            values = {"city": self.city, "temperature": celsius(self.weather.temperature_c)}
+            return f"why_weather_{self.weather.condition}", values
+        return None
 
     async def _save_tastes(self) -> tuple[list[str], list[str]]:
         """Save what the person just said they like. Returns only what was saved."""
@@ -923,7 +982,7 @@ class TurnRun:
             return found
         if name == "show_recommendations":
             shown = Shown.model_validate(arguments)
-            return await self._recommend(shown.dish_ids, shown.liked)
+            return await self._recommend(shown.dish_ids, shown.liked, shown.because)
         if name == "forget_preference":
             return await self._forget(Forgotten.model_validate(arguments).term)
         if name == "cancel_order":
@@ -1072,14 +1131,17 @@ class TurnRun:
         self.unsure.update(d["dish_id"] for m in near for d in m["matching_dishes"])
         return near
 
-    async def _recommend(self, dish_ids: list[str], liked: list[Liked]) -> dict[str, Any]:
+    async def _recommend(
+        self, dish_ids: list[str], liked: list[Liked], because: list[Because]
+    ) -> dict[str, Any]:
         known = [self.seen[i] for i in dish_ids[:5] if i in self.seen]
         chosen_for = {one.dish_id: one.term for one in liked}
+        marked = {one.dish_id: one.why for one in because}
         cards: list[Recommendation] = []
         for restaurant, dish in known:
             if dish["availability"] != "AVAILABLE":
                 continue
-            key, values = taste.reason(
+            key, values = self._because(marked.get(dish["dish_id"])) or taste.reason(
                 self.memory, dish["dish_id"], chosen_for.get(dish["dish_id"])
             )
             cards.append(

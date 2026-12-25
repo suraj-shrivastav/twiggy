@@ -1,10 +1,12 @@
 """What the model is told and which tools it may ask for. Placement is not among them."""
 
-from typing import Any
+from typing import Any, Literal, get_args
 
 from app.core.contracts import SEARCH_DESCRIPTION, TOOL_SCHEMAS
 
-PROMPT_REVISION = "genie-18"
+PROMPT_REVISION = "genie-19"
+# What the model may say it chose a dish for, from "context". Code writes the card's line.
+Why = Literal["weather", "time"]
 
 SYSTEM = """You are Genie, the food ordering assistant of Twiggy. Delivery is simulated.
 
@@ -64,6 +66,16 @@ SYSTEM = """You are Genie, the food ordering assistant of Twiggy. Delivery is si
   Memory never overrides a limit, and a dislike is not an allergy.
 - When the person asks to forget a like or dislike, call forget_preference with that term
   as memory lists it, then tell them it is forgotten. Never call it otherwise.
+- Current state may have "context": the meal time now ("meal") and the weather in the
+  person's city ("weather"). When "weather" is "unknown", the weather is not known: never
+  describe it or choose a dish for it, and if the person asks about it, say that you cannot
+  see it now. When the person asks for ideas without naming a dish,
+  prefer dishes from the tools that suit them: warm food and hot drinks in rain, storm, fog
+  or cold, light or cold ones when it is hot, breakfast dishes at breakfast. In
+  show_recommendations, name under "because" each dish you chose for that, with why
+  "weather" or "time": the app writes the reason on its card. You are given no temperature
+  and no clock time, so state none. Context never overrides a limit or what the person
+  asked for.
 - Reply briefly, in the language the last system message names. Keep dish and restaurant
   names exactly as the tools give them."""
 
@@ -159,7 +171,8 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
     _tool(
         "show_recommendations",
         "Show dish cards for dishes returned by a search or menu in this turn, best first. "
-        "In 'liked', name the saved like a dish was chosen for, if any.",
+        "In 'liked', name the saved like a dish was chosen for, if any. In 'because', name "
+        "each dish chosen for the weather or the meal time of context, if any.",
         _object(
             {
                 "dish_ids": {"type": "array", "items": _ID, "maxItems": 5},
@@ -167,6 +180,14 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                     "type": "array",
                     "items": _object(
                         {"dish_id": _ID, "term": {"type": "string"}}, "dish_id", "term"
+                    ),
+                },
+                "because": {
+                    "type": "array",
+                    "items": _object(
+                        {"dish_id": _ID, "why": {"type": "string", "enum": list(get_args(Why))}},
+                        "dish_id",
+                        "why",
                     ),
                 },
             },

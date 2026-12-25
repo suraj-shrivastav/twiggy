@@ -369,10 +369,10 @@ class WeatherService:
 
 ### Task G2: Genie uses it
 
-- [ ] Tests: with the switch off the model state has no `context`; with it on the state carries the two labels and no figure; a card marked `because: "weather"` gets the code-written reason with the real figures; with no reading the mark is dropped and the card keeps its ordinary reason; a dish outside the diet, allergens or budget is refused as a card whatever the mark says.
-- [ ] Code: the state, the tool field, the reason lines in `replies.py` for both languages, the prompt lines. Bump `PROMPT_REVISION`.
-- [ ] Full eval with the switch off: the score must hold. With the switch on, the eval reads real weather of the run's hour while its orders run on 23 December; say so beside the result. Four own conversations with the real model: a rainy city, a hot city, breakfast time, and weather unavailable (stubbed). Record the replies.
-- [ ] Checks, commit: `feat(genie): order suggestions by meal time and weather, with the reason from data`.
+- [x] Tests: with the switch off the model state has no `context`; with it on the state carries the two labels and no figure; a card marked `because: "weather"` gets the code-written reason with the real figures; with no reading the mark is dropped and the card keeps its ordinary reason; a dish outside the diet, allergens or budget is refused as a card whatever the mark says.
+- [x] Code: the state, the tool field, the reason lines in `replies.py` for both languages, the prompt lines. Bump `PROMPT_REVISION`.
+- [x] Full eval with the switch off: the score must hold. With the switch on, the eval reads real weather of the run's hour while its orders run on 23 December; say so beside the result. Four own conversations with the real model: a rainy city, a hot city, breakfast time, and weather unavailable (stubbed). Record the replies.
+- [x] Checks, commit: `feat(genie): order suggestions by meal time and weather, with the reason from data`.
 
 ---
 

@@ -64,20 +64,20 @@ A run makes paid model calls. Each run writes a Markdown and a JSON report to `e
 
 ### Results
 
-Run of 25 December 2026, report [20261225T101156-refusal-reasons.md](evals/reports/20261225T101156-refusal-reasons.md), on the branch `feat/refusal-reasons`.
+Run of 25 December 2026, report [20261225T103537-contextual-off.md](evals/reports/20261225T103537-contextual-off.md), on the branch `feat/contextual-suggestions`, with `ENABLE_CONTEXTUAL_SUGGESTIONS` off.
 
 | Measure | Result |
 | --- | --- |
 | Strict score | 37/40 (92.5%) |
 | Feasible score | 37/38: cases 5 and 6 cannot be met with the supplied data |
 | Hard violations (diet, allergen, budget, order without approval) | 0 of every kind |
-| Tool calls per case | 4.9 mean |
-| Time per case | 6.1 s mean, 5.6 s median, 11.4 s at the 95th percentile; first event after 2.25 s mean |
-| Model calls | 139, with 523,621 input and 11,628 output tokens |
-| Cost | US$0.0855 for the run, US$0.0021 per case |
+| Tool calls per case | 5.05 mean |
+| Time per case | 6.1 s mean, 6.0 s median, 12.0 s at the 95th percentile; first event after 2.22 s mean |
+| Model calls | 139, with 557,423 input and 11,720 output tokens |
+| Cost | US$0.0906 for the run, US$0.0023 per case |
 | Cost basis | List price. The provider reports no cost, so each call is priced from its tokens at US$0.15 (input) and US$0.60 (output) per million. Cached input is billed lower, so this is an upper bound |
 | Model | `accounts/fireworks/models/deepseek-v4p1-flash-1214` on Fireworks, `LLM_REASONING_EFFORT=none` |
-| Prompt revision | `genie-18` |
+| Prompt revision | `genie-19` |
 
 The three cases that fail in every run, and why no change to the agent can pass them:
 
@@ -152,6 +152,16 @@ The memory eval runs six cases on a throwaway local database with the real model
 cd backend
 uv run python ../evals/memory.py
 ```
+
+## Suggestions by meal time and weather
+
+With `ENABLE_CONTEXTUAL_SUGGESTIONS=true`, Genie is told the meal time (breakfast, lunch, snack or dinner) and the weather in the person's city as two labels, and a request for ideas ("suggest something for now") is answered with dishes that suit them. The model is given no temperature and no clock time. When it marks a card as chosen for the weather or the meal time, the app writes the reason on the card from the reading it verified, for example "Raining in Pune, 22°C." or "It is lunch time." Diet, allergens, budget and time limits stay hard filters. With no fresh reading the weather is told as "unknown" and suggestions are as usual.
+
+- The weather comes from [Open-Meteo](https://open-meteo.com/) (`OPEN_METEO_BASE_URL`), asked for the fixed centre of the city only, kept 15 minutes per city, and not used when older than 30 minutes.
+- `GET /api/weather?city=Pune` (signed in) returns the same reading, or `"weather": null`.
+- **Before turning the switch on:** Open-Meteo's free API is for non-commercial use only, and its data must be credited with a link ("Weather data by Open-Meteo.com") wherever it is shown. The web app does not show that link yet.
+
+It is off by default.
 
 ## Supabase settings
 
