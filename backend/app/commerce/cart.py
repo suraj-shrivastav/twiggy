@@ -296,18 +296,29 @@ async def _persist(
     now: datetime,
     known: data.Known,
 ) -> Cart:
-    await tx.execute(
-        text("DELETE FROM twiggy.cart_items WHERE membership_id = :m"), {"m": draft.membership_id}
-    )
+    # One statement: the old lines go, the draft's rules are saved, a review of the old
+    # cart stops counting, and the cart takes its next version.
     version = (
         await tx.execute(
             text(
+                "WITH gone AS ("
+                "  DELETE FROM twiggy.cart_items WHERE membership_id = :m), "
+                "member AS ("
+                "  UPDATE twiggy.cart_memberships SET draft_diet = :diet, "
+                "  excluded_allergens = :excluded, max_eta_minutes = :eta WHERE id = :m), "
+                "stale AS ("
+                "  UPDATE twiggy.order_confirmations SET state = 'invalidated' "
+                "  WHERE cart_id = :c AND state IN ('pending','challenged')) "
                 "UPDATE twiggy.carts SET restaurant_id = :r, version = version + 1, "
                 "max_total_paise = :cap, updated_at = now(), "
                 "cap_source = CASE WHEN :cap_changed THEN :source ELSE cap_source END "
                 "WHERE id = :c RETURNING version"
             ),
             {
+                "m": draft.membership_id,
+                "diet": draft.diet.value if draft.diet else None,
+                "excluded": sorted(a.value for a in draft.excluded),
+                "eta": draft.max_eta_minutes,
                 "r": draft.restaurant_id,
                 "cap": draft.max_total_paise,
                 "cap_changed": "max_total_paise" in constraint_changes,
@@ -316,19 +327,6 @@ async def _persist(
             },
         )
     ).scalar_one()
-    await tx.execute(
-        text(
-            "UPDATE twiggy.cart_memberships SET draft_diet = :diet, "
-            "excluded_allergens = :excluded, "
-            "max_eta_minutes = :eta WHERE id = :m"
-        ),
-        {
-            "diet": draft.diet.value if draft.diet else None,
-            "excluded": sorted(a.value for a in draft.excluded),
-            "eta": draft.max_eta_minutes,
-            "m": draft.membership_id,
-        },
-    )
     if draft.lines:  # All lines in one batch.
         await tx.execute(
             text(
@@ -347,7 +345,6 @@ async def _persist(
                 for dish_id, quantity in sorted(draft.lines.items())
             ],
         )
-    await invalidate_confirmations(tx, draft.cart_id)
     return (await quote(tx, customer, _with(draft, version=version), now, known)).cart
 
 

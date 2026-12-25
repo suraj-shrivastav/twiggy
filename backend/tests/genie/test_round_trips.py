@@ -68,7 +68,7 @@ async def test_round_trips_stay_within_their_limits(chat, owner_engine):
             c.llm.then("Hello again.")
             await c.send("hello")
 
-        with counted(c.app, "chat_order_to_review", 92):
+        with counted(c.app, "chat_order_to_review", 89):
             c.llm.then(adds(dish.id), REVIEW)
             events = await c.send("order this dish for me", read=ORDER)
         (prompt,) = payloads(events, "review_required")
@@ -80,7 +80,7 @@ async def test_round_trips_stay_within_their_limits(chat, owner_engine):
         with counted(c.app, "web_cart_read", 5):
             cart = (await c.http.get("/api/cart")).json()
 
-        with counted(c.app, "web_cart_add", 19):
+        with counted(c.app, "web_cart_add", 16):
             added = await c.http.post(
                 "/api/cart/items",
                 json={"dish_id": dish.id, "quantity": 1, "cart_id": cart["cart_id"]},
@@ -92,11 +92,11 @@ async def test_round_trips_stay_within_their_limits(chat, owner_engine):
         with counted(c.app, "web_search", 7):
             assert (await c.http.get("/api/restaurants")).status_code == 200
 
-        with counted(c.app, "web_session", 5):
+        with counted(c.app, "web_session", 4):
             assert (await c.http.get("/api/session")).status_code == 200
 
         cart = added.json()
-        with counted(c.app, "web_cart_quantity", 18):
+        with counted(c.app, "web_cart_quantity", 15):
             changed = await c.http.put(
                 "/api/cart",
                 json={
@@ -110,7 +110,7 @@ async def test_round_trips_stay_within_their_limits(chat, owner_engine):
             assert changed.status_code == 200, changed.text
 
         order_id = payloads(placed, "order_updated")[0]["order"]["order_id"]
-        with counted(c.app, "web_order_cancel", 15):
+        with counted(c.app, "web_order_cancel", 14):
             cancelled = await c.http.post(
                 f"/api/orders/{order_id}/cancel",
                 json={"idempotency_key": "trips-cancel-1"},
