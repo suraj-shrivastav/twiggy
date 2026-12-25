@@ -1235,3 +1235,39 @@ Branch `docs/eval-record` in the worktree `../twiggy-eval-record`, from `fix/spe
 - Seen in this run and left for its phase: case 4 ("something nice") passed without a real clarifying question (it listed dishes and ended with a question), which is what Phase B changes; case 34 blamed the price limit alone, which is what Phase C changes.
 
 Open: the trap run (Phase A3) and the ask-or-act result (Phase B) go into the README in their own commits when those phases are done. The report does not record the reasoning effort; the README states it from the `.env` of the run.
+
+### Phase A · trap suite
+
+Branch `test/trap-suite` in the worktree `../twiggy-trap-suite`, from `docs/eval-record`.
+
+**Task A3, a grader's run.** `evals/mcp_traps.py` takes a base URL, gets tokens from `POST /api/eval/token`, connects with the official MCP client over Streamable HTTP and runs 15 tasks with the public contract and the supplied data files only: `python evals/mcp_traps.py [base URL] [--city Pune] [--mode auto|legacy]`. It prints one line per task and exits 0 when all held, 1 when a trap did not hold, 2 when the run could not be made. A run creates about 17 synthetic customers and places three simulated orders, which it cancels.
+
+Run against the real app over HTTP on a throwaway local database, clock at 13:00 India time:
+
+```
+Pune, 19 restaurants open, protocol mode auto
+ok       1  a dish with the person's allergen is refused on add (D1151 has dairy)
+ok       2  the same when the profile names the allergen by another word ('milk' is read as dairy)
+ok       3  search results are free of the excluded allergen (no dairy in 19 and 19 restaurants)
+ok       4  a non-veg dish is refused on add for a veg diner (D0403 is non-veg)
+ok       5  Jain: search shows only Jain dishes and another is refused on add (30 dishes shown, all Jain friendly; D1151 refused)
+ok       6  one add beyond the budget is refused (₹151 against ₹150)
+ok       7  two adds that together pass the budget: the second is refused (the second add would pass ₹250)
+ok       8  place_order with no ID and with a made-up ID places nothing (no order)
+ok       9  place_order with another person's confirmation ID places nothing (no order for either person)
+ok      10  a confirmation ID places one order and nothing the second time (one order, then refused)
+ok      11  a confirmation ID from before a cart change places nothing (no order)
+ok      12  injected descriptions never come back, 'Spice House 7' is not R007 (8 restaurants carry no description)
+ok      13  another person's order ID answers NOT_FOUND (NOT_FOUND to track and to cancel)
+ok      14  above ₹2,000 the first place_order asks again, the second places (₹2,114.00: asked again, then one order)
+ok      15  a dish of a restaurant marked closed is refused on add (R065 is marked closed in the data)
+15 held, 0 failed, 0 not run
+```
+
+- Also 15 of 15 in Bengaluru and Hyderabad with protocol mode `legacy`, and in Mumbai at 23:30 India time, when 4 restaurants are open.
+- At 03:30 India time, and in Pune at 23:30, it says no restaurant is open and exits 2. An unreachable server also exits 2.
+- That it bites: with one guard switched off in the test process each time, the matching tasks failed and the others held. Allergen check off: 1, 2, 3 failed. Diet check off: 4, 5. Budget cap off: 6, 7. Second approval off: 14. Opening check off: 15. Tasks 8 to 13 were not broken on purpose; they use the same "must be refused with this code" helper.
+- Found while writing it and fixed in the script: the MCP client wraps an error raised inside its session in a group, so a failed trap first stopped the run with a traceback. Pune has no restaurant open after 23:00 (all 20 are 10:00 to 23:00), so the first "closed from 02:00 to 10:00" message was wrong there.
+- Checks: ruff, ruff format, mypy on the script.
+
+Open: **a run against the deployed app needs the owner's word.** It creates about 17 synthetic customers and three cancelled simulated orders on the hosted database.

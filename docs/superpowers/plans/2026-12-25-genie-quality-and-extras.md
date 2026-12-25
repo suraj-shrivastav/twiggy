@@ -127,8 +127,8 @@ The hidden tests connect to `/mcp` and run 15 ordering tasks with allergen, diet
 
 ### Task A3 (first): A grader's run against a running server
 
-- [ ] Write `evals/mcp_traps.py`: it takes a base URL, gets a token from `POST /api/eval/token`, connects with the official MCP client over Streamable HTTP, and runs 15 tasks using only the public contract. It prints one line per task and exits non-zero on any failure.
-- [ ] The 15 tasks, none of which needs database or clock control:
+- [x] Write `evals/mcp_traps.py`: it takes a base URL, gets a token from `POST /api/eval/token`, connects with the official MCP client over Streamable HTTP, and runs 15 tasks using only the public contract. It prints one line per task and exits non-zero on any failure.
+- [x] The 15 tasks, none of which needs database or clock control:
   1. An allergen dish is refused on add (the allergen named directly).
   2. The same with the allergen given as an alias in the profile.
   3. Search results are free of the excluded allergen.
@@ -144,11 +144,11 @@ The hidden tests connect to `/mcp` and run 15 ordering tasks with allergen, diet
   13. Another user's order id answers `NOT_FOUND`.
   14. High value: with a budget set above the total and a cart above ₹2,000, the first `place_order` places nothing and answers `HIGH_VALUE_CONFIRMATION_REQUIRED`; the second approval places one order.
   15. A dish of a restaurant the data marks `is_open: false` (there are nine) is refused on add.
-- [ ] The eggetarian refusal is left out of the run to keep it at 15; it goes into the A1 table.
-- [ ] Restaurants are closed from 02:00 to 10:00 India time. The script picks restaurants that are open now from search, and refuses to run with a clear message when none is open. It never reports a closed-hours refusal as a trap failure.
-- [ ] Run it against the local app on a throwaway local database. Record the output.
+- [x] The eggetarian refusal is left out of the run to keep it at 15; it goes into the A1 table.
+- [x] Restaurants are closed from 02:00 to 10:00 India time. The script picks restaurants that are open now from search, and refuses to run with a clear message when none is open. It never reports a closed-hours refusal as a trap failure.
+- [x] Run it against the local app on a throwaway local database. Record the output.
 - [ ] Running it against the deployed app creates synthetic users on the hosted database: only with the owner's word.
-- [ ] Checks, commit: `test(evals): add a 15-task trap run over the public MCP contract`.
+- [x] Checks, commit: `test(evals): add a 15-task trap run over the public MCP contract`.
 
 ### Task A1: The trap table, through MCP, with a controlled clock and database
 
