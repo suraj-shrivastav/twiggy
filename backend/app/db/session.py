@@ -59,8 +59,9 @@ def _ping_after_idle(engine: Engine) -> None:
         if since is None or monotonic() - since < IDLE_PING_SECONDS:
             return
         try:
-            # One statement. The dialect's own test wraps it in a transaction: three trips.
-            connection.run_async(lambda driver: driver.fetchrow(";"))
+            # One message. The dialect's own test prepares its statement inside a
+            # transaction, which is three round trips or more.
+            connection.run_async(lambda driver: driver.execute("SELECT 1"))
         except Exception as error:
             raise exc.DisconnectionError() from error  # The pool reconnects and retries.
 

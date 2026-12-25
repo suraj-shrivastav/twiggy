@@ -160,3 +160,12 @@ async def test_an_idle_connection_is_tested_with_one_statement(own, monkeypatch)
     async with own.transaction(Role.ACTOR) as tx:
         assert (await tx.execute(STATE)).one()[0] == "twiggy_actor"
     assert tested == []
+
+
+async def test_an_idle_connection_that_still_works_is_kept(own, monkeypatch):
+    opened = await both_open(own)
+    monkeypatch.setattr(session, "IDLE_PING_SECONDS", 0.0)
+    for _ in range(3):
+        async with own.transaction(Role.ACTOR) as tx:
+            assert (await tx.execute(PID)).scalar_one() in opened
+        assert (await own.identity_row("SELECT current_user AS role", {})).role == "twiggy_identity"
