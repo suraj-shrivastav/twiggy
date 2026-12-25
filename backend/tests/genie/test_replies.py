@@ -90,19 +90,25 @@ def test_the_review_line_names_every_dish_its_count_and_the_total() -> None:
 
     assert review_line(one) == (
         "Your order is 1 Dal Makhani, total ₹228, to be placed now. "
-        'Say "confirm" or tap Approve to place it.'
+        'Say "confirm" or press Confirm order in your cart.'
     )
     assert review_line(three) == (
         "Your order is 2 Masala Dosa (Large), 1 Rasmalai and 3 Idli Sambar, total "
-        '₹456.50, to be placed now. Say "confirm" or tap Approve to place it.'
+        "₹456.50, to be placed now. "
+        'Say "confirm" or press Confirm order in your cart.'
     )
     assert review_line(one, AT) == (
         "Your order is 1 Dal Makhani, total ₹228, to be placed on Friday 25 December, 8:00 pm. "
-        'Say "confirm" or tap Approve to schedule it.'
+        'Say "confirm" or press Schedule order in your cart.'
     )
     assert review_line(three, None, "hinglish") == (
         "Aapka order hai 2 Masala Dosa (Large), 1 Rasmalai aur 3 Idli Sambar, total "
-        '₹456.50, abhi place hoga. Place karne ke liye "confirm" boliye ya Approve dabaiye.'
+        '₹456.50, abhi place hoga. Place karne ke liye "confirm" boliye ya cart mein '
+        "Confirm order dabaiye."
+    )
+    assert review_line(one, AT, "hinglish") == (
+        "Aapka order hai 1 Dal Makhani, total ₹228, Friday 25 December, 8:00 pm ko place hoga. "
+        'Schedule karne ke liye "confirm" boliye ya cart mein Schedule order dabaiye.'
     )
 
 

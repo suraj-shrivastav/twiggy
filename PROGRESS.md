@@ -1056,4 +1056,8 @@ Task 5 done: the reading after a cart change is quiet. `send` takes `quiet`: the
 
 Unchanged on the server: it still adds the review line of a quiet reading to the conversation history that the model sees.
 
-Open: Tasks 6 and 7. Not seen in a browser yet, so the look of the checkout in the footer is unchecked.
+Task 6 done: Genie's review line names the cart's button. English: `Say "confirm" or press Confirm order in your cart.` and `... press Schedule order in your cart.`; Hinglish: `"confirm" boliye ya cart mein Confirm order dabaiye.` and `... cart mein Schedule order dabaiye.` Only `replies.py` and its test changed; no other test, fixture or wire sample quotes the line, so the wire sample was not regenerated. Test watched failing first. Checks: backend 581 tests (genie 141), ruff, ruff format, mypy.
+
+Open:
+- Task 7: the whole flow in a browser at desktop and phone width, with one simulated order by the owner's leave. The look of the checkout in the cart footer is unchecked until then.
+- The prompt (`genie-14`, `app/genie/prompts.py`) still tells the model to point the person to "Order time" on the order review. The button is "Schedule" on the review in the cart. Not changed: the plan allows no prompt change, and one would need the eval.

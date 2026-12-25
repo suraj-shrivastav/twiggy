@@ -134,9 +134,9 @@ It does not list the dishes or the requirements: the cart panel shows both direc
 
 **Files:** `backend/app/genie/replies.py`, `backend/tests/genie/test_replies.py`, the tests in `backend/tests/genie/test_chat.py` that quote the sentence.
 
-- [ ] Test: the English review line ends with `Say "confirm" or press Confirm order in your cart.`; the scheduled one with `press Schedule order in your cart.`; the Hinglish lines name the same buttons.
-- [ ] Code: change the four sentence endings in `replies.py`. No other text changes.
-- [ ] Run the wire sample command from the check list if `tests/genie/test_stream.py` quotes the sentence.
+- [x] Test: the English review line ends with `Say "confirm" or press Confirm order in your cart.`; the scheduled one with `press Schedule order in your cart.`; the Hinglish lines name the same buttons.
+- [x] Code: change the four sentence endings in `replies.py`. No other text changes.
+- [x] Run the wire sample command from the check list if `tests/genie/test_stream.py` quotes the sentence.
 
 ### Task 7: Check the whole flow and record
 
