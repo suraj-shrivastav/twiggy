@@ -238,6 +238,17 @@ async def _quiet(text: str) -> None:
     pass
 
 
+async def side_by_side(
+    call: Callable[[dict[str, Any]], Awaitable[dict[str, Any]]], queries: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Searches that do not need each other's answers, sent together.
+
+    The answers are in the order of the queries, so what is shown does not depend on
+    which search came back first.
+    """
+    return list(await asyncio.gather(*(call(query) for query in queries)))
+
+
 def _refusal(code: str, message: str) -> dict[str, Any]:
     return {"error": {"code": code, "message": message}}
 
@@ -1169,9 +1180,11 @@ class TurnRun:
         names = await self.commerce.similar_dish_names(self.principal, vector, query.model_revision)
         asked = {k: v for k, v in arguments.items() if k != "cursor"}
         matches: dict[str, dict[str, Any]] = {}
-        for name in names:
-            search = asked | {"dish_name": name, "limit": ALTERNATIVES}
-            for match in (await self.tools.call("search_restaurants", search))["restaurants"]:
+        tools = self.tools
+        searches = [asked | {"dish_name": name, "limit": ALTERNATIVES} for name in names]
+        found = await side_by_side(lambda q: tools.call("search_restaurants", q), searches)
+        for result in found:
+            for match in result["restaurants"]:
                 here = matches.setdefault(
                     match["restaurant"]["restaurant_id"], match | {"matching_dishes": []}
                 )
