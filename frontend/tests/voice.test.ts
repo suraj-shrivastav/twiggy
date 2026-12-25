@@ -198,13 +198,6 @@ it.each([
   expect(send).toHaveBeenCalledWith("/voice/speech", "POST", { text: reply });
 });
 
-it("sends a Hindi reply to the same voice, ending sentences with a full stop", async () => {
-  const { api, send } = voice();
-  speak("कुल ₹289। ऑर्डर कर दूँ?", api);
-  await waitFor(() => expect(played).toHaveLength(1));
-  expect(sentText(send)).toBe("कुल ₹289. ऑर्डर कर दूँ?");
-});
-
 it("leaves out the marks that only lay the reply out", async () => {
   const { api, send } = voice();
   speak("**Momos** are `₹150`.", api);

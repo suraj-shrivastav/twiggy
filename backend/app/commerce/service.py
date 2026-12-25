@@ -159,6 +159,12 @@ class Commerce:
         async with self.db.transaction(Role.CHECKOUT, principal.actor_id) as tx:
             return await similar.close_names(tx, vector, model_revision)
 
+    async def spoken_hints(self, principal: Principal) -> list[str]:
+        """Dish names of the person's city, for the speech reader."""
+        async with self.db.transaction(Role.ACTOR, principal.actor_id) as tx:
+            customer = await data.load_customer(tx, principal.actor_id)
+            return await similar.city_dish_names(tx, customer.city)
+
     async def get_menu(self, principal: Principal, query: GetMenuInput) -> GetMenuResult:
         async with self.db.transaction(Role.ACTOR, principal.actor_id) as tx:
             customer = await data.load_customer(tx, principal.actor_id)

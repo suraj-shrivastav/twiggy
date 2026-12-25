@@ -132,7 +132,7 @@ class StreamError(Strict):
 class Done(Strict):
     state: Literal["completed", "failed"]
     # How the person writes, as Genie last read it. The app greets them the same way.
-    language: Literal["en", "hinglish", "hi"] | None = None
+    language: Literal["en", "hinglish"] | None = None
 
 
 class _Event(Strict):

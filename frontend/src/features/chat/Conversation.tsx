@@ -46,16 +46,18 @@ type Props = {
 type Phase =
   "idle" | "submitting" | "streaming" | "reconciling" | "pending" | "terminal";
 // A new turn repeats the words; a request the server never saw is sent unchanged.
-type Retry = { input: Input } | { request: TurnRequest };
+// `replaces` is the attempt a new turn repeats: its bubble gives way to the new one.
+type Retry = { input: Input; replaces: string } | { request: TurnRequest };
 const FAILED = "Genie could not complete that request.";
 // What was on screen when a turn was sent, to put back if the server never ran it.
 type Shown = { review?: ReviewRequired; offer?: ReplacementRequired };
 // Only words and review requests can be asked again. Answers to a card cannot.
 function again(request: TurnRequest): Retry | undefined {
   const { action, text } = request;
-  if (!action) return { input: text! };
+  const replaces = request.turn_id;
+  if (!action) return { input: text!, replaces };
   if (action.kind === "review" || action.kind === "refresh_review")
-    return { input: action };
+    return { input: action, replaces };
 }
 export function Conversation({
   api,
@@ -204,7 +206,12 @@ export function Conversation({
     if (!approves(request)) setRetry(again(request));
     finish();
   }
-  async function send(input: Input, same?: TurnRequest, spoken = false) {
+  async function send(
+    input: Input,
+    same?: TurnRequest,
+    spoken = false,
+    replaces?: string,
+  ) {
     if (pending.current || disabled || document.hidden) return;
     const current =
       visible && activeReview(visible, cart, Date.now()) ? visible : undefined;
@@ -234,7 +241,7 @@ export function Conversation({
     setOffer(undefined);
     follow.current = true;
     setHistory((prev) => [
-      ...prev.filter((x) => x.id !== request.turn_id),
+      ...prev.filter((x) => x.id !== request.turn_id && x.id !== replaces),
       { id: request.turn_id, text: request.text ?? undefined, events: [] },
     ]);
     const events: StreamEvent[] = [];
@@ -362,7 +369,7 @@ export function Conversation({
             onClick={() =>
               "request" in retry
                 ? void send(retry.request.text!, retry.request)
-                : void send(retry.input)
+                : void send(retry.input, undefined, false, retry.replaces)
             }
           >
             Try again

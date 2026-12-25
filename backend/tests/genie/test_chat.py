@@ -1,5 +1,6 @@
 """Whole chat turns: constraints, carts, approval and placement (PRD sections 2 and 5)."""
 
+import json
 from datetime import timedelta, timezone
 
 import pytest
@@ -9,9 +10,9 @@ from app.commerce.similar import DishQuery
 from app.connectors.embeddings import EmbeddingError
 from app.connectors.llm import LlmError
 from app.core.contracts import Cart
-from app.genie.controller import TurnRun
-from app.genie.prompts import TOOL_DEFINITIONS
-from app.genie.replies import review_line, said_time
+from app.genie.controller import SEARCH_RESULTS, TurnRun
+from app.genie.prompts import REPLY_IN, TOOL_DEFINITIONS
+from app.genie.replies import review_line, said_time, say
 from tests.genie.support import (  # noqa: F401
     ORDER,
     REAL_OFFERED,
@@ -576,7 +577,7 @@ async def test_a_later_time_books_the_order_and_places_nothing_yet(chat, owner_e
         (prompt,) = payloads(events, "review_required")
         said = "".join(p["text"] for p in payloads(events, "text_delta"))
         assert prompt["order_at"]
-        assert said.startswith(f"Noted: to be ordered on {said_time(at)}.")
+        assert said.startswith(f"Noted: order time {said_time(at)}.")
         assert f"to be placed on {said_time(at)}." in said
 
         done = await c.send("haan", display_ref=prompt["display_ref"], step="review")
@@ -641,10 +642,10 @@ async def test_the_answer_to_a_question_asked_by_code_is_read_with_what_came_bef
 
         assert [m["content"] for m in c.llm.read[1][2:]] == [
             "kal 8 baje order karo",
-            'I need the day and the time, for example "tomorrow 8 pm". When should I place it?',
+            say("ask_time"),
             "raat ko",
         ]
-        assert payloads(events, "text_delta")[0]["text"].startswith("Noted: to be ordered on")
+        assert payloads(events, "text_delta")[0]["text"].startswith("Noted: order time")
 
 
 async def test_a_time_when_the_restaurant_is_closed_asks_for_another_time(chat, owner_engine):
@@ -677,7 +678,7 @@ async def test_the_lines_written_by_code_follow_the_persons_language(chat, owner
         assert said.startswith("Note kar liya: sirf veg.")
         assert said.endswith(review_line(Cart.model_validate(prompt["cart"]), None, "hinglish"))
         assert payloads(events, "done") == [{"state": "completed", "language": "hinglish"}]
-        assert '"reply_language": "hinglish"' in c.llm.seen[0][1]["content"]
+        assert c.llm.seen[0][-1]["content"] == REPLY_IN["hinglish"]
 
         # A typed yes is never read by the model: the language of the conversation is kept.
         done = await c.send("haan", display_ref=prompt["display_ref"], step="review")
@@ -690,11 +691,11 @@ async def test_the_lines_written_by_code_follow_the_persons_language(chat, owner
 async def test_a_message_too_short_to_tell_keeps_the_language_of_the_conversation(chat):
     async with chat() as c:
         c.llm.then("Kitne plate chahiye?")
-        await c.send("dosa chahiye", read={"language": "hi"})
+        await c.send("dosa chahiye", read={"language": "hinglish"})
         events = await c.send("xyz", read=ORDER | {"unlisted_allergy": "xyz"})
 
         assert payloads(events, "text_delta")[0]["text"] == (
-            '"xyz" मेरी एलर्जन सूची में नहीं है। आपका मतलब कौन सा है?'
+            '"xyz" meri allergen list mein nahi hai. Aapka matlab kaunsa hai?'
         )
 
 
@@ -734,3 +735,51 @@ async def test_an_order_that_also_asks_the_address_is_still_an_order(chat, owner
         events = await c.send("order this to my address", read=ORDER | {"asks_address": True})
 
         assert len(payloads(events, "review_required")) == 1
+
+
+async def test_a_time_already_set_is_given_to_the_reader_and_to_the_model(chat):
+    async with chat() as c:
+        c.app.state.commerce.scheduling = True
+        at, read = later(c, hours=20)
+        c.llm.then("Which dish?", "Which dish?")
+        await c.send("kal raat 8 baje", read=read)
+        await c.send("order add karo schedule mein", read=ORDER)
+
+        line = f"Order time already set: {said_time(at)}."
+        assert line in [m["content"] for m in c.llm.read[1]]
+        assert line not in [m["content"] for m in c.llm.read[0]]
+        state = json.loads(c.llm.seen[1][1]["content"].removeprefix("Current state: "))
+        assert state["order_time"] == said_time(at)
+
+
+async def test_asking_for_no_cap_is_answered_with_the_cap_and_the_turn_goes_on(chat):
+    async with chat() as c:
+        c.llm.then("Here are some dishes.")
+        events = await c.send("show biryani, no price cap", read={"lifts_budget": True})
+
+        said = [p["text"] for p in payloads(events, "text_delta")]
+        assert said[0] == say("cap_stays", amount="₹5,000")
+        assert "Here are some dishes." in "".join(said)
+        assert (await c.cart())["max_total_paise"] == 500_000
+
+
+async def test_a_search_brings_a_few_restaurants_and_the_model_cannot_ask_for_more(chat):
+    async with chat() as c:
+        c.llm.then([("search_restaurants", {"limit": 50})], "Here.")
+        await c.send("what is open?")
+
+        (found,) = told(c.llm.seen[-1])
+        assert len(found["restaurants"]) == SEARCH_RESULTS == 5
+        search = next(t for t in TOOL_DEFINITIONS if t["function"]["name"] == "search_restaurants")
+        assert "limit" not in search["function"]["parameters"]["properties"]
+
+
+async def test_the_model_is_told_last_which_language_to_answer_in(chat):
+    async with chat() as c:
+        c.llm.then("Kitne plate?", "How many plates?")
+        await c.send("dosa chahiye", read={"language": "hinglish"})
+        await c.send("order a dosa", read={"language": "en"})
+
+        first, second = (seen[-1] for seen in c.llm.seen)
+        assert first == {"role": "system", "content": REPLY_IN["hinglish"]}
+        assert second == {"role": "system", "content": REPLY_IN["en"]}

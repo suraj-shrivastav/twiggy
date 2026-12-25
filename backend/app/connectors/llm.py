@@ -41,9 +41,19 @@ class LlmError(Exception):
 
 
 class LlmClient:
-    def __init__(self, base_url: str, api_key: str, model: str, http: httpx.AsyncClient) -> None:
+    def __init__(
+        self,
+        base_url: str,
+        api_key: str,
+        model: str,
+        http: httpx.AsyncClient,
+        reasoning_effort: str | None = None,
+    ) -> None:
         self.url = base_url.rstrip("/") + "/chat/completions"
         self.model = model
+        # Hidden thinking is slow and counts against the output limit. The value is the
+        # provider's own, for example "none". Unset sends nothing.
+        self.reasoning_effort = reasoning_effort
         self.http = http
         self._headers = {"authorization": f"Bearer {api_key}"}
 
@@ -64,6 +74,8 @@ class LlmClient:
             "stream": True,
             "stream_options": {"include_usage": True},
         }
+        if self.reasoning_effort:
+            body["reasoning_effort"] = self.reasoning_effort
         if tools:
             body["tools"] = tools
         if tool_choice:

@@ -44,6 +44,7 @@ def build(app: FastAPI, settings: Settings) -> Genie:
             settings.llm_api_key.get_secret_value(),
             settings.llm_model,
             httpx.AsyncClient(timeout=45),
+            settings.llm_reasoning_effort,
         )
     url = settings.mcp_server_url
     if url == _DEFAULT_MCP_URL:  # Unset: call ourselves on the port the host gave us.

@@ -50,13 +50,11 @@ export function unlockSpeech() {
     // No sound element here: replies stay silent.
   }
 }
-// Reads a reply in Genie's voice. The one voice reads English, Hinglish and Hindi, so
-// the reply goes to it as written, less the marks that are layout and not words.
+// Reads a reply in Genie's voice. The one voice reads English and Hinglish, so the reply
+// goes to it as written, less the marks that are layout and not words.
 export function speak(text: string, api: Api) {
   const words = text
     .replace(/[*_#`]/g, "")
-    // The voice spells out a number that ends a Hindi sentence unless a full stop ends it.
-    .replace(/।/g, ".")
     .trim()
     .slice(0, MOST);
   if (muted() || !words) return;

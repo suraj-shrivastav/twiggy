@@ -125,7 +125,7 @@ async def test_the_language_and_an_address_question_are_read() -> None:
     assert reading.language == "hinglish" and reading.asks_address
     assert not reading.wants_cart_change
     properties = READ_TOOL["function"]["parameters"]["properties"]
-    assert properties["language"]["enum"] == ["en", "hinglish", "hi"]
+    assert properties["language"]["enum"] == ["en", "hinglish"]
     assert properties["asks_address"] == {"type": "boolean"}
 
 
@@ -139,3 +139,26 @@ def test_a_long_list_of_tastes_is_trimmed_and_the_rest_of_the_message_is_kept() 
         {"likes": [f"dish {n}" for n in range(8)] + ["x" * 41], "wants_cart_change": True}
     )
     assert read.likes == [f"dish {n}" for n in range(5)] and read.wants_cart_change
+
+
+async def test_the_reader_is_told_the_time_already_set_for_the_order() -> None:
+    # So "add it to the schedule" is not read as a new, unclear time.
+    booked = datetime(2026, 12, 26, 20, 0, tzinfo=IST)
+    reader = Reader({"wants_cart_change": True})
+    await read(
+        reader, "order add karo schedule mein", None, booked - timedelta(days=1), None, booked
+    )
+
+    told = [m["content"] for m in reader.asked[0]["messages"] if m["role"] == "system"]
+    assert f"Order time already set: {said_time(booked)}." in told
+
+    reader = Reader({"wants_cart_change": True})
+    await read(reader, "order add karo", None, booked - timedelta(days=1))
+    assert not any("already set" in m["content"] for m in reader.asked[0]["messages"][1:])
+
+
+async def test_asking_for_no_price_limit_is_read() -> None:
+    reading = await read(Reader({"lifts_budget": True}), "no price cap", None)
+
+    assert reading.lifts_budget and reading.budget() is None
+    assert READ_TOOL["function"]["parameters"]["properties"]["lifts_budget"] == {"type": "boolean"}

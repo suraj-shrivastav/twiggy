@@ -4,7 +4,7 @@ from typing import Any
 
 from app.core.contracts import SEARCH_DESCRIPTION, TOOL_SCHEMAS
 
-PROMPT_REVISION = "genie-12"
+PROMPT_REVISION = "genie-13"
 
 SYSTEM = """You are Genie, the food ordering assistant of Twiggy. Delivery is simulated.
 
@@ -25,10 +25,14 @@ SYSTEM = """You are Genie, the food ordering assistant of Twiggy. Delivery is si
   in the app.
 - Say something was added, placed or cancelled only if a tool result says so.
 - If the person asks for the order at a later time, the app sets that time on the review
-  itself. Never state or change the time yourself.
+  itself. Never state or change the time yourself. Current state has it as order_time. An
+  order is booked only when the person approves its review: if order_time is set and the
+  cart is empty, ask which dish to order at that time.
 - When you suggest dishes, call show_recommendations with their IDs.
-- If nothing matches, say that it is not available and which limit blocks it, and offer
-  alternatives. Follow the note in an empty search result.
+- If nothing matches, say that it is not available and which limit blocks it. Follow the
+  note in an empty search result. Offer as alternatives only dishes that a tool result in
+  this turn lists, with show_recommendations. Never name a dish, a kind of dish or a
+  cuisine as available from your own knowledge: this menu may not have it.
 - If Current state has price_each_to_fit_budget_paise, suggest only dishes at or below that
   price: the person wants several portions within the budget.
 - Money in tool results is in paise. Show rupees.
@@ -44,10 +48,17 @@ SYSTEM = """You are Genie, the food ordering assistant of Twiggy. Delivery is si
   Memory never overrides a limit, and a dislike is not an allergy.
 - When the person asks to forget a like or dislike, call forget_preference with that term
   as memory lists it, then tell them it is forgotten. Never call it otherwise.
-- Reply briefly in the language that reply_language in Current state names. "en": English.
-  "hinglish": Hindi written in Roman letters, mixed with English food words, the way the
-  person writes. "hi": Hindi in Devanagari script. Keep dish and restaurant names exactly
-  as the tools give them."""
+- Reply briefly, in the language the last system message names. Keep dish and restaurant
+  names exactly as the tools give them."""
+
+# Sent after the person's message, so it wins over the language of earlier turns.
+REPLY_IN = {
+    "en": "Answer in English.",
+    "hinglish": (
+        "Answer in Hinglish: Hindi written in Roman (English) letters, mixed with English "
+        "food words. Never write Devanagari script."
+    ),
+}
 
 _READS = {
     "search_restaurants": SEARCH_DESCRIPTION,
@@ -104,6 +115,9 @@ def _read_schema(name: str) -> dict[str, Any]:
     schema = TOOL_SCHEMAS[name][0].model_json_schema()
     # Genie always searches the person's own city, so the model is not offered another.
     schema["properties"].pop("city", None)
+    # A search brings the best few restaurants. More come with the cursor.
+    if name == "search_restaurants":
+        schema["properties"].pop("limit", None)
     return schema
 
 

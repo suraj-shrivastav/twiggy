@@ -39,6 +39,18 @@ async def test_the_audio_is_posted_as_it_is_and_the_transcript_returned():
     assert request.content == b"sound"
 
 
+async def test_food_words_are_sent_as_hints_one_parameter_each():
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json=answer("ek misal pav"))
+
+    await transcriber(handler).transcribe(b"sound", "audio/webm", ["Misal Pav", "Dal Makhani"])
+    assert seen[0].url.params.get_list("keyterm") == ["Misal Pav", "Dal Makhani"]
+    assert seen[0].url.params["model"] == "nova-3"
+
+
 @pytest.mark.parametrize(
     "response",
     [

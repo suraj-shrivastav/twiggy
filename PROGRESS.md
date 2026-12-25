@@ -916,3 +916,33 @@ Branch `fix/reply-voice-hindi` in the worktree `../twiggy-voicefix`, from `main`
 - Not done: no trial in a browser or on a phone by the agent; how natural the voice sounds is the owner's judgement.
 - Open: Render needs `TTS_BASE_URL=https://api.deepgram.com/v2` and `TTS_MODEL=flux-anjali-hi`. Flux costs US$0.045 per 1,000 characters (pricing page, 25 December 2026).
 - Home page: the empty chat is always English again. The greeting that followed the person's last language is removed ([greeting.ts](frontend/src/features/chat/greeting.ts) and its test deleted) because one Hindi message turned the page half Hindi with no way back. Genie still replies in the person's language. Frontend checks after this: lint, typecheck, 127 unit tests, build.
+
+## Genie chat: root fixes after the owner's voice trial · 25 December 2026
+
+Branch `fix/genie-chat-roots` in the worktree `../twiggy-voicefix`, on top of `fix/reply-voice-hindi`, rebased on `main` (cf1de95).
+
+What the owner saw: a spoken Hindi conversation that tried to book a dish for tomorrow 8 pm ended with two "temporarily unavailable" errors, a time asked three times, a cancellation nobody asked for, and nothing booked. Causes were found by replaying the exact messages through the real reader and by querying the menu; they are listed in [the findings file](docs/superpowers/plans/2026-12-25-reply-voice-findings.md).
+
+- Suggestions: the prompt told the model to "offer alternatives" and it named pulao, which no city's menu has. It now offers only dishes a tool result of the turn lists (`genie-13`).
+- Search size: a search brought up to 20 restaurants. Genie's searches now bring 5 (`SEARCH_RESULTS`); the model is no longer offered `limit` and pages with the cursor. The MCP tool is unchanged.
+- Thinking: new setting `LLM_REASONING_EFFORT`, sent as `reasoning_effort`. With "none" on Fireworks the reader answers in 1.2 to 1.7 s with 58 to 125 output tokens; before it spent 400 to 900 tokens of hidden thinking against a 1,000-token limit, which cut the answer and failed the turn.
+- Booking time: the reader is told the time already set for the order, so "add it to the schedule" is not read as a new, unclear time. The time rule now names what counts as morning or evening and forbids choosing it. The time question says what is needed in every case.
+- "Noted" line: a noted time is said as a fact ("order time …"), not as a promise to order. The model gets the time as `order_time` and is told an order is booked only on approval, and to ask for the dish when the cart is empty.
+- Order cap: new reading `lifts_budget`. Chat cannot drop the cap, so code says the cap and the two ways to change it, and the turn goes on.
+- Language: Genie answers in English or Roman Hinglish only. Hindi in any script is answered in Hinglish. The Devanagari lines and the Hindi allergen names are removed. The language goes to the model as the last message of the request, so it wins over the language of earlier turns.
+- Speech to text: the dish names of the person's city (21 to 35 per city, sizes left out, at most 50) go with each recording as Deepgram `keyterm` hints. In a trial with synthetic recordings the hints corrected "chutinard" to "chettinad", "perotha" to "parotta" and "खिजड़ी" to "khichdi"; `language_hint` changed nothing and is not sent.
+- Browser: "Try again" replaces the bubble of the attempt it repeats; a refused or failed message was shown twice. The Hindi full-stop edit in `speak.ts` is removed because no reply is in Devanagari.
+- Rebase: `main` gained preference memory (PR #15), which used the greeting language. `greeting.ts` now holds only the English "My usual …" starter.
+
+Checks:
+- Backend 588 tests, ruff, ruff format, mypy. Frontend lint, typecheck, 135 unit tests.
+- Eval `20261225T043423-roots-nothink`, thinking off: 37/40 strict, 37/38 feasible, 0 violations, failed ids 5, 6, 34 (the same three as every run), mean 6.0 s, p95 10.7 s. Run before the speech hints and the browser change, which Genie does not read.
+- Real replay of the owner's conversation on the local app with the hosted database: no failure; biryani is refused with real alternatives from the search and dish cards; the cap line is said; the English message is answered in English and the Hindi ones in Roman Hinglish; choosing a dish gives a review for Saturday 26 December, 8:00 pm. Turns took 3 to 13 s.
+
+Not done or still open:
+- The new tests were written before the code but were first run after it, except the browser test and the speech-hint tests, which were watched failing. Without the code the Genie tests fail at import.
+- Seen in the replay: the model once wrote "Let me search …" in English before a tool call, and a bare "रात को" with a time already set was still asked about.
+- The speech hints were tried on synthetic recordings only, not on a person's voice.
+- Render needs `LLM_REASONING_EFFORT=none`. The local `.env` in this worktree has it; the main workspace's `.env` does not.
+- The replay left one Chilli Paneer (Combo) and an open review in the test account's cart.
+

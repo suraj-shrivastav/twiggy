@@ -838,8 +838,7 @@
               {
                 "enum": [
                   "en",
-                  "hinglish",
-                  "hi"
+                  "hinglish"
                 ],
                 "type": "string"
               },

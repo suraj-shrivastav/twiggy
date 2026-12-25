@@ -67,9 +67,9 @@ from app.core.turns import Turn, TurnStore
 from app.db.session import Role
 from app.genie import taste
 from app.genie.approval import is_affirmative
-from app.genie.prompts import PROMPT_REVISION, SYSTEM, TOOL_DEFINITIONS
+from app.genie.prompts import PROMPT_REVISION, REPLY_IN, SYSTEM, TOOL_DEFINITIONS
 from app.genie.reading import Reading, read
-from app.genie.replies import Language, noted_line, review_line, said_time, say
+from app.genie.replies import Language, noted_line, review_line, rupees, said_time, say
 from app.genie.tool_client import Connect, ToolError, Tools
 
 Emit = Callable[[str, BaseModel], Awaitable[None]]
@@ -111,6 +111,7 @@ def approves(request: TurnRequest) -> bool:
 
 
 ALTERNATIVES = 5
+SEARCH_RESULTS = 5  # Restaurants one search brings the model: the best few, not the city.
 _NARROWING = ("dish_name", "restaurant_name", "cuisine")
 _NO_FIT = (
     "Nothing open in this city fits these limits. Do not search again. Tell the person it "
@@ -486,7 +487,14 @@ class TurnRun:
         asked = history[-1]["content"] if answering else None
         before = next((m["content"] for m in reversed(history) if m["role"] == "user"), None)
         self.reading, _ = await asyncio.gather(
-            read(ask, self.words, asked, self.commerce.clock(), before if answering else None),
+            read(
+                ask,
+                self.words,
+                asked,
+                self.commerce.clock(),
+                before if answering else None,
+                self.genie.order_at.get(key),
+            ),
             self._read_memory(),
         )
         if self.reading.language:  # A message too short to tell keeps the one before.
@@ -531,6 +539,9 @@ class TurnRun:
             ):
                 await self._say(noted)
                 self.new_paragraph = True
+            if self.reading.lifts_budget:  # Chat cannot drop the cap, so it says how to change it.
+                await self._line("cap_stays", amount=rupees(cart.max_total_paise))
+                self.new_paragraph = True
             self.city = profile["city"]
             self.known = dict(self.genie.known.get(key, {}))
             state = {
@@ -538,8 +549,9 @@ class TurnRun:
                 "cart": cart.model_dump(mode="json"),
                 "limits_in_this_message": limits.model_dump(mode="json", exclude_none=True),
                 "may_change_cart": self.may_change,
-                "reply_language": self.language,
             }
+            if booked := self.genie.order_at.get(key):
+                state["order_time"] = said_time(booked)
             if self.memory:
                 state["memory"] = taste.for_model(self.memory)
             wanted = self.reading.portions or 1
@@ -552,6 +564,8 @@ class TurnRun:
                 {"role": "system", "content": f"Current state: {json.dumps(state)}"},
                 *history,
                 {"role": "user", "content": self.words},
+                # Last, so the language of this message wins over that of the history.
+                {"role": "system", "content": REPLY_IN[self.language]},
             ]
             await self._converse(llm, messages)
         self._remember(key, history)
@@ -798,6 +812,8 @@ class TurnRun:
         stated.pop("max_total_paise", None)
         if stated:
             arguments = arguments | {"filters": (arguments.get("filters") or {}) | stated}
+        if name == "search_restaurants":
+            arguments["limit"] = SEARCH_RESULTS
         found = await self.tools.call(name, arguments)
         if name == "get_menu":
             if found["restaurant"]["city"] != self.city:

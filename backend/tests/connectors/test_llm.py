@@ -179,3 +179,14 @@ async def test_a_forced_tool_is_named_in_the_request() -> None:
 
     assert json.loads(endpoint.requests[0].content)["tool_choice"] == forced
     assert "tool_choice" not in json.loads(second.requests[0].content)
+
+
+async def test_the_reasoning_setting_is_sent_only_when_configured() -> None:
+    plain = Endpoint((200, sse(chunk({"content": "ok"}, "stop"))))
+    await complete(client(plain))
+    assert "reasoning_effort" not in json.loads(plain.requests[0].content)
+
+    quiet = Endpoint((200, sse(chunk({"content": "ok"}, "stop"))))
+    http = httpx.AsyncClient(transport=httpx.MockTransport(quiet))
+    await complete(LlmClient("https://llm.test/v1", "k1", "m1", http, reasoning_effort="none"))
+    assert json.loads(quiet.requests[0].content)["reasoning_effort"] == "none"

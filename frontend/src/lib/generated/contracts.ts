@@ -133,7 +133,7 @@ export type DishHabit = {
   times: number;
 };
 export type Done = {
-  language?: "en" | "hinglish" | "hi" | null;
+  language?: "en" | "hinglish" | null;
   state: "completed" | "failed";
 };
 export type DoneEvent = {

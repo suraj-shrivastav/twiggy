@@ -273,6 +273,21 @@ it("reports a rejected request at once, without polling for it", async () => {
   expect(chat.request).not.toHaveBeenCalled();
 });
 
+it("shows a message once when it is tried again", async () => {
+  const chat = mount();
+  chat.answer(
+    () => failure(409, "CART_CONFLICT"),
+    (r) =>
+      sse(r, [["text_delta", { text: "Here." }], done("completed")]).response,
+  );
+  say("dinner please");
+  fireEvent.click(await button("Try again"));
+  expect(await screen.findByText("Here.")).toBeTruthy();
+  expect(chat.sent).toHaveLength(2);
+  expect(chat.sent[1].turn_id).not.toBe(chat.sent[0].turn_id);
+  expect(screen.getAllByText("dinner please")).toHaveLength(1);
+});
+
 it("starts a new conversation when the server no longer has this one", async () => {
   const chat = mount();
   chat.answer(

@@ -5,8 +5,8 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from app.core.contracts import Allergen, Cart, Constraints
-from app.genie.replies import ALLERGENS_HI, LANGUAGES, LINES, noted_line, review_line, say
+from app.core.contracts import Cart, Constraints
+from app.genie.replies import LANGUAGES, LINES, noted_line, review_line, said_time, say
 
 IST = timezone(timedelta(hours=5, minutes=30))
 AT = datetime(2026, 12, 25, 20, 0, tzinfo=IST)
@@ -57,8 +57,30 @@ def test_a_question_stays_a_question_in_each_language() -> None:
         assert all(say(key, language, food="x").endswith("?") for language in LANGUAGES)
 
 
-def test_every_allergen_has_a_hindi_name() -> None:
-    assert set(ALLERGENS_HI) == {a.value for a in Allergen}
+def test_genie_writes_english_or_roman_hinglish_only() -> None:
+    # Hindi in any script is answered in Roman letters, which every screen and the voice read.
+    assert LANGUAGES == ("en", "hinglish")
+    assert all(text.isascii() or "₹" in text for line in LINES.values() for text in line.values())
+
+
+def test_the_time_question_says_what_is_needed_whichever_part_is_missing() -> None:
+    assert "morning or evening" in say("ask_time") and "day" in say("ask_time")
+    assert "subah ya shaam" in say("ask_time", "hinglish")
+
+
+def test_a_noted_time_is_a_fact_and_not_a_promise_to_order() -> None:
+    said = noted_line(Constraints(), None, AT)
+    assert said == f"Noted: order time {said_time(AT)}."
+    assert noted_line(Constraints(), None, AT, "hinglish") == (
+        f"Note kar liya: order ka time {said_time(AT)}."
+    )
+
+
+def test_a_cap_that_chat_cannot_lift_is_said_with_the_way_to_change_it() -> None:
+    assert say("cap_stays", amount="₹249.99") == (
+        "Your order cap is ₹249.99. To change it, tell me the new amount or set it under "
+        "Manage draft."
+    )
 
 
 def test_the_limits_are_said_back_in_the_persons_language() -> None:
@@ -70,10 +92,7 @@ def test_the_limits_are_said_back_in_the_persons_language() -> None:
     )
     assert noted_line(limits, budget, AT, "hinglish") == (
         "Note kar liya: peanut nahi, tree nut nahi, sirf veg, total ₹300 se kam, "
-        "30 minute ke andar, Friday 25 December, 8:00 pm ko order hoga."
-    )
-    assert noted_line(limits, (29_950, False), None, "hi") == (
-        "नोट कर लिया: मूंगफली नहीं, मेवे नहीं, सिर्फ़ veg, कुल ₹299.50 तक, 30 मिनट के अंदर।"
+        "30 minute ke andar, order ka time Friday 25 December, 8:00 pm."
     )
     assert noted_line(Constraints(), None, None, "hinglish") is None
 
@@ -96,10 +115,6 @@ def test_the_review_line_names_every_dish_its_count_and_the_total() -> None:
     assert review_line(three, None, "hinglish") == (
         "Aapka order hai 2 Masala Dosa (Large), 1 Rasmalai aur 3 Idli Sambar, total ₹456.50. "
         'Place karne ke liye "confirm" boliye ya Approve dabaiye.'
-    )
-    assert review_line(one, AT, "hi") == (
-        "आपका ऑर्डर है 1 Dal Makhani, कुल ₹228, Friday 25 December, 8:00 pm को ऑर्डर होगा। "
-        'शेड्यूल करने के लिए "कन्फर्म" बोलिए या Approve दबाइए।'
     )
 
 

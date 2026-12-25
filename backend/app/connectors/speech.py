@@ -1,7 +1,7 @@
 """Speech to text and text to speech. Deepgram is not OpenAI-compatible, so it has its own
 small adapter."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 
 import httpx
 
@@ -24,11 +24,15 @@ class Transcriber:
         self.params = {"model": model, "language": language, "smart_format": "true"}
         self.http = http or httpx.AsyncClient(timeout=30)
 
-    async def transcribe(self, audio: bytes, content_type: str) -> str:
+    async def transcribe(
+        self, audio: bytes, content_type: str, keyterms: Sequence[str] = ()
+    ) -> str:
+        """`keyterms` are words the recording may hold, such as dish names. The provider
+        takes each as its own `keyterm` parameter and hears them better."""
         try:
             response = await self.http.post(
                 self.url,
-                params=self.params,
+                params=[*self.params.items(), *(("keyterm", term) for term in keyterms)],
                 content=audio,
                 headers={"Authorization": f"Token {self.key}", "Content-Type": content_type},
             )

@@ -5,8 +5,11 @@ import uuid
 import pytest
 
 from app.api.voice import MAX_AUDIO_BYTES
+from app.commerce.similar import dish_text
 from app.connectors.speech import SpeechError
+from tests.genie.support import PROFILE
 from tests.support.app import register, running_app
+from tests.support.commerce import rows
 
 PATH = "/api/voice/transcriptions"
 AUDIO = {"content-type": "audio/webm;codecs=opus"}
@@ -21,10 +24,12 @@ ON = {
 class FakeSpeech:
     def __init__(self) -> None:
         self.seen: list[tuple[bytes, str]] = []
+        self.hints: list[list[str]] = []
         self.fails = False
 
-    async def transcribe(self, audio: bytes, content_type: str) -> str:
+    async def transcribe(self, audio: bytes, content_type: str, keyterms=()) -> str:
         self.seen.append((audio, content_type))
+        self.hints.append(list(keyterms))
         if self.fails:
             raise SpeechError
         return "private words"
@@ -59,6 +64,29 @@ async def test_a_recording_comes_back_as_text_and_is_not_logged(voice, capsys, c
         "speech": False,
         "memory": False,
     }
+
+
+async def test_the_dish_names_of_the_persons_city_help_the_listener(voice, seeded, owner_engine):
+    app, client, speech = voice
+    headers = await signed_in(app, client)
+    await client.post(PATH, content=b"a", headers=headers)
+    assert speech.hints == [[]]  # No profile yet: nothing to hint, and the recording is read.
+
+    json_headers = {k: v for k, v in headers.items() if k != "content-type"}
+    saved = await client.put("/api/profile", json=PROFILE, headers=json_headers)
+    assert saved.status_code == 200, saved.text
+    await client.post(PATH, content=b"a", headers=headers)
+
+    names = {
+        dish_text(row.name)
+        for row in await rows(
+            owner_engine,
+            "SELECT DISTINCT d.name FROM twiggy.dishes d JOIN twiggy.restaurants r "
+            "ON r.id = d.restaurant_id WHERE r.city = 'Pune' AND r.active",
+        )
+    }
+    hinted = speech.hints[1]
+    assert hinted and set(hinted) <= names and len(hinted) == len(set(hinted)) <= 50
 
 
 async def test_it_needs_a_session_and_the_csrf_token(voice):
