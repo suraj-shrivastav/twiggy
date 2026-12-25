@@ -135,6 +135,19 @@ def cost_summary(model: list[dict[str, Any]], cases: int) -> dict[str, Any]:
     }
 
 
+def model_settings(settings: Any) -> dict[str, Any]:
+    """The settings that decide what the model does and how long it takes.
+
+    Hidden thinking changes the output tokens and the time of every call, so a report
+    that does not name it cannot be compared with another.
+    """
+    return {
+        "model": settings.llm_model,
+        "endpoint": settings.llm_base_url,
+        "reasoning_effort": settings.llm_reasoning_effort or "not sent: the provider's default",
+    }
+
+
 def timing_summary(turns: list[dict[str, Any]]) -> dict[str, Any]:
     """Where the turns' time went: each part as a mean and a median, in milliseconds.
 
@@ -438,8 +451,7 @@ def write_report(results: list[dict[str, Any]], label: str, settings: Settings) 
         "label": label,
         "revision": git("rev-parse", "--short", "HEAD").strip(),
         "uncommitted_changes": bool(git("status", "--porcelain", "backend/app", "evals/*.py")),
-        "model": settings.llm_model,
-        "endpoint": settings.llm_base_url,
+        **model_settings(settings),
         "prompt_revision": prompts.PROMPT_REVISION,
         "max_output_tokens": controller.OUTPUT_TOKENS,
         "sampling": "provider defaults",
