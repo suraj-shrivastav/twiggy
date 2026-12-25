@@ -335,6 +335,28 @@ export function Conversation({
       await reconcile(request);
     }
   }
+  // A review is of one exact cart. When the person changes the cart, the review
+  // follows it: read again while the cart can be ordered, closed when it cannot.
+  const moved =
+    !!review && JSON.stringify(cart) !== JSON.stringify(review.cart);
+  const orderable =
+    !!cart.items.length &&
+    !cart.blockers.length &&
+    cart.total_paise <= cart.max_total_paise;
+  if (moved && !blocked && !orderable) setReview(undefined);
+  const followed = useRef("");
+  useEffect(() => {
+    if (!review || !moved || blocked || !orderable) return;
+    const key = cart.cart_id + ":" + cart.cart_version;
+    // One reading for each state of the cart, so a refusal cannot loop.
+    if (followed.current === key) return;
+    followed.current = key;
+    void send({
+      kind: "refresh_review",
+      cart_id: cart.cart_id,
+      ...(review.order_at ? { order_at: review.order_at } : {}),
+    });
+  });
   useImperativeHandle(reviewControl, () => () => {
     void send({ kind: "review", cart_id: cart.cart_id });
   });
@@ -446,9 +468,10 @@ export function Conversation({
             }
           />
         ) : (
-          review && (
+          review &&
+          !moved && (
             <>
-              <p role="alert">This review has expired or changed.</p>
+              <p role="alert">This review has expired.</p>
               <Button
                 disabled={
                   blocked || !cart.items.length || !!cart.blockers.length
@@ -505,7 +528,9 @@ export function Conversation({
         history={history}
         busy={phase === "submitting" || phase === "streaming"}
         approval={!!visible || (!!offer && validOffer(offer, cart, now))}
-        trouble={!!error || phase === "pending" || (!!review && !visible)}
+        trouble={
+          !!error || phase === "pending" || (!!review && !visible && !moved)
+        }
         offline={disabled || phase === "reconciling"}
         order={receipt}
       />
