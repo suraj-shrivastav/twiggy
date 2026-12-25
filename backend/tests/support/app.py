@@ -1,8 +1,9 @@
 """A real application on the disposable database, with only Supabase Auth replaced."""
 
 import asyncio
+import logging
 import uuid
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 
 import httpx
 
@@ -109,6 +110,24 @@ async def running_app(database_url, owner_engine, client_ip="203.0.113.7", **ove
             yield app, client
     finally:
         await app.state.db.dispose()
+
+
+@contextmanager
+def logged():
+    """The telemetry lines written meanwhile, oldest first."""
+    records: list[logging.LogRecord] = []
+
+    def keep(record: logging.LogRecord) -> bool:
+        records.append(record)
+        return True
+
+    # A filter, not a handler: starting an app replaces the logger's handlers.
+    logger = logging.getLogger("twiggy")
+    logger.addFilter(keep)
+    try:
+        yield records
+    finally:
+        logger.removeFilter(keep)
 
 
 async def anonymous(client):

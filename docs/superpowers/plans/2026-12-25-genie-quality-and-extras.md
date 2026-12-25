@@ -91,13 +91,13 @@ Settings, all optional: `LLM_INPUT_USD_PER_MTOK`, `LLM_OUTPUT_USD_PER_MTOK`, `LL
 
 ### Task 0.1: Show the fault, then price the call
 
-- [ ] Test that shows the fault: with a scripted model that reports tokens and no cost, and list prices set to the provider's, 600 chat turns' worth of calls leave `spent_usd` far below the cap and the next turn still answers. Today it fails after 500. See it fail.
-- [ ] Tests for `cost_usd`: provider cost wins; list price is used without it; neither gives `(None, "unknown")`; a missing `usage` gives unknown.
-- [ ] Test: the app starts with a model and no prices, and one warning is logged; with both prices, none.
-- [ ] Code: `pricing.py`; the controller uses it and falls back to `UNKNOWN_COST_USD` only for "unknown"; the cap comes from settings; the event; the startup warning.
-- [ ] `evals/run.py` uses the same function, so a report's cost is real and `cost_basis` says which of the three it was. A report with unknown cost says "unknown", not 0.
-- [ ] Look up the provider's current list price for the model in `.env` at execution time. Put the two figures in the local `.env`, and in `.env.example` as empty keys with a comment. The owner sets them on the host. Until the host has them and its startup log shows no warning, `PROGRESS.md` says the fault is still live there.
-- [ ] Checks, commit: `fix(genie): price model calls from list prices so the spend guard counts real cost`.
+- [x] Test that shows the fault: with a scripted model that reports tokens and no cost, and list prices set to the provider's, 600 chat turns' worth of calls leave `spent_usd` far below the cap and the next turn still answers. Today it fails after 500. See it fail.
+- [x] Tests for `cost_usd`: provider cost wins; list price is used without it; neither gives `(None, "unknown")`; a missing `usage` gives unknown.
+- [x] Test: the app starts with a model and no prices, and one warning is logged; with both prices, none.
+- [x] Code: `pricing.py`; the controller uses it and falls back to `UNKNOWN_COST_USD` only for "unknown"; the cap comes from settings; the event; the startup warning.
+- [x] `evals/run.py` uses the same function, so a report's cost is real and `cost_basis` says which of the three it was. A report with unknown cost says "unknown", not 0.
+- [x] Look up the provider's current list price for the model in `.env` at execution time. Put the two figures in the local `.env`, and in `.env.example` as empty keys with a comment. The owner sets them on the host. Until the host has them and its startup log shows no warning, `PROGRESS.md` says the fault is still live there.
+- [x] Checks, commit: `fix(genie): price model calls from list prices so the spend guard counts real cost`.
 
 ---
 

@@ -2,7 +2,7 @@
 
 Record of finished work, open items and obstacles. Add an entry after each finished piece of work. Gate status and detailed evidence stay in the [master plan](docs/superpowers/plans/2026-12-22-twiggy-master.md).
 
-Last updated: 23 December 2026.
+Last updated: 25 December 2026.
 
 ## Status
 
@@ -1203,3 +1203,24 @@ Planning only. No code changed, nothing committed.
 - Done: Phase C and D2 edits confirmed in the plan. The repeated D1 checkbox reported earlier was the reviewer's error, not in the plan.
 - Fix before Phase D2: `spice` refuses every bare `add`, so "add something less spicy" could not add a dish. Set it only for replacing a cart dish.
 - Open: the owner's word to start Phase 0. Not started.
+
+## Genie quality and extras: execution · 25 December 2026
+
+Owner's instructions for this run: all phases in the order 0, E, A, B, D, C, F, G, H, I; local commits after each finished task with the owner's account; no push, pull request or merge; each phase on its own branch and worktree, cut from the branch of the phase before it (not from `origin/main`, which replaces the plan's rule).
+
+### Phase 0 · the spend guard counts real cost
+
+Branch `fix/spend-guard` in the worktree `../twiggy-spend-guard`, from `origin/main` (20cd76d). The first commit holds the plan and these notes.
+
+- **Fault, shown before the fix.** A test made 1,200 model calls that report tokens and no cost (4,300 input and 180 output each). The guard counted US$12.00, US$0.01 for each, so the cap of US$5 was passed after 500 calls and the next turn would fail. Priced from the tokens the same calls count US$1.20 at the test's prices.
+- **Fix.** `backend/app/connectors/pricing.py` holds `cost_usd`, the one place a call is priced: the provider's own cost, else tokens times the list price, else unknown. The controller charges US$0.01 only for unknown. New settings `LLM_INPUT_USD_PER_MTOK`, `LLM_OUTPUT_USD_PER_MTOK` and `LLM_SPEND_CAP_USD` (default 5). The `model_call` event carries `cost_basis`. At the cap a turn fails as before, and `spend_cap_reached` is written once per process. With a model and without both prices the app logs the warning `llm_prices_missing` at startup.
+- **Eval.** `evals/run.py` prices each call with the same function. A report gives `cost_usd_total`, `cost_usd_per_case`, `cost_basis` and the list prices used; with no known cost it says "unknown", not 0.
+- **Prices.** Fireworks Standard list price of DeepSeek V4.1 Flash 1214, read on fireworks.ai/pricing on 25 December 2026: US$0.15 input and US$0.60 output per million tokens. Cached input is US$0.003, so the counted cost is an upper bound. The figures agree with the eval of 24 December (543,352 input and 23,426 output tokens, about US$0.10). They are in the local `.env` of the main workspace and of the worktree, and as empty keys in `.env.example`.
+- Checks: backend 597 tests, eval tests 20, ruff, ruff format, mypy. Each new test was watched failing first.
+- Tried in the real app over HTTP on a throwaway local database with the real model, three turns each: with the prices, 8 calls cost US$0.0042 in all, basis "list price"; without them the warning is logged and each call counts US$0.01, basis "unknown"; with a cap of US$0.0002 the first turn answers, the next two fail with `TEMPORARILY_UNAVAILABLE` and `spend_cap_reached` is logged once; a negative price and a cap of 0 stop the app at startup.
+
+Open:
+- **The fault is still live on the host.** Render has no `LLM_INPUT_USD_PER_MTOK` and `LLM_OUTPUT_USD_PER_MTOK`, and this branch is not deployed. After the deploy the owner sets both (0.15 and 0.60 for the present model) and checks that the startup log has no `llm_prices_missing`.
+- The guard is still per process and resets on restart. A durable reservation is not in this plan.
+- The worktree's `.env` has `LLM_REASONING_EFFORT=none`, as the owner decided for the host earlier on 25 December. The main workspace's `.env` does not have it; it was left as it is.
+- Live model spend of this phase: under US$0.01.

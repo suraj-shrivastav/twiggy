@@ -57,6 +57,12 @@ class Settings(BaseSettings):
     llm_api_key: SecretStr | None = None
     llm_model: str | None = None
     llm_reasoning_effort: str | None = None
+    # The provider's list prices, in US$ per million tokens. They price a call whose cost
+    # the provider does not report. Without both, such a call counts as a fixed guess.
+    llm_input_usd_per_mtok: float | None = Field(default=None, ge=0)
+    llm_output_usd_per_mtok: float | None = Field(default=None, ge=0)
+    # Chat stops for this process once its model calls have cost this much.
+    llm_spend_cap_usd: float = Field(default=5.0, gt=0)
     embedding_provider: str | None = None
     embedding_base_url: str | None = None
     embedding_api_key: SecretStr | None = None

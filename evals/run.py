@@ -38,6 +38,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 
 from app.commerce.accounts import create_evaluator
+from app.connectors.llm import Usage
+from app.connectors.pricing import cost_usd
 from app.core.auth import SESSION_COOKIE, _sealed, csrf_for
 from app.core.contracts import City, Diet
 from app.core.crypto import Secrets, digest
@@ -110,11 +112,33 @@ class Meter:
         self.model: list[dict[str, Any]] = []
 
 
+def priced(usage: Usage | None, settings: Settings) -> dict[str, Any]:
+    """One model call as the report keeps it, priced by the function the app's guard uses."""
+    cost, basis = cost_usd(usage, settings.llm_input_usd_per_mtok, settings.llm_output_usd_per_mtok)
+    return {
+        "input": usage.input_tokens if usage else None,
+        "output": usage.output_tokens if usage else None,
+        "cost": cost,
+        "basis": basis,
+    }
+
+
+def cost_summary(model: list[dict[str, Any]], cases: int) -> dict[str, Any]:
+    """The cost of the run and how it is known. No known cost is "unknown", never 0."""
+    known = [m["cost"] for m in model if m["cost"] is not None]
+    return {
+        "cost_usd_total": round(sum(known), 4) if known else "unknown",
+        "cost_usd_per_case": round(sum(known) / cases, 5) if known else "unknown",
+        "cost_basis": ", ".join(sorted({m["basis"] for m in model})) or "unknown",
+        "model_calls_with_unknown_cost": len(model) - len(known),
+    }
+
+
 def instrument(app: Any, meters: dict[str, Meter]) -> None:
     """Record MCP calls and model usage per case. The case travels in a context variable,
     so calls made in tasks the turn starts are counted for it too."""
     genie = app.state.genie
-    connect, llm = genie.connect, genie.llm
+    connect, llm, settings = genie.connect, genie.llm, genie.settings
 
     def meter() -> Meter:
         return meters[case.get()]
@@ -147,15 +171,10 @@ def instrument(app: Any, meters: dict[str, Meter]) -> None:
     class MeteredLlm:
         async def complete(self, *args: Any, **kwargs: Any) -> Any:
             record = meter()
-            entry: dict[str, Any] = {"input": None, "output": None, "cost": None}
+            entry = priced(None, settings)  # Stays so if the call fails.
             record.model.append(entry)
             reply = await llm.complete(*args, **kwargs)
-            if reply.usage:
-                entry.update(
-                    input=reply.usage.input_tokens,
-                    output=reply.usage.output_tokens,
-                    cost=reply.usage.cost_usd,
-                )
+            entry.update(priced(reply.usage, settings))
             return reply
 
     genie.connect = metered
@@ -363,7 +382,6 @@ def write_report(results: list[dict[str, Any]], label: str, settings: Settings) 
     seconds = [r["seconds"] for r in results]
     firsts = [r["turns"][0]["first_event_seconds"] for r in results]
     model = [m for r in results for m in r["model_calls"]]
-    known = [m["cost"] for m in model if m["cost"] is not None]
     p95 = quantiles(seconds, n=20, method="inclusive")[-1] if len(seconds) > 1 else seconds[0]
     metrics = summarise(results) | {
         "cases": len(results),
@@ -372,10 +390,8 @@ def write_report(results: list[dict[str, Any]], label: str, settings: Settings) 
         "seconds_p50": round(median(seconds), 1),
         "seconds_p95": round(p95, 1),
         "first_event_seconds_mean": round(mean(firsts), 2),
-        "cost_usd_total": round(sum(known), 4),
-        "cost_usd_per_case": round(sum(known) / len(results), 5),
+        **cost_summary(model, len(results)),
         "model_calls": len(model),
-        "model_calls_with_unknown_cost": len(model) - len(known),
         "input_tokens": sum(m["input"] or 0 for m in model),
         "output_tokens": sum(m["output"] or 0 for m in model),
     }
@@ -397,7 +413,10 @@ def write_report(results: list[dict[str, Any]], label: str, settings: Settings) 
         "default_budget_rupees": DEFAULT_BUDGET,
         "follow_ups": [FOLLOW_UP, FOLLOW_UP_FOR_TWO],
         "case_ids": [r["id"] for r in results],
-        "cost_basis": "usage.cost reported by the provider on the run date",
+        "list_price_usd_per_mtok": {
+            "input": settings.llm_input_usd_per_mtok,
+            "output": settings.llm_output_usd_per_mtok,
+        },
         "think_time": "none: the script replies at once",
     }
     name = f"{at:%Y%m%dT%H%M%S}-{label}"

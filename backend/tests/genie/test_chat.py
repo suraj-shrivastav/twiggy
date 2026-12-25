@@ -7,7 +7,7 @@ from sqlalchemy import text
 
 from app.commerce.similar import DishQuery
 from app.connectors.embeddings import EmbeddingError
-from app.connectors.llm import LlmError
+from app.connectors.llm import Completion, LlmError, Usage
 from app.core.contracts import Cart
 from app.genie.controller import SEARCH_RESULTS, TurnRun
 from app.genie.prompts import REPLY_IN, TOOL_DEFINITIONS
@@ -20,6 +20,7 @@ from tests.genie.support import (  # noqa: F401
     searched_earlier,
     told,
 )
+from tests.support.app import logged
 from tests.support.commerce import has_allergen, open_dishes, rows
 
 pytestmark = pytest.mark.usefixtures("searched_earlier")
@@ -377,6 +378,60 @@ async def test_a_provider_failure_keeps_what_was_committed(chat, owner_engine):
         assert payloads(events, "error")[0]["recoverable"] is True
         assert payloads(events, "done") == [{"state": "failed", "language": "en"}]
         assert (await c.cart())["items"]
+
+
+class Unpriced:
+    """A provider that counts tokens and names no cost, as Fireworks does."""
+
+    async def complete(self, *args, **kwargs):
+        return Completion("", [], Usage(4300, 180))
+
+
+async def test_calls_priced_from_the_list_keep_the_chat_open_past_500_calls(chat):
+    # The fault: with no cost from the provider each call counted as US$0.01, so the
+    # US$5 cap was reached after about 500 calls and every turn then failed.
+    async with chat(llm_input_usd_per_mtok=0.2, llm_output_usd_per_mtok=0.8) as c:
+        genie = c.app.state.genie
+        run = TurnRun.__new__(TurnRun)
+        run.genie = genie
+        for _ in range(1200):  # 600 turns: one reading and one reply each.
+            await run._model(Unpriced(), [], [], 10, {"type": "function"})
+
+        assert genie.spent_usd == pytest.approx(1200 * (4300 * 0.2 + 180 * 0.8) / 1e6)
+        c.llm.then("Still here.")
+        events = await c.send("hello")
+        assert payloads(events, "error") == []
+        assert payloads(events, "text_delta") == [{"text": "Still here."}]
+
+
+async def test_a_call_of_unknown_cost_still_counts_against_the_cap(chat):
+    async with chat() as c:  # No list prices, and the provider names no cost.
+        run = TurnRun.__new__(TurnRun)
+        run.genie = c.app.state.genie
+        with logged() as lines:
+            await run._model(Unpriced(), [], [], 10, {"type": "function"})
+
+        assert c.app.state.genie.spent_usd == pytest.approx(0.01)
+        (call,) = [line.fields for line in lines if line.getMessage() == "model_call"]
+        assert call["cost_usd"] == pytest.approx(0.01) and call["cost_basis"] == "unknown"
+
+
+async def test_at_the_cap_a_turn_fails_and_says_so_once_in_the_telemetry(chat):
+    async with chat(llm_spend_cap_usd=0.0015) as c:
+        c.llm.then("One.")
+        assert payloads(await c.send("hello"), "error") == []  # 0.001 for the reply, and
+        # 0.01 for the reading, whose cost the scripted model does not say.
+
+        with logged() as lines:
+            for _ in range(2):
+                events = await c.send("hello again")
+                (error,) = payloads(events, "error")
+                assert error["error"]["code"] == "TEMPORARILY_UNAVAILABLE"
+                assert payloads(events, "done") == [{"state": "failed", "language": "en"}]
+
+        assert len(c.llm.seen) == 1  # The model was not called again.
+        reached = [line.fields for line in lines if line.getMessage() == "spend_cap_reached"]
+        assert reached == [{"cap_usd": 0.0015}]
 
 
 async def test_chat_needs_a_session_and_the_csrf_token(chat):

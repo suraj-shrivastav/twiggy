@@ -22,6 +22,7 @@ from app.commerce.service import Commerce
 from app.commerce.similar import DishQuery
 from app.connectors.embeddings import EmbeddingError
 from app.connectors.llm import Completion, LlmClient, LlmError, Message, ToolCall
+from app.connectors.pricing import cost_usd
 from app.core.chat_contracts import (
     ApprovalAction,
     CartUpdated,
@@ -79,8 +80,8 @@ MODEL_ROUNDS = 6
 MODEL_DISPATCHES = 8
 OUTPUT_TOKENS = 2000
 READING_TOKENS = 1000
-# In-process guard for the shared US$10 credit, until a durable reservation exists.
-SPEND_CAP_USD = 5.0
+# Charged for a call whose cost cannot be known, so the spend cap still holds then. It is
+# far above a real call: set the list prices (LLM_*_USD_PER_MTOK) to count the real cost.
 UNKNOWN_COST_USD = 0.01
 CONVERSATIONS = 500
 HISTORY_MESSAGES = 12
@@ -200,7 +201,9 @@ class Genie:
         self.settings = settings
         self.llm = llm
         self.connect = connect
+        # In-process guard for the shared provider credit, until a durable reservation exists.
         self.spent_usd = 0.0
+        self.cap_reported = False
         # One worker. A restart forgets the wording of earlier turns, never cart or orders.
         self.running: set[asyncio.Task[None]] = set()
         self.history: OrderedDict[tuple[str, str], list[Message]] = OrderedDict()
@@ -220,6 +223,16 @@ class Genie:
 
     def store(self) -> TurnStore:
         return TurnStore(self.app.state.db, self.app.state.secrets, self.commerce.clock)
+
+    def at_spend_cap(self) -> bool:
+        """Whether this process has used up its model budget. Reported once."""
+        cap = self.settings.llm_spend_cap_usd
+        if self.spent_usd < cap:
+            return False
+        if not self.cap_reported:
+            self.cap_reported = True
+            event("spend_cap_reached", cap_usd=cap)
+        return True
 
 
 class TurnRun:
@@ -504,7 +517,7 @@ class TurnRun:
 
     async def _chat(self) -> None:
         llm = self.genie.llm
-        if llm is None or self.genie.spent_usd >= SPEND_CAP_USD:
+        if llm is None or self.genie.at_spend_cap():
             raise LlmError("unavailable")
         key = self.key
         history = self.genie.history.get(key, [])
@@ -711,7 +724,11 @@ class TurnRun:
             tool_choice=choice,
         )
         usage = reply.usage
-        cost = usage.cost_usd if usage and usage.cost_usd is not None else UNKNOWN_COST_USD
+        settings = self.genie.settings
+        known, basis = cost_usd(
+            usage, settings.llm_input_usd_per_mtok, settings.llm_output_usd_per_mtok
+        )
+        cost = UNKNOWN_COST_USD if known is None else known
         self.genie.spent_usd += cost
         event(
             "model_call",
@@ -720,6 +737,7 @@ class TurnRun:
             input_count=usage.input_tokens if usage else None,
             output_count=usage.output_tokens if usage else None,
             cost_usd=cost,
+            cost_basis=basis,
             duration_ms=round((monotonic() - started) * 1000),
         )
         return reply
