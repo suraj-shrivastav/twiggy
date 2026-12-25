@@ -109,10 +109,10 @@ M6 asks for the results in the README, with cost. The walkthrough asks for one e
 
 ### Task E1: The README section
 
-- [ ] Run the full eval on `main` with Phase 0 merged, so the report has a real cost.
-- [ ] Add "Evaluation" to the README: the command; the table of the run (strict and feasible score, violations by kind, mean tool calls, mean and p95 seconds, model calls, cost and its basis, model and prompt revision, report file); the three standing failures with one sentence each on why (from "What was checked before writing this plan").
-- [ ] "One failure and what changed": take one already fixed and recorded in `PROGRESS.md`, with its numbers and report names. Use the cancel request that was refused because cancelling was checked after the cart-change check (hand test of 24 December in `PROGRESS.md`): what was said, what Genie did, the cause, the change, and the test that now holds it. Do not use the 27/40 to 34/40 story: those runs were on another model and their report files are not in `evals/reports`, so the README could not point to them. Do not write about Phase B before Phase B exists.
-- [ ] Commit: `docs(readme): report the eval results, their cost and one failure`.
+- [x] Run the full eval on `main` with Phase 0 merged, so the report has a real cost.
+- [x] Add "Evaluation" to the README: the command; the table of the run (strict and feasible score, violations by kind, mean tool calls, mean and p95 seconds, model calls, cost and its basis, model and prompt revision, report file); the three standing failures with one sentence each on why (from "What was checked before writing this plan").
+- [x] "One failure and what changed": take one already fixed and recorded in `PROGRESS.md`, with its numbers and report names. Use the cancel request that was refused because cancelling was checked after the cart-change check (hand test of 24 December in `PROGRESS.md`): what was said, what Genie did, the cause, the change, and the test that now holds it. Do not use the 27/40 to 34/40 story: those runs were on another model and their report files are not in `evals/reports`, so the README could not point to them. Do not write about Phase B before Phase B exists.
+- [x] Commit: `docs(readme): report the eval results, their cost and one failure`.
 - [ ] After Phase A3 and Phase B land, add the trap run and the ask-or-act result in their own commits.
 
 ---

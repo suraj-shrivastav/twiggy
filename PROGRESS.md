@@ -1224,3 +1224,14 @@ Open:
 - The guard is still per process and resets on restart. A durable reservation is not in this plan.
 - The worktree's `.env` has `LLM_REASONING_EFFORT=none`, as the owner decided for the host earlier on 25 December. The main workspace's `.env` does not have it; it was left as it is.
 - Live model spend of this phase: under US$0.01.
+
+### Phase E · the eval record
+
+Branch `docs/eval-record` in the worktree `../twiggy-eval-record`, from `fix/spend-guard`.
+
+- Full eval `20261225T090849-spend-guard` on revision `e3ef88f` (Phase 0, not on `main`: nothing is merged), `genie-15`, DeepSeek V4.1 Flash 1214 on Fireworks, `LLM_REASONING_EFFORT=none`: 37/40 strict, 37/38 feasible, 0 violations, failed 5, 6 and 34 as in every run. Mean 4.45 tool calls, 6.6 s mean, 6.5 s median, 11.1 s p95, 159 model calls, 556,018 input and 12,845 output tokens. Cost US$0.0911 at list price, the first report with a real cost.
+- `README.md` has a new section "Evaluation": the command, the table of that run, the three standing failures with their reasons, and "One failure and what changed" (the cancel request refused on 24 December, commit `0fa9aeb`, its two tests, and the eval before and after).
+- Checked against the data before writing: Pune has no paneer biryani and its cheapest veg dish is ₹92; Hyderabad has no Desserts restaurant and its cheapest veg dish without tree nut is ₹184.
+- Seen in this run and left for its phase: case 4 ("something nice") passed without a real clarifying question (it listed dishes and ended with a question), which is what Phase B changes; case 34 blamed the price limit alone, which is what Phase C changes.
+
+Open: the trap run (Phase A3) and the ask-or-act result (Phase B) go into the README in their own commits when those phases are done. The report does not record the reasoning effort; the README states it from the `.env` of the run.
