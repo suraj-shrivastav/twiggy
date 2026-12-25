@@ -201,7 +201,9 @@ class Commerce:
             draft = await carts.load_draft(tx, principal.actor_id, write.cart_id)
             if expected_version is not None and expected_version != draft.version:
                 raise DomainError(ErrorCode.CART_CONFLICT)
-            found = await data.dishes_by_id(tx, [write.dish_id])
+            # One read for the dish and the lines the draft has: apply needs them all.
+            known = data.Known()
+            found = await known.dish_rows(tx, sorted({write.dish_id, *draft.lines}))
             if write.dish_id not in found:
                 raise DomainError(ErrorCode.NOT_FOUND)
             lines = dict(draft.lines)
@@ -214,7 +216,7 @@ class Commerce:
             lines[write.dish_id] = lines.get(write.dish_id, 0) + write.quantity
             changes = carts.tighten(customer, draft, write.constraints)
             cart = await carts.apply(
-                tx, customer, draft, lines, changes, write.replace_cart, self.clock()
+                tx, customer, draft, lines, changes, write.replace_cart, self.clock(), known=known
             )
             await events.record(
                 tx,

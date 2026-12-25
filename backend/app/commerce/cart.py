@@ -218,11 +218,15 @@ async def apply(
     now: datetime,
     cap_source: str = "tightened",
     validate: bool = True,
+    known: data.Known | None = None,
 ) -> Cart:
-    """Validate the resulting draft, then persist it, or change nothing."""
+    """Validate the resulting draft, then persist it, or change nothing.
+
+    `known` holds the catalogue rows the caller has read in this transaction.
+    """
     if any(q > MAX_QUANTITY for q in lines.values()):
         raise DomainError(ErrorCode.INVALID_ARGUMENT, field="quantity")
-    known = data.Known()
+    known = known or data.Known()
     rows = await known.dish_rows(tx, list(lines))
     if len(rows) != len(lines):
         raise DomainError(ErrorCode.NOT_FOUND)

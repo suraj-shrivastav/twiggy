@@ -80,7 +80,7 @@ async def test_round_trips_stay_within_their_limits(chat, owner_engine):
         with counted(c.app, "web_cart_read", 5):
             cart = (await c.http.get("/api/cart")).json()
 
-        with counted(c.app, "web_cart_add", 16):
+        with counted(c.app, "web_cart_add", 15):
             added = await c.http.post(
                 "/api/cart/items",
                 json={"dish_id": dish.id, "quantity": 1, "cart_id": cart["cart_id"]},
