@@ -798,6 +798,46 @@ Built on branch `feat/voice` in the worktree `../twiggy-voice`, from `main` (194
 - Not done: Playwright end-to-end tests were not run. Transcription with real speech was checked by the owner in a browser, not by an automated test against Deepgram.
 - Open: Render needs `ENABLE_VOICE=true`, `STT_BASE_URL`, `STT_API_KEY`, `STT_MODEL` for voice on the live app. Next is a plan for hands-free listening and a natural reply voice.
 
+## Dish embeddings · 24 December 2026
+
+Built on branch `feat/dish-search` in the worktree `../twiggy-search`, from `main` (fcfeaf3). Nothing is committed.
+
+**Done**
+
+- `app/connectors/embeddings.py` (OpenAI-compatible `/embeddings`) and `python -m app.db.embed_dishes [--dry-run]`. 514 backend tests, ruff and mypy pass.
+- Local `.env`: filled `EMBEDDING_*` with Fireworks `fireworks/qwen3-embedding-8b`, 1024 dimensions, revision `qwen3-8b-1024-name-v1`.
+- Wrote 3,000 rows (46 distinct vectors, 17 MB) to `twiggy.dish_embeddings` in the Singapore database. No migration. Undo: `DELETE FROM twiggy.dish_embeddings WHERE model_revision = 'qwen3-8b-1024-name-v1';`
+
+**What the trial on seed names showed**
+
+- Embed the dish name only, without the size suffix. Adding cuisine, diet and spice level ranked names worse. The PRD says to include them, so this is a change.
+- The query needs the prefix `Instruct: Find the menu dish the person means. Spellings may be wrong or in Hindi.\nQuery: `.
+- With it, the right dish came first for `panner tika`, `पनीर टिक्का`, `chiken biryani`, `gulab jamoon` and `kuch meetha`, and second for `panrtik`.
+- Scores: right dishes 0.58 or more; `pizza` 0.54, `momos` 0.51, `panrtik` 0.49. A cut-off near 0.56 is a first guess from 12 queries and needs more tests.
+
+**Open**
+
+- Search does not use the vectors yet.
+
+### Loose search wired into Genie · 24 December 2026
+
+On `feat/dish-search` (`../twiggy-search`), not committed.
+
+- Genie searches only the profile city. `city` is removed from the model's search schema, and a menu from another city is refused.
+- Genie adds only dish IDs that the database returned in the conversation (searches, menus, orders) or that are already in the cart. A restart forgets them, and Genie searches again.
+- When a `dish_name` search finds nothing, the stored vectors give close names. Genie offers them and code refuses to add one in the same turn.
+- `PROMPT_REVISION` is `genie-8`: dish names in English letters, and the plain or (Regular) size when none is named.
+- External MCP and the web menu are unchanged. They can still name a city, and the cart still blocks an order there.
+- Checks: 519 backend tests, ruff, mypy.
+- Read-only trial on the hosted vectors: `पनीर टिक्का`, `gulab jamoon`, `chiken biryani`, `masala dosa` and `panner tika` gave the right dish among the offers; `pizza`, `momos` and `laptop charger` gave nothing; `panrtik` gave nothing.
+- Open: no evaluation run or live chat with the model. Render needs the `EMBEDDING_*` values, or loose search stays off. Quantity changes (`+2`, `increase`) and the written review line are not built.
+
+## Scheduling plan · 24 December 2026
+
+- Wrote [the scheduling plan](docs/superpowers/plans/2026-12-24-scheduling.md). No code. It replaces Tasks 7 and 8 of the features plan.
+- Owner decisions: the order is placed at the chosen time; one time only; no notification; the time can be changed; a cron job keeps the server awake; set it by chat, voice, a picker or MCP.
+- No migration expected. Tasks 4 and 5 wait for the voice work and `feat/dish-search` to be merged.
+
 ### Reliable ordering by voice: search, city, dish IDs, quantity, review line, Hindi script · 24 December 2026
 
 Branch `feat/dish-search`. Not merged.
@@ -1091,3 +1131,75 @@ Open:
 - The footer is small without a review and tall with one. That step is the design; only the flicker during a reading is gone.
 - The "Order placed" card shows no restaurant name for this order (known from before: the cart is empty by then).
 - The test cart is now empty; the test account has one more simulated order.
+
+## 2026-12-25: preference memory plan (planning only)
+
+- Done: wrote [docs/superpowers/plans/2026-12-25-preference-memory.md](docs/superpowers/plans/2026-12-25-preference-memory.md). Habits are calculated from placed orders; only said likes and dislikes are stored.
+- Not done: no code, migration or hosted write.
+- Open: deploy needs migration 0006 on the hosted database before the merge; `ENABLE_PREFERENCE_MEMORY` in Render.
+- Later: trending dishes by city and overall, for upsell (separate feature).
+
+## Plan: Genie quality and extras · 25 December 2026
+
+Planning only. No code changed, nothing committed.
+
+- Done: wrote [docs/superpowers/plans/2026-12-25-genie-quality-and-extras.md](docs/superpowers/plans/2026-12-25-genie-quality-and-extras.md). Nine phases, one branch and pull request each: A trap suite through MCP and Genie, B ask or act decided in code, C refusals that name the blocking limit, D swap by attribute, E eval results and cost in the README, F live order tracking in the chat, G time and weather suggestions, H turn time measured then changed, I group orders (needs its own plan and a migration).
+- Checked before writing: case 34 cannot pass (Hyderabad has no dessert, and no veg dish without tree nut under ₹184); cases 5 and 6 stay unmet by the owner's rule of 22 December. No agent change turns them green, and the plan leaves `evals/score.py` alone.
+- Not in the plan, by the owner's decision: turning voice, Hinglish and preference memory on for the live app.
+- Open: the owner chooses the phase to start and how to run it. Phase I waits for its own plan and the owner's approval of migration 0007.
+
+## 25 December 2026: review of the quality and extras plan
+
+- Done: reviewed [docs/superpowers/plans/2026-12-25-genie-quality-and-extras.md](docs/superpowers/plans/2026-12-25-genie-quality-and-extras.md) against the code and seed data. Verdict: not ready. No code or plan text changed.
+- Main faults: Phase B's two questions do not end in "?" and its rule would fire on any message with no fields read; Phase C's relaxed search would report a wrong nearest price for case 34; Phase F misses the five-minute snapshot in `prd.md`, and the worker role cannot read `order_items`.
+- Found outside the plan: with no provider cost, Genie charges US$0.01 per model call against a US$5 cap, so chat stops after about 500 calls per process.
+- Not verified: no tests, live model calls, hosted database or deployed app were used.
+
+## 25 December 2026: quality and extras plan, revision 2
+
+Planning only. No code changed, nothing committed.
+
+- Done: checked each finding of the review against the code; all held. Rewrote [docs/superpowers/plans/2026-12-25-genie-quality-and-extras.md](docs/superpowers/plans/2026-12-25-genie-quality-and-extras.md).
+- Changed: new Phase 0 for the spend guard (price a call from tokens and list prices; the chat stops after about 500 calls today). Phase E moved to second. Phase B asks only on two fields the reader sets, and both questions end in "?". Phase C names the blocking limit and "the closest I found", never "the cheapest". Phase F sends ids only from the worker, a snapshot every five minutes, and updates the order cards in the transcript. Phase A drops traps that need clock or database control from the grader's run. Phase D proves the swap over 15 runs. Phase G uses the real clock for weather. Phase H judges each part, not the total.
+- Not taken from the review: dropping Phases H and I. They stay last; the owner may cut them.
+- New order: 0, E, A, B, D, C, F, G, H, I.
+- Open: a refused cart update does not save a newly stated allergy (`cart.py`); the plan records it as the owner's product decision. A true "cheapest" needs a price sort in search, a contract addition, not planned.
+- Open: the owner chooses the phase to start and how to run it. The revised plan has not been reviewed again.
+
+## 25 December 2026: review of plan revision 2
+
+- Done: reviewed revision 2 of [the quality and extras plan](docs/superpowers/plans/2026-12-25-genie-quality-and-extras.md) against the code. Verdict: ready with changes. No code or plan text changed.
+- Fix before build: Phase B rule 2 (no "named dish" field exists), Phase C's case 34 acceptance, Phase E's failure example (37/40 is a different model; no GLM report files), Phase H's measure.
+- Open: the owner to confirm the commit authorization that the plan quotes as "committed on time".
+- Not verified: no tests, live model calls, hosted database or deployed app were used.
+
+## 25 December 2026: quality and extras plan, revision 3
+
+Planning only. No code changed, nothing committed.
+
+- Done: checked the second review against the code; every point held. Edited [the plan](docs/superpowers/plans/2026-12-25-genie-quality-and-extras.md).
+- Changed: Phase B rule 2 lost the "named dish" clause. Phase C first proves that the city lacks the dish or cuisine, and case 34 may answer "none here" or "nothing matches". Phase E uses the cancel-request fault. Phase H measures the time to the first model round. Phase 0 warns at startup when prices are missing and is done only when the host has them. Phase D2 checks spice over the whole turn. Phase F marks stale cards, re-reads shown orders on the fallback, and names the query for recently finished orders. Phase A3 lists its 15 tasks, with the second approval above ₹2,000 and a closed restaurant. Phase G reuses `meal_at`.
+- Open: the owner to confirm that "commited on time" means a local commit after each task. The plan now stops before the first commit without that.
+- Open: the owner chooses the phase to start and how to run it.
+
+## 25 December 2026: check of plan revision 3
+
+- Done: read the revised parts of the plan against the code. Phase 0 is ready. No code or plan text changed.
+- Before Phase 0: the plan file and these notes are uncommitted, so a worktree cut from `origin/main` does not have them.
+- Fix before Phase C: "the city has none" is false when diet, allergens or opening hours caused the empty result; five extra searches are possible, not four.
+- Fix before Phase D2: cart writes commit at once, so a whole-turn check cannot leave the cart unchanged.
+- Open: the owner to confirm the commit reading and to say whether to start Phase 0.
+
+## 25 December 2026: quality and extras plan, revision 3 corrections
+
+Planning only. No code changed, nothing committed.
+
+- Done: checked the third review against the code and edited [the plan](docs/superpowers/plans/2026-12-25-genie-quality-and-extras.md). Phase C now says "none open now that fits your diet and allergies", never "the city has none", and allows five extra searches. Phase D2 refuses a bare `remove` or `add` before any write when `spice` is set and accepts only `swap`, because each cart write commits at once.
+- Not found: the repeated checkbox line reported in Task D1. No checkbox line occurs twice in the plan.
+- Open: the owner to confirm the commit reading and to say whether to start Phase 0. The plan and these notes are untracked or uncommitted, so they would be the first commit on `fix/spend-guard`.
+
+## 25 December 2026: check of the third-review fixes
+
+- Done: Phase C and D2 edits confirmed in the plan. The repeated D1 checkbox reported earlier was the reviewer's error, not in the plan.
+- Fix before Phase D2: `spice` refuses every bare `add`, so "add something less spicy" could not add a dish. Set it only for replacing a cart dish.
+- Open: the owner's word to start Phase 0. Not started.
