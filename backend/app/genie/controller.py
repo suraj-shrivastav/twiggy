@@ -8,7 +8,8 @@ import asyncio
 import json
 import secrets as random
 from collections import OrderedDict
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 from time import monotonic
 from typing import Any
@@ -342,9 +343,54 @@ class TurnRun:
         self.seen: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {}
         self.writes = 0
         self.shown: list[str] = []
+        # Seconds each timed step took, and when the first model round began (`_timing`).
+        self.spans: dict[str, list[float]] = {"reader": [], "setup": [], "model": [], "tool": []}
+        self.first_round: float | None = None
         self.new_paragraph = False
 
     async def run(self) -> None:
+        started = monotonic()
+        try:
+            await self._run()
+        finally:
+            self._timing(started)
+
+    @contextmanager
+    def _span(self, part: str) -> Iterator[None]:
+        """Count the time of this block under `part`."""
+        started = monotonic()
+        try:
+            yield
+        finally:
+            self.spans[part].append(monotonic() - started)
+
+    def _timing(self, started: float) -> None:
+        """Where the turn's time went, as one telemetry event.
+
+        Four parts follow one another and add up to the turn: the time before the first model
+        round, the model rounds, the tool calls the model made, and the rest. The reader and
+        the setup (MCP session, profile and cart) lie inside the first part and may overlap,
+        so they are information and are not added.
+        """
+        ended = monotonic()
+        before = (self.first_round or ended) - started
+        rounds, calls = self.spans["model"], self.spans["tool"]
+
+        def ms(seconds: float) -> int:
+            return round(seconds * 1000)
+
+        event(
+            "turn_timing",
+            total_ms=ms(ended - started),
+            before_model_ms=ms(before),
+            model_ms=[ms(each) for each in rounds],
+            tool_ms=[ms(each) for each in calls],
+            rest_ms=ms(ended - started - before - sum(rounds) - sum(calls)),
+            reader_ms=ms(sum(self.spans["reader"])),
+            setup_ms=ms(sum(self.spans["setup"])),
+        )
+
+    async def _run(self) -> None:
         state: str = "completed"
         try:
             async with asyncio.timeout(TURN_SECONDS):
@@ -607,15 +653,12 @@ class TurnRun:
         # The reader gets the person's words and Genie's own question. Never tool data.
         asked = history[-1]["content"] if answering else None
         before = next((m["content"] for m in reversed(history) if m["role"] == "user"), None)
-        self.reading, _ = await asyncio.gather(
-            read(
-                ask,
-                self.words,
-                asked,
-                before if answering else None,
-            ),
-            self._read_memory(),
-        )
+
+        async def reading() -> Reading:
+            with self._span("reader"):
+                return await read(ask, self.words, asked, before if answering else None)
+
+        self.reading, _ = await asyncio.gather(reading(), self._read_memory())
         if self.reading.language:  # A message too short to tell keeps the one before.
             self.genie.language[key] = self.reading.language
             self.genie.language.move_to_end(key)
@@ -637,7 +680,10 @@ class TurnRun:
         limits = self.limits = self.reading.limits()
         async with self._connected():
             assert self.tools
-            profile, cart = await asyncio.gather(self.tools.call("get_profile", {}), self._cart())
+            with self._span("setup"):
+                profile, cart = await asyncio.gather(
+                    self.tools.call("get_profile", {}), self._cart()
+                )
             if not answering and (question := await self._question(cart)):
                 await self._line(question)
                 self._remember(key, history)  # Its answer is read with it, as for an allergy.
@@ -907,7 +953,9 @@ class TurnRun:
     async def _converse(self, llm: LlmClient, messages: list[Message]) -> None:
         dispatched = 0
         for _ in range(MODEL_ROUNDS):
-            reply = await self._model(llm, messages, TOOL_DEFINITIONS, OUTPUT_TOKENS)
+            self.first_round = self.first_round or monotonic()
+            with self._span("model"):
+                reply = await self._model(llm, messages, TOOL_DEFINITIONS, OUTPUT_TOKENS)
             if not reply.tool_calls:
                 return
             self.new_paragraph = True
@@ -933,7 +981,8 @@ class TurnRun:
                 if dispatched > MODEL_DISPATCHES:
                     output = _refusal("LIMIT", "No more tool calls in this turn.")
                 else:
-                    output = await self._dispatch(call)
+                    with self._span("tool"):
+                        output = await self._dispatch(call)
                 messages.append(
                     {"role": "tool", "tool_call_id": call.call_id, "content": json.dumps(output)}
                 )
@@ -1298,7 +1347,8 @@ class _Connection:
             genie.settings.mcp_delegated_token_ttl_seconds,
         )
         self.context = genie.connect(token)
-        self.run.tools = Tools(await self.context.__aenter__())
+        with self.run._span("setup"):
+            self.run.tools = Tools(await self.context.__aenter__())
 
     async def __aexit__(self, *details: object) -> None:
         # Close as after success. Given the error, the SDK would wrap it in a group.

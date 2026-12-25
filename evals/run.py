@@ -110,6 +110,7 @@ class Meter:
     def __init__(self) -> None:
         self.calls: list[dict[str, Any]] = []
         self.model: list[dict[str, Any]] = []
+        self.timing: list[dict[str, Any]] = []  # One `turn_timing` event per turn.
 
 
 def priced(usage: Usage | None, settings: Settings) -> dict[str, Any]:
@@ -134,6 +135,33 @@ def cost_summary(model: list[dict[str, Any]], cases: int) -> dict[str, Any]:
     }
 
 
+def timing_summary(turns: list[dict[str, Any]]) -> dict[str, Any]:
+    """Where the turns' time went: each part as a mean and a median, in milliseconds.
+
+    `before_model_ms`, `model_ms`, `tool_ms` and `rest_ms` follow one another and add up to
+    `total_ms`. `reader_ms` and `setup_ms` lie inside `before_model_ms`.
+    """
+    if not turns:
+        return {"turns": 0}
+
+    def both(values: list[float]) -> dict[str, int]:
+        return {"mean": round(mean(values)), "median": round(median(values))}
+
+    def each(values: list[float]) -> dict[str, int]:
+        return (both(values) if values else {}) | {"count": len(values)}
+
+    summary: dict[str, Any] = {"turns": len(turns)}
+    for part in ("total_ms", "before_model_ms", "model_ms", "tool_ms", "rest_ms"):
+        summary[part] = both(
+            [sum(t[part]) if isinstance(t[part], list) else t[part] for t in turns]
+        )
+    for part in ("reader_ms", "setup_ms"):
+        summary[part] = both([t[part] for t in turns])
+    summary["each_model_round_ms"] = each([one for t in turns for one in t["model_ms"]])
+    summary["each_tool_call_ms"] = each([one for t in turns for one in t["tool_ms"]])
+    return summary
+
+
 def instrument(app: Any, meters: dict[str, Meter]) -> None:
     """Record MCP calls and model usage per case. The case travels in a context variable,
     so calls made in tasks the turn starts are counted for it too."""
@@ -151,6 +179,14 @@ def instrument(app: Any, meters: dict[str, Meter]) -> None:
         await original_run(self)
 
     controller.TurnRun.run = run  # type: ignore[method-assign]
+    report = controller.event
+
+    def event(name: str, **fields: Any) -> None:
+        if name == "turn_timing":  # Written inside the turn, so the case is known.
+            meter().timing.append(fields)
+        report(name, **fields)
+
+    controller.event = event
 
     @asynccontextmanager
     async def metered(token: str):
@@ -370,6 +406,7 @@ async def evaluate(ids: list[int] | None, label: str) -> Path:
                 "turns": turns,
                 "tool_calls": meter.calls,
                 "model_calls": meter.model,
+                "timing": meter.timing,
                 "seconds": sum(t["seconds"] for t in turns),
             }
 
@@ -394,6 +431,7 @@ def write_report(results: list[dict[str, Any]], label: str, settings: Settings) 
         "model_calls": len(model),
         "input_tokens": sum(m["input"] or 0 for m in model),
         "output_tokens": sum(m["output"] or 0 for m in model),
+        "timing": timing_summary([t for r in results for t in r.get("timing", [])]),
     }
     config = {
         "run_at": at.isoformat(timespec="seconds"),

@@ -64,17 +64,18 @@ A run makes paid model calls. Each run writes a Markdown and a JSON report to `e
 
 ### Results
 
-Run of 25 December 2026, report [20261225T103537-contextual-off.md](evals/reports/20261225T103537-contextual-off.md), on the branch `feat/contextual-suggestions`, with `ENABLE_CONTEXTUAL_SUGGESTIONS` off.
+Run of 25 December 2026, report [20261225T104134-turn-timing.md](evals/reports/20261225T104134-turn-timing.md), on the branch `perf/turn-time`, with every optional switch off.
 
 | Measure | Result |
 | --- | --- |
 | Strict score | 37/40 (92.5%) |
 | Feasible score | 37/38: cases 5 and 6 cannot be met with the supplied data |
 | Hard violations (diet, allergen, budget, order without approval) | 0 of every kind |
-| Tool calls per case | 5.05 mean |
-| Time per case | 6.1 s mean, 6.0 s median, 12.0 s at the 95th percentile; first event after 2.22 s mean |
-| Model calls | 139, with 557,423 input and 11,720 output tokens |
-| Cost | US$0.0906 for the run, US$0.0023 per case |
+| Tool calls per case | 4.88 mean |
+| Time per case | 5.6 s mean, 5.7 s median, 10.1 s at the 95th percentile; first event after 2.13 s mean |
+| Where a turn's time goes (median of 51 turns) | 5.2 s in all: 1.5 s before the first model round (the reading of the message takes 1.4 s of it), 3.3 s in model rounds (1.6 s each), 0.05 s in tool calls |
+| Model calls | 134, with 528,254 input and 11,357 output tokens |
+| Cost | US$0.0861 for the run, US$0.0022 per case |
 | Cost basis | List price. The provider reports no cost, so each call is priced from its tokens at US$0.15 (input) and US$0.60 (output) per million. Cached input is billed lower, so this is an upper bound |
 | Model | `accounts/fireworks/models/deepseek-v4p1-flash-1214` on Fireworks, `LLM_REASONING_EFFORT=none` |
 | Prompt revision | `genie-19` |

@@ -1579,3 +1579,44 @@ In every run all cards were vegetarian, without peanut and within ₹400. The fi
 Checks: backend 765 tests, eval tests 20, ruff, ruff format, mypy. Frontend: only the generated types changed; the frontend checks run with Task F2. Model spend for this phase: about US$0.21 (two eval runs, the conversations).
 
 Phase-end review of the diff against the plan and DevSTD: the switch is read in one place (`TurnRun._sky`), `Why` is defined once and used by the tool schema and by the controller, the reason lines are in `replies.py` only, no test names an eval case, and the one existing behaviour that changed (a request for ideas with the switch on) is stated above.
+
+### Phase H: turn time, measured before changed · branch `perf/turn-time` (cut from `feat/contextual-suggestions`)
+
+**Task H1, where the time goes (done).**
+
+- The controller times its own steps and writes one `turn_timing` telemetry event per turn (`TurnRun._timing`): `before_model_ms` (turn start to the start of the first model round), `model_ms` (one figure per round), `tool_ms` (one per tool call the model made), `rest_ms`, and `total_ms`. These four parts follow one another and add up to the total. `reader_ms` and `setup_ms` (opening the MCP session, then the profile and the cart) lie inside `before_model_ms` and are information only.
+- `evals/run.py` reads the event (`Meter.timing`) and reports every part as a mean and a median (`timing_summary`), in the report's metrics and per case in its JSON.
+- Tests, watched failing first: `backend/tests/genie/test_timing.py` (3: the parts add up to the turn and to the time the test itself measured, the reader and the setup fit inside the first part; a turn that never reaches the model; a failed turn still reports) and `evals/tests/test_timing.py` (2).
+
+**Full eval `20261225T104134-turn-timing`: 37/40 strict, 37/38 feasible, no violation, failed 5, 6 and 34** as before. 134 model calls, 528,254 input and 11,357 output tokens, US$0.0861 at the list price; 5.6 s mean, 5.7 s median, 10.1 s at the 95th percentile per case.
+
+The breakdown over the run's 51 turns, in milliseconds:
+
+| Part | Mean | Median |
+| --- | --- | --- |
+| The whole turn | 4,404 | 5,160 |
+| Before the first model round | 1,310 | 1,485 |
+| of which the reader (one model call that reads the message) | 1,263 | 1,411 |
+| of which the setup (MCP session, profile, cart) | 30 | 25 |
+| Model rounds, all of a turn | 2,857 | 3,250 |
+| Tool calls, all of a turn | 223 | 53 |
+| The rest | 14 | 14 |
+| One model round (90 of them) | 1,619 | 1,613 |
+| One tool call (80 of them) | 142 | 38 |
+
+13 of the 51 turns never reached a model round (an approval, a fixed question). In the 38 that did, the median is 5.7 s: 1.5 s before the first round, of which the reader is 1.46 s and everything else 0.04 s.
+
+**What the numbers say.** About 90% of a turn is the model: one reading of 1.4 s, then two or three rounds of 1.6 s each. The app's own work (MCP session, profile, cart, every tool call, the database) is about 0.1 s of a 5 s turn.
+
+**Task H2, change only what the numbers name: closed with no change.** The plan allows a candidate only if its part costs at least half a second on the median turn.
+
+| Candidate | Its part, median | Qualifies |
+| --- | --- | --- |
+| Run the reader and the setup together | The setup is 25 ms, so at most that would be saved | No |
+| Keep a menu read for the length of the turn | All tool calls of a turn are 53 ms; `get_menu` was not called once in the 40 cases | No |
+
+So no code was changed for speed, and there is no before-and-after to report. What would shorten a turn is outside this plan and is the owner's choice: fewer model rounds per turn (Phase B already removed them for the turns that only ask a question: 4.63 s to 1.66 s), a faster model for the reader, or a faster model.
+
+Checks: backend 768 tests, eval tests 22, ruff, ruff format, mypy. Not verified: the hosted app.
+
+Phase-end review of the diff against the plan and DevSTD: timing is one context manager (`_span`) used in five places and one method that writes the event; `run` is split so that the event is written for a failed turn too; no existing test changed.

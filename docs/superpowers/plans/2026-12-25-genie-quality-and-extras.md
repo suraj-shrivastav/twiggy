@@ -384,13 +384,13 @@ The same model has given a mean turn of 4.2 to 8.3 seconds across saved reports.
 
 ### Task H1: Where the time goes
 
-- [ ] The controller times its own steps. Spans that follow one another and add up to the turn: `before_model` (turn start to the start of the first model round), each model round, each tool call it makes, and the rest. Inside `before_model` it also records the reader call and the session setup (MCP session, profile, cart) as durations of their own; these two are information and are not added to the total, since they may overlap. (`tool_call` events are written by the MCP server, not by the controller, so they cannot be used for this.) It reports them in one `turn_timing` telemetry event.
-- [ ] Test: a scripted turn gives an event whose spans add up to the turn's duration, within a tolerance, and whose reader and setup durations each fit inside `before_model`.
-- [ ] `evals/run.py` reads the event and reports each part as a mean and a median. Full eval. Write the breakdown into `PROGRESS.md`. Commit: `feat(evals): report where a turn's time goes`.
+- [x] The controller times its own steps. Spans that follow one another and add up to the turn: `before_model` (turn start to the start of the first model round), each model round, each tool call it makes, and the rest. Inside `before_model` it also records the reader call and the session setup (MCP session, profile, cart) as durations of their own; these two are information and are not added to the total, since they may overlap. (`tool_call` events are written by the MCP server, not by the controller, so they cannot be used for this.) It reports them in one `turn_timing` telemetry event.
+- [x] Test: a scripted turn gives an event whose spans add up to the turn's duration, within a tolerance, and whose reader and setup durations each fit inside `before_model`.
+- [x] `evals/run.py` reads the event and reports each part as a mean and a median. Full eval. Write the breakdown into `PROGRESS.md`. Commit: `feat(evals): report where a turn's time goes`.
 
 ### Task H2: Change only what the numbers name
 
-- [ ] Candidates, each only if H1 shows the part costs at least half a second on the median turn:
+- [x] Candidates, each only if H1 shows the part costs at least half a second on the median turn (**result, 25 December: neither qualifies; the phase is closed with no change, see `PROGRESS.md`**):
   - The reader runs before the MCP session opens and before the profile and cart are read. They do not depend on each other: run them together. This shortens `before_model` and leaves the reader's and the setup's own durations as they were, so `before_model` is the measure.
   - A menu read twice in one turn for the same restaurant: keep the first for the length of the turn.
 - [ ] For each one taken: a test that pins the behaviour (same events, in the same order the person sees them), then the change.
