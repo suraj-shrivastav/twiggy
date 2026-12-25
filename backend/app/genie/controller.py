@@ -116,14 +116,41 @@ def approves(request: TurnRequest) -> bool:
 ALTERNATIVES = 5
 SEARCH_RESULTS = 5  # Restaurants one search brings the model: the best few, not the city.
 _NARROWING = ("dish_name", "restaurant_name", "cuisine")
-_NO_FIT = (
-    "Nothing open in this city fits these limits. Do not search again. Tell the person it "
-    "is not available and which limit blocks it."
+# The typed limits that may be why a search is empty. Diet and allergens are never one.
+_LIMITS = {
+    "price": ("max_price_paise",),
+    "delivery time": ("max_eta_minutes",),
+    "spice": ("min_spice_level", "max_spice_level"),
+}
+_CLOSEST_BY = {"price": "price_paise", "delivery time": "eta_minutes"}
+_NO_FIT = "Nothing open now fits these limits. Tell the person it is not available."
+_NONE_OPEN = (
+    "No {asked} is open now that fits the person's diet and allergies, at any price or "
+    "delivery time. Say that first. A higher budget or a longer wait would not bring it: "
+    "never say or suggest that. Do not say that it does not exist."
 )
+_OUTSIDE = "{asked} is open now, but not within the person's limits."
+_BLOCKED = (
+    " 'blocked_by' names each limit that alone keeps it out, and the closest dish found "
+    "without that limit. Tell the person that limit and that dish with its real price or "
+    "time, as 'the closest I found'. Say it in words only: it is not offered and cannot be "
+    "added. Ask before changing a limit."
+)
+_OTHERS_BLOCKED = (
+    " Other dishes: none that is open fits the limits either. 'blocked_by' is only about "
+    "those other dishes: each limit that alone keeps them out, and the closest other dish "
+    "found without that limit. As a second, separate point, tell the person that other "
+    "dishes are outside that limit and name that dish with its real price or time, as 'the "
+    "closest other dish I found'. Say it in words only: it is not offered and cannot be "
+    "added. Ask whether they want other dishes with that limit changed."
+)
+_NOTHING_ELSE = " Nothing else that is open fits the limits either."
+_NO_ONE_LIMIT = " No single limit is the reason: name none."
 _OFFER = (
-    "Do not search again for it. Tell the person it is not available. 'alternatives' are "
+    " Do not search again for it. Tell the person it is not available. 'alternatives' are "
     "other dishes within the same limits: offer them with show_recommendations."
 )
+_STOP = " Do not search again."
 _DID_YOU_MEAN = (
     "Nothing is named '{asked}'. 'alternatives' are the closest dishes in this city. Ask "
     "the person if they meant one of them. Do not add it before they say so."
@@ -163,6 +190,29 @@ def _tidy(arguments: dict[str, Any]) -> dict[str, Any]:
         except ValueError:
             pass
     return given | ({"filters": filters} if filters else {})
+
+
+def _without(arguments: dict[str, Any], *limits: str) -> dict[str, Any]:
+    """The same search with these typed limits dropped. Diet and allergens always stay."""
+    dropped = {key for limit in limits for key in _LIMITS[limit]}
+    filters = {k: v for k, v in (arguments.get("filters") or {}).items() if k not in dropped}
+    rest = {k: v for k, v in arguments.items() if k not in ("filters", "cursor")}
+    return rest | ({"filters": filters} if filters else {}) | {"limit": ALTERNATIVES}
+
+
+def _closest(found: list[dict[str, Any]], limit: str) -> dict[str, Any]:
+    """The dish of a search result nearest to the limit it broke, without its ID: it is
+    named to the person and never offered. Search is by rating, so it is not the lowest."""
+    dishes = [(dish, match) for match in found for dish in match["matching_dishes"]]
+    by = _CLOSEST_BY.get(limit)
+    dish, match = min(dishes, key=lambda pair: pair[0][by] or 0) if by else dishes[0]
+    return {
+        "dish_name": dish["name"],
+        "restaurant_name": match["restaurant"]["name"],
+        "price_paise": dish["price_paise"],
+        "eta_minutes": dish["eta_minutes"],
+        "spice_level": dish["spice_level"],
+    }
 
 
 _SIGNS = {"set": 0, "add": 1, "subtract": -1}
@@ -920,27 +970,78 @@ class TurnRun:
         return found
 
     async def _nothing_found(self, arguments: dict[str, Any]) -> dict[str, Any]:
-        """An empty search says so plainly and brings other dishes within the same limits.
+        """An empty search says why, from searches of its own, and brings other dishes
+        within the same limits.
 
-        Otherwise the model repeats the search with small changes until the turn runs out.
+        Otherwise the model repeats the search with small changes until the turn runs out,
+        and guesses which limit is the reason. At most five searches find the reason: the
+        dish and the cuisine with no typed limit, then each typed limit dropped alone.
         """
         assert self.tools
+        tools = self.tools
         names = [k for k in _NARROWING if k in arguments]
         empty: dict[str, Any] = {"restaurants": [], "next_cursor": None}
-        if not names:
-            return empty | {"note": _NO_FIT}
         if "dish_name" in arguments and (near := await self._near(arguments)):
             note = _DID_YOU_MEAN.format(asked=arguments["dish_name"])
             return empty | {"note": note, "alternatives": near}
-        wider = {k: v for k, v in arguments.items() if k not in (*_NARROWING, "cursor")}
-        other = await self.tools.call("search_restaurants", wider | {"limit": ALTERNATIVES})
-        if not other["restaurants"]:
-            return empty | {"note": _NO_FIT}
+
+        async def search(query: dict[str, Any]) -> list[dict[str, Any]]:
+            found = await tools.call("search_restaurants", query)
+            restaurants: list[dict[str, Any]] = found["restaurants"]
+            return restaurants
+
+        filters = arguments.get("filters") or {}
+        typed = [limit for limit, keys in _LIMITS.items() if any(k in filters for k in keys)]
+        kinds = [arguments] if names else []
+        if "dish_name" in arguments and "cuisine" not in arguments:
+            # The word may be a cuisine of the data: "dessert" finds Desserts restaurants.
+            named = {k: v for k, v in arguments.items() if k != "dish_name"}
+            kinds.append(named | {"cuisine": arguments["dish_name"]})
+        # Is anything of the kind asked for open at all, whatever its price, time or spice?
+        kind: dict[str, Any] | None = None
+        free: list[dict[str, Any]] = []
+        for query in kinds:
+            if query is arguments and not typed:
+                continue  # That is the search that just came back empty.
+            if free := await search(_without(query, *typed)):
+                kind = query
+                break
+        wider = {k: v for k, v in arguments.items() if k not in _NARROWING}
+        base = kind or wider  # With nothing of the kind open, the limits are about any dish.
+        # `within` is the base inside all the limits. Only if it is empty does a limit block.
+        if kind is arguments:
+            alternatives, within = await search(_without(wider)), []
+        elif names:
+            alternatives = within = await search(_without(base))
+        else:
+            alternatives = within = []
+        blocked = []
+        if not within:
+            for limit in typed:
+                alone = kind is not None and len(typed) == 1  # Then `free` is this search.
+                found = free if alone else await search(_without(base, limit))
+                if found:
+                    blocked.append({"limit": limit, "closest_found": _closest(found, limit)})
+
         asked = ", ".join(f"{k} '{arguments[k]}'" for k in names)
-        return empty | {
-            "note": f"Nothing open in this city matches {asked}. {_OFFER}",
-            "alternatives": other["restaurants"],
-        }
+        if not names:
+            note = _NO_FIT
+        elif kind is None:
+            note = _NONE_OPEN.format(asked=asked)
+        else:
+            note = _OUTSIDE.format(asked=asked)
+        if blocked:
+            note += _BLOCKED if kind or not names else _OTHERS_BLOCKED
+        elif not within:
+            note += (_NOTHING_ELSE if names and kind is None else "") + (
+                _NO_ONE_LIMIT if typed else ""
+            )
+        result = empty | {"note": note + (_OFFER if alternatives else _STOP)}
+        if blocked:
+            result["blocked_by"] = blocked
+        if alternatives:
+            result["alternatives"] = alternatives
+        return result
 
     def _offered(self, dish_id: str) -> bool:
         """Whether the database has returned this dish in this conversation."""

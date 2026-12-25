@@ -573,7 +573,7 @@ async def test_without_loose_search_an_unknown_name_is_just_not_found(chat, dish
         c.llm.then(MISSPELT, "Not available.")
         events = await c.send("order zzqx", read=ORDER)
 
-        assert "Nothing open in this city matches" in told(c.llm.seen[-1])[-1]["note"]
+        assert "No dish_name 'zzqx' is open now" in told(c.llm.seen[-1])[-1]["note"]
         assert payloads(events, "done") == [{"state": "completed", "language": "en"}]
 
 
