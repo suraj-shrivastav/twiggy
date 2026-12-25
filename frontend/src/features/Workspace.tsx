@@ -147,7 +147,6 @@ export function Workspace({
   const count = cart?.items.reduce((sum, i) => sum + i.quantity, 0);
   const feedback = (
     <>
-      {busy && <p role="status">Checking your cart…</p>}
       {!busy && error && <p role="alert">{error}</p>}
       {stale && !busy && (
         <Button onClick={() => refresh()}>

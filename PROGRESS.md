@@ -1658,3 +1658,13 @@ Nothing was pushed, no pull request was opened and nothing was merged. The hoste
 **Final checks on `perf/turn-time`:** backend 768 tests, eval tests 22, ruff, ruff format, mypy, frontend lint, typecheck and build: all pass. Frontend unit tests: 200 of 200 in 2 runs, 199 of 200 in 3 (the test above). Playwright was run on `feat/live-tracking` (10 passed), not again here.
 
 **Model spend for the whole plan:** about US$1.00 of the US$10 allowed.
+
+## After the plan: the cart's waiting line (`fix/cart-waiting-line`, cut from `perf/turn-time`)
+
+The owner tried the branch in the browser against the hosted database (owner's word) and asked why the cart is slow to follow a click, and to take out "Checking your cart…".
+
+- **Why it is slow (measured, not changed):** the cart code is the same as on `main`. A click on + or − is not shown until the server answers, and each request makes several round trips to the database. From this machine one round trip to the database host takes about 60 ms; a request that makes one read took 0.23 to 0.57 s (four runs), and a request that reads nothing took 0.007 s. A cart write makes more round trips than one read; its time was not measured, because that needs a signed-in session.
+- **Done:** the line "Checking your cart…" is gone from the workspace. During a write the controls are off, as before, and come back with the cart the server returned. `docs/Twiggy-Design-Direction.md` says so.
+- **Fault shown first:** a new Playwright test holds the answer to a cart write and counts the line: 3 before the change, 0 after.
+- **Checks run:** Playwright 12 passed (desktop and mobile), lint, typecheck, prettier, unit tests 200 passed.
+- **Open, owner's choice:** show a click at once and correct it when the server answers (optimistic cart), and fewer round trips per request. Neither is built.
