@@ -6,6 +6,7 @@ import {
   propFor,
 } from "../src/features/mascot/domain/food";
 import {
+  BRIEF_MS,
   mealAt,
   present,
   react,
@@ -150,7 +151,7 @@ it("speaks of its own hunger, never the person's", () => {
   expect(mealAt(13)).toBe("lunch");
   expect(mealAt(20)).toBe("dinner");
   expect(mealAt(16)).toBeUndefined();
-  const { moment } = react({ kind: "craving", id: "t1" }, fresh);
+  const { moment } = react({ kind: "said", id: "t1", craving: true }, fresh);
   expect(moment).toMatchObject({ mood: "hungry", line: "I'm feeling hungry." });
   const meal = react(
     { kind: "mealtime", meal: "lunch", day: "2026-12-23" },
@@ -159,8 +160,20 @@ it("speaks of its own hunger, never the person's", () => {
   expect(meal.moment?.line).toBe("I'm feeling hungry.");
 });
 it("follows an order without guilt on cancel", () => {
-  const stage = (s: "placed" | "preparing" | "delivered" | "cancelled") =>
+  const stage = (s: Extract<MascotEvent, { kind: "order" }>["stage"]) =>
     react({ kind: "order", id: "o1", stage: s }, fresh).moment;
+  expect(stage("accepted")).toMatchObject({
+    mood: "nod",
+    line: "Chef said yes.",
+  });
+  expect(stage("onTheWay")).toMatchObject({
+    mood: "lookout",
+    line: "Rider on the way!",
+  });
+  expect(stage("scheduled")).toMatchObject({
+    mood: "nod",
+    line: "Noted for later.",
+  });
   expect(stage("preparing")).toMatchObject({
     mood: "waiting",
     line: "Smells good already.",
@@ -171,7 +184,7 @@ it("follows an order without guilt on cancel", () => {
   expect(stage("cancelled")?.line).toBeUndefined();
 });
 it("never repeats a reaction to the same event", () => {
-  const event: MascotEvent = { kind: "craving", id: "t1" };
+  const event: MascotEvent = { kind: "said", id: "t1", craving: true };
   const first = react(event, fresh);
   expect(react(event, first.memory).moment).toBeUndefined();
 });
@@ -184,7 +197,7 @@ it("puts approval, trouble and credentials above every food emotion", () => {
     "trouble",
     "offline",
   ] as const) {
-    const shown = present(quiet, moment, false);
+    const shown = present(quiet, moment);
     expect(shown.still, quiet).toBe(true);
     expect(shown.line, quiet).toBeUndefined();
     expect(shown.prop, quiet).toBeUndefined();
@@ -193,17 +206,11 @@ it("puts approval, trouble and credentials above every food emotion", () => {
 });
 it("shows a food emotion over thinking, and thinking over idle", () => {
   const moment = react(added({}), fresh).moment;
-  expect(present("thinking", moment, false).mood).toBe("munching");
-  expect(present("thinking", undefined, false).mood).toBe("thinking");
-  expect(present("searching", undefined, false).mood).toBe("searching");
-  expect(present("resting", undefined, false).mood).toBe("idle");
-  expect(present("asleep", undefined, false).mood).toBe("sleep");
-});
-it("keeps the pose and drops the words when muted", () => {
-  const moment = react(added({}), fresh).moment;
-  const shown = present("resting", moment, true);
-  expect(shown.mood).toBe("munching");
-  expect(shown.line).toBeUndefined();
+  expect(present("thinking", moment).mood).toBe("munching");
+  expect(present("thinking", undefined).mood).toBe("thinking");
+  expect(present("searching", undefined).mood).toBe("searching");
+  expect(present("resting", undefined).mood).toBe("idle");
+  expect(present("asleep", undefined).mood).toBe("sleep");
 });
 it("settles on the gravest situation", () => {
   expect(settle({ approval: true, trouble: true, thinking: true })).toBe(
@@ -214,4 +221,37 @@ it("settles on the gravest situation", () => {
   expect(settle({ searching: true, thinking: true })).toBe("searching");
   expect(settle({ asleep: true })).toBe("asleep");
   expect(settle({})).toBe("resting");
+});
+it("answers a poke with a cheeky line, a new one each time", () => {
+  const first = react({ kind: "poke", turn: 0 }, fresh);
+  const second = react({ kind: "poke", turn: 1 }, first.memory);
+  expect(first.moment?.mood).toBe("cheeky");
+  expect(first.moment?.line).toBeTruthy();
+  expect(second.moment?.line).toBeTruthy();
+  expect(second.moment?.line).not.toBe(first.moment?.line);
+});
+it("nods briefly at a message that is not about hunger", () => {
+  const { moment } = react({ kind: "said", id: "t1", craving: false }, fresh);
+  expect(moment).toMatchObject({ mood: "nod", ms: BRIEF_MS });
+  expect(moment?.line).toBeUndefined();
+});
+it("is sorry to see a dish go", () => {
+  const { moment } = react({ kind: "dish_removed", id: "c1:3" }, fresh);
+  expect(moment).toMatchObject({ mood: "concerned", line: "Aww." });
+});
+it("watches the field while the person types, unless Genie is working", () => {
+  expect(settle({ typing: true })).toBe("typing");
+  expect(settle({ typing: true, thinking: true })).toBe("thinking");
+  expect(settle({ typing: true, approval: true })).toBe("approval");
+  expect(present("typing", undefined).mood).toBe("watching");
+});
+it("asks about a midnight snack late at night", () => {
+  expect(mealAt(23)).toBe("midnight");
+  expect(mealAt(1)).toBe("midnight");
+  expect(mealAt(4)).toBeUndefined();
+  const { moment } = react(
+    { kind: "mealtime", meal: "midnight", day: "2026-12-23" },
+    fresh,
+  );
+  expect(moment).toMatchObject({ mood: "foodComa", line: "Midnight snack?" });
 });

@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { ArrowUp, Mic, Square, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Api } from "@/lib/api";
+import { reportTyping } from "../mascot";
 import { muted, setMuted } from "../voice/speak";
 import { canRecord, useRecorder } from "../voice/useRecorder";
 
@@ -83,6 +84,7 @@ export function Composer({
           onChange={(e) => {
             if (!e.target.value) spoken.current = false;
             setText(e.target.value);
+            reportTyping();
           }}
         />
         {mic && (

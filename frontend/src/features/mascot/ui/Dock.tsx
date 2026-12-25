@@ -1,37 +1,21 @@
-import { MessageCircle, MessageCircleOff } from "lucide-react";
 import { useMascot } from "../application/useMascot";
 import type { Scene } from "../application/signals";
 import { Miso } from "./Miso";
 
-// Miso stands on the composer. The bubble is decoration and hidden from
-// assistive technology. Miso itself is the mute control.
+// Miso stands on the composer. Miso and its thought bubble are decoration,
+// hidden from assistive technology. Pointing at Miso gets a cheeky thought.
 export default function Dock(scene: Scene) {
-  const { state, toggleMute } = useMascot(scene);
+  const { state, poke } = useMascot(scene);
   return (
-    <div
-      className="mascot"
-      data-mood={state.mood}
-      data-still={state.still}
-      data-welcome={!scene.history.length}
-    >
+    <div className="mascot" data-mood={state.mood} data-still={state.still}>
       {state.line && (
         <p className="mascot-bubble" aria-hidden="true">
           {state.line}
         </p>
       )}
-      <button
-        type="button"
-        className="mascot-figure"
-        aria-pressed={state.muted}
-        aria-label="Mute Miso"
-        title={state.muted ? "Miso is muted" : "Mute Miso"}
-        onClick={toggleMute}
-      >
+      <span className="mascot-figure" onPointerEnter={poke}>
         <Miso mood={state.mood} prop={state.prop} />
-        <span className="mascot-badge">
-          {state.muted ? <MessageCircleOff /> : <MessageCircle />}
-        </span>
-      </button>
+      </span>
     </div>
   );
 }

@@ -107,10 +107,10 @@ function mount(options: { cart?: Cart; latest?: Cart; voice?: boolean } = {}) {
   const refresh = vi.fn(async () => options.latest ?? current);
   const apply = vi.fn((next: Cart): Cart | undefined => next);
   const control = createRef<() => void>();
-  render(
+  const page = (shown: Cart) =>
     createElement(Conversation, {
       api,
-      cart: current,
+      cart: shown,
       profile,
       disabled: false,
       refresh,
@@ -121,8 +121,10 @@ function mount(options: { cart?: Cart; latest?: Cart; voice?: boolean } = {}) {
       reviewControl: control,
       voice: options.voice,
       speech: options.voice,
-    }),
-  );
+    });
+  const { rerender } = render(page(current));
+  // The person changed the cart in the cart panel.
+  const change = (next: Cart) => rerender(page(next));
   const answer = (...replies: ((r: TurnRequest) => Response | Error)[]) =>
     send.mockImplementation(async (_path, _method, body) => {
       sent.push(body as TurnRequest);
@@ -132,7 +134,7 @@ function mount(options: { cart?: Cart; latest?: Cart; voice?: boolean } = {}) {
       if (reply instanceof Error) throw reply;
       return reply;
     });
-  return { sent, request, refresh, apply, control, answer };
+  return { sent, request, refresh, apply, control, answer, change };
 }
 function say(text: string) {
   fireEvent.change(screen.getByLabelText("Message Genie"), {
@@ -536,4 +538,41 @@ it("reads aloud only the reply to a spoken turn", async () => {
   );
   fireEvent.click(screen.getByRole("button", { name: "Send message" }));
   await waitFor(() => expect(aloud).toEqual(["Here."]));
+});
+
+it("reads the review again by itself when the person changes the cart", async () => {
+  const chat = mount();
+  const more = { ...cart, cart_version: cart.cart_version + 1 };
+  chat.answer(
+    (r) => sse(r, [["review_required", review], done("completed")]).response,
+    (r) =>
+      sse(r, [
+        ["review_required", { ...review, cart: more }],
+        done("completed"),
+      ]).response,
+  );
+  say("review my order");
+  await button(/^Confirm order/);
+  chat.change(more);
+  await waitFor(() => expect(chat.sent).toHaveLength(2));
+  expect(chat.sent[1].action).toEqual({
+    kind: "refresh_review",
+    cart_id: cart.cart_id,
+  });
+  expect(await button(/^Confirm order/)).toBeTruthy();
+  expect(screen.queryByText(/expired or changed/i)).toBeNull();
+  expect(chat.sent).toHaveLength(2);
+});
+it("closes the review without an alarm when the cart is emptied", async () => {
+  const chat = mount();
+  chat.answer(
+    (r) => sse(r, [["review_required", review], done("completed")]).response,
+  );
+  say("review my order");
+  await button(/^Confirm order/);
+  chat.change({ ...cart, cart_version: cart.cart_version + 1, items: [] });
+  await waitFor(() => absent(/^Confirm order/));
+  expect(screen.queryByRole("alert")).toBeNull();
+  absent("Refresh review");
+  expect(chat.sent).toHaveLength(1);
 });

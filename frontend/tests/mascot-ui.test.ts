@@ -1,13 +1,17 @@
 // @vitest-environment jsdom
 import { createElement } from "react";
-import { afterEach, expect, it } from "vitest";
-import { cleanup, render } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render } from "@testing-library/react";
 import { MOODS } from "../src/features/mascot/domain/mascot";
 import { PROPS } from "../src/features/mascot/domain/food";
 import { faces } from "../src/features/mascot/ui/faces";
 import { Miso } from "../src/features/mascot/ui/Miso";
+import Dock from "../src/features/mascot/ui/Dock";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 it("has its own face for every mood", () => {
   for (const mood of MOODS) expect(faces[mood], mood).toBeTruthy();
@@ -52,4 +56,46 @@ it("draws each prop as its own layer in Miso's paws", () => {
   expect(drawn.size).toBe(PROPS.length);
   const { container } = render(createElement(Miso, { mood: "munching" }));
   expect(container.querySelector("[data-prop]")).toBeNull();
+});
+it("thinks a cheeky line when the pointer comes over Miso", () => {
+  // Mid afternoon: at a meal time Miso speaks before any pointer comes.
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2026, 11, 23, 16, 0));
+  const { container } = render(
+    createElement(Dock, {
+      cart: {
+        blockers: [],
+        cart_id: "c1",
+        cart_version: 1,
+        constraints: {},
+        eta_minutes: null,
+        fees_paise: 0,
+        items: [],
+        max_total_paise: 60000,
+        restaurant_id: null,
+        subtotal_paise: 0,
+        total_paise: 0,
+      },
+      history: [],
+      busy: false,
+      approval: false,
+      trouble: false,
+      offline: false,
+    }),
+  );
+  expect(container.querySelector(".mascot-bubble")).toBeNull();
+  fireEvent.pointerEnter(container.querySelector(".mascot-figure")!);
+  expect(container.querySelector(".mascot-bubble")?.textContent).toBeTruthy();
+  expect(container.querySelector(".mascot")?.getAttribute("data-mood")).toBe(
+    "cheeky",
+  );
+});
+it("looks down at the field with the eyes of the watching face", () => {
+  const y = (mood: "idle" | "watching") =>
+    Number(
+      render(createElement(Miso, { mood }))
+        .container.querySelector(".miso-ink")!
+        .getAttribute("cy"),
+    );
+  expect(y("watching")).toBeGreaterThan(y("idle"));
 });

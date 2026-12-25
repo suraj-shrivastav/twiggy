@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Api } from "@/lib/api";
 import type { ListOrdersResult } from "@/lib/generated/contracts";
+import { reportOrders } from "../mascot";
 
 const ARRIVING = new Set([
   "PLACED",
@@ -23,6 +24,7 @@ export function useOrderSignals(api: Api, key: unknown) {
           api.request<ListOrdersResult>("/orders?scheduled=true"),
         ]);
         if (!live) return;
+        reportOrders(all.orders);
         setSignals({
           arriving: all.orders.filter((o) => ARRIVING.has(o.status)).length,
           booked: later.orders.filter((o) => o.status === "SCHEDULED").length,

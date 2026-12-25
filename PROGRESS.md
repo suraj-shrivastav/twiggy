@@ -996,3 +996,33 @@ Owner's requests after the trial:
 Checks: backend 581 tests, ruff, ruff format, mypy; frontend lint, typecheck, 144 unit tests, build. In Chromium on the local app one simulated order was placed on the test account: the card, the dot and the count showed, at desktop and at phone width, with no console errors.
 
 Open: the card names the restaurant only when the chat showed its dish cards or the cart still holds it; an order placed from an emptied cart shows the dishes without the restaurant. Genie's line "Your order is placed." still stands above the card, since it is what a spoken reply reads.
+
+### One stage picture and one mascot size · 25 December 2026
+
+Owner's request: the chat stage changed its background and the mascot shrank once a conversation started. The stage now keeps the welcome picture (the pot) in both states, and the mascot keeps its smaller size (4.125rem) in both. The second picture, the laid table, is removed (`components/Art.tsx`), with the `data-welcome` switch on the mascot. Checked in Chromium on the local app: the same picture and a 66px mascot before and after the first message. Frontend lint, typecheck, 144 unit tests and build pass. Not committed.
+
+The mute button on the mascot is removed, by the owner's request: the mascot is now a picture only, and its mute state, stored choice and two tests are gone with it. Frontend lint, typecheck, 142 unit tests and build pass.
+
+Pointing at the mascot (or tapping it) now gets a reaction, by the owner's request: both hands go up with a small hop, and one of six cheeky lines shows for a few seconds, three in Hinglish and three in English ("Hungry hu yaar.", "Feed me, chef." and others in `CHEEK`, `features/mascot/domain/rules.ts`). It is one more event, `poke`, and one more mood, `cheeky`, in the existing rules; approval, trouble and offline still keep the mascot still. Every line of the mascot now shows as a thought bubble over its hat, with two puffs, at desktop and phone width. Three tests were watched failing first. Checked in Chromium at both widths, no console errors. Frontend lint, typecheck, 145 unit tests and build pass. Not committed. While a thought from a hover is showing (4.5 seconds, `MOMENT_MS`), another hover changes nothing; once it is gone, the next hover shows the next line.
+
+### Mascot emotions · 25 December 2026
+
+Plan: `docs/superpowers/plans/2026-12-25-mascot-emotions.md`, all tasks done. Each item is a new event, rule or face line in the mascot's existing tables; no reaction starts on a timer.
+- Typing in the chat field: the mascot looks down at the field with its head tilted, until 1.5 seconds after the last key.
+- A sent message: a short nod (0.7 seconds), then the thinking face.
+- A dish leaves the cart: "Aww."
+- The order journey, from the 30 second order read that already marks the navbar: "Chef said yes.", "Smells good already.", "Rider on the way!", "Dig in!". The first list read after loading causes nothing.
+- An order booked for later: "Noted for later."
+- First visit of the day after 11 pm: "Midnight snack?"
+
+Root fault found on the way: a mascot registered itself for app reports when it was built and left when React closed it. In development React builds one it never mounts and closes one it goes on using, so the live mascot heard no report (orders from the orders dialog included). It now registers when it first sees the app's state.
+
+Checks: frontend lint, typecheck, 156 unit tests, build. In Chromium on the local app: the typing look, the nod, "Hot hot hot." on adding a dish and "Aww." on removing it, no console errors. The test cart was left empty.
+
+Open: the order journey lines were checked in unit tests only, not on a live order. A reaction that falls while the cart is being saved shows after the save, about a second late. The test for the root fault was written with the fix, not watched failing. Not committed.
+
+### The review follows the cart · 25 December 2026
+
+Owner's report: lowering a quantity in the cart while a review was open gave a red "This review has expired or changed." and a "Refresh review" button. Cause: a review is of one exact cart, and the page treated the person's own change of the cart as a fault. Now the page reads the review again by itself when the cart changes and can still be ordered (once for each state of the cart, with the chosen order time kept), and closes the review quietly when the cart is empty or blocked. The alert stays only for a review that ran out of time, as "This review has expired."
+
+Checks: two tests watched failing first; frontend lint, typecheck, 158 unit tests, build. In Chromium on the local app: quantity up, then down, with the review open; no alert, the card came back with the new quantity. Open: the new review takes some seconds to come back (one turn against the hosted database), and each reading adds Genie's line "Your order is ..." to the chat. Not committed.

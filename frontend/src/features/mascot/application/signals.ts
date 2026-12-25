@@ -27,13 +27,17 @@ const cardsIn = (scene: Scene) =>
 const stages: Partial<
   Record<Order["status"], Extract<MascotEvent, { kind: "order" }>["stage"]>
 > = {
+  SCHEDULED: "scheduled",
   PLACED: "placed",
-  ACCEPTED: "placed",
+  ACCEPTED: "accepted",
   PREPARING: "preparing",
+  OUT_FOR_DELIVERY: "onTheWay",
   DELIVERED: "delivered",
   CANCELLED: "cancelled",
 };
-export function orderEvent(order: Order): MascotEvent | undefined {
+// All the mascot reads of an order.
+export type OrderStatus = Pick<Order, "order_id" | "status">;
+export function orderEvent(order: OrderStatus): MascotEvent | undefined {
   const stage = stages[order.status];
   return stage && { kind: "order", id: order.order_id, stage };
 }
@@ -52,8 +56,12 @@ export function eventsBetween(
   const events: MascotEvent[] = [];
   const heard = new Set(before.history.map((turn) => turn.id));
   for (const turn of after.history)
-    if (!heard.has(turn.id) && turn.text && voicesCraving(turn.text))
-      events.push({ kind: "craving", id: turn.id });
+    if (!heard.has(turn.id) && turn.text)
+      events.push({
+        kind: "said",
+        id: turn.id,
+        craving: voicesCraving(turn.text),
+      });
 
   const served = new Set(cardsIn(before).map((r) => r.recommendation_id));
   for (const r of cardsIn(after))
@@ -68,6 +76,12 @@ export function eventsBetween(
   const had = new Map(
     sameCart ? before.cart.items.map((i) => [i.dish_id, i.quantity]) : [],
   );
+  const left = new Map(after.cart.items.map((i) => [i.dish_id, i.quantity]));
+  if ([...had].some(([dish, quantity]) => (left.get(dish) ?? 0) < quantity))
+    events.push({
+      kind: "dish_removed",
+      id: after.cart.cart_id + ":" + after.cart.cart_version,
+    });
   const plate = after.cart.items.map((i) => ({
     dish: i.name,
     quantity: i.quantity,
@@ -100,7 +114,10 @@ export function eventsBetween(
   return events;
 }
 
-export function situationIn(scene: Scene, asleep: boolean): Situation {
+export function situationIn(
+  scene: Scene,
+  now: { asleep: boolean; typing: boolean },
+): Situation {
   const running = new Map<string, string>();
   for (const e of scene.history.at(-1)?.events ?? []) {
     if (e.type === "tool_started")
@@ -116,6 +133,7 @@ export function situationIn(scene: Scene, asleep: boolean): Situation {
     offline: scene.offline,
     searching,
     thinking: scene.busy,
-    asleep,
+    typing: now.typing,
+    asleep: now.asleep,
   });
 }

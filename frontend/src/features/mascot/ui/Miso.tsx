@@ -18,8 +18,9 @@ function EyesOf({ kind }: { kind: Eyes }) {
       <path className="miso-line" d="M72 118l12 5-12 5M128 118l-12 5 12 5" />
     );
   const r = kind === "wide" ? 9 : 7.5;
-  const dx = kind === "side" ? 3 : 0;
-  const dy = kind === "up" ? -3 : 0;
+  // The chat field is below Miso and to its left.
+  const dx = kind === "side" ? 3 : kind === "down" ? -2.5 : 0;
+  const dy = kind === "up" ? -3 : kind === "down" ? 3 : 0;
   return (
     <g>
       {[79, 121].map((x) => (

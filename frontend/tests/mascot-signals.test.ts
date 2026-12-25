@@ -6,7 +6,17 @@ import {
   situationIn,
   type Scene,
 } from "../src/features/mascot/application/signals";
-import { Mind, orderSeen } from "../src/features/mascot/application/mind";
+import {
+  Mind,
+  ordersListed,
+  orderSeen,
+  typingSeen,
+} from "../src/features/mascot/application/mind";
+import {
+  BRIEF_MS,
+  MOMENT_MS,
+  TYPING_MS,
+} from "../src/features/mascot/domain/rules";
 import type { Cart, Order, StreamEvent } from "../src/lib/generated/contracts";
 
 const cart: Cart = {
@@ -91,12 +101,15 @@ it("hears a craving in a message the person sent", () => {
     scene(),
     scene({ history: [{ id: "t1", text: "I'm hungry", events: [] }] }),
   );
-  expect(events).toEqual([{ kind: "craving", id: "t1" }]);
+  expect(events).toEqual([{ kind: "said", id: "t1", craving: true }]);
   expect(
     eventsBetween(
       scene(),
       scene({ history: [{ id: "t2", text: "dinner ideas", events: [] }] }),
     ),
+  ).toEqual([{ kind: "said", id: "t2", craving: false }]);
+  expect(
+    eventsBetween(scene(), scene({ history: [{ id: "t3", events: [] }] })),
   ).toEqual([]);
 });
 it("sees dish cards once, with their cuisines", () => {
@@ -135,13 +148,21 @@ it("sees a dish added, with its heat only when a card showed it", () => {
     heat: null,
   });
 });
-it("counts a higher quantity as an add, and a lower one as nothing", () => {
+it("counts a higher quantity as an add, and a lower one as a dish gone", () => {
   const one = scene({ cart: { ...cart, items: [line("D1", "Kulfi")] } });
   const two = scene({
     cart: { ...cart, cart_version: 2, items: [line("D1", "Kulfi", 2)] },
   });
   expect(eventsBetween(one, two)).toHaveLength(1);
-  expect(eventsBetween(two, one)).toEqual([]);
+  const three = scene({ cart: { ...cart, cart_version: 3, items: [] } });
+  expect(eventsBetween(two, one)).toEqual([
+    { kind: "dish_removed", id: "c1:1" },
+  ]);
+  expect(eventsBetween(two, three)).toEqual([
+    { kind: "dish_removed", id: "c1:3" },
+  ]);
+  const other = scene({ cart: { ...cart, cart_id: "c2", items: [] } });
+  expect(eventsBetween(two, other)).toEqual([]);
 });
 it("reads an order's stage from its status", () => {
   expect(orderEvent(order("PREPARING"))).toEqual({
@@ -150,18 +171,32 @@ it("reads an order's stage from its status", () => {
     stage: "preparing",
   });
   expect(orderEvent(order("DELIVERED"))?.kind).toBe("order");
-  expect(orderEvent(order("OUT_FOR_DELIVERY"))).toBeUndefined();
+  expect(orderEvent(order("OUT_FOR_DELIVERY"))).toMatchObject({
+    stage: "onTheWay",
+  });
+  expect(orderEvent(order("ACCEPTED"))).toMatchObject({ stage: "accepted" });
+  expect(orderEvent(order("SCHEDULED"))).toMatchObject({ stage: "scheduled" });
+  expect(orderEvent(order("ACTION_REQUIRED"))).toBeUndefined();
   expect(
     eventsBetween(scene(), scene({ order: order("PLACED") })),
   ).toMatchObject([{ kind: "order", stage: "placed" }]);
 });
 it("names the situation from what the app is doing", () => {
-  expect(situationIn(scene({ approval: true, busy: true }), false)).toBe(
-    "approval",
-  );
-  expect(situationIn(scene({ trouble: true }), false)).toBe("trouble");
-  expect(situationIn(scene({ offline: true }), false)).toBe("offline");
-  expect(situationIn(scene({ busy: true }), false)).toBe("thinking");
+  expect(
+    situationIn(scene({ approval: true, busy: true }), {
+      asleep: false,
+      typing: false,
+    }),
+  ).toBe("approval");
+  expect(
+    situationIn(scene({ trouble: true }), { asleep: false, typing: false }),
+  ).toBe("trouble");
+  expect(
+    situationIn(scene({ offline: true }), { asleep: false, typing: false }),
+  ).toBe("offline");
+  expect(
+    situationIn(scene({ busy: true }), { asleep: false, typing: false }),
+  ).toBe("thinking");
   const searching = scene({
     busy: true,
     history: [
@@ -178,9 +213,14 @@ it("names the situation from what the app is doing", () => {
       },
     ],
   });
-  expect(situationIn(searching, false)).toBe("searching");
-  expect(situationIn(scene(), true)).toBe("asleep");
-  expect(situationIn(scene(), false)).toBe("resting");
+  expect(situationIn(searching, { asleep: false, typing: false })).toBe(
+    "searching",
+  );
+  expect(situationIn(scene(), { asleep: true, typing: false })).toBe("asleep");
+  expect(situationIn(scene(), { asleep: false, typing: false })).toBe(
+    "resting",
+  );
+  expect(situationIn(scene(), { asleep: false, typing: true })).toBe("typing");
 });
 
 beforeEach(() => {
@@ -239,19 +279,6 @@ it("is hungry at lunch, once a day", () => {
   expect(again.state.mood).toBe("idle");
   again.close();
 });
-it("keeps a mute choice and tells its listeners", () => {
-  const mind = new Mind();
-  const heard = vi.fn();
-  mind.subscribe(heard);
-  mind.observe(scene());
-  mind.toggleMute();
-  expect(heard).toHaveBeenCalled();
-  mind.observe(withDish);
-  expect(mind.state).toMatchObject({ mood: "munching", muted: true });
-  expect(mind.state.line).toBeUndefined();
-  mind.close();
-  expect(new Mind().state.muted).toBe(true);
-});
 it("naps after a long quiet and wakes when something happens", () => {
   const mind = new Mind();
   mind.observe(scene());
@@ -289,5 +316,82 @@ it("holds a reaction while a sheet covers the page, then shows it", () => {
   });
   vi.advanceTimersByTime(5000);
   expect(mind.state.mood).toBe("idle");
+  mind.close();
+});
+it("is cheeky when poked, with a new line once the last one is gone, and still while an approval is on screen", () => {
+  const mind = new Mind();
+  mind.observe(scene());
+  mind.poke();
+  expect(mind.state.mood).toBe("cheeky");
+  const said = mind.state.line;
+  expect(said).toBeTruthy();
+  vi.advanceTimersByTime(MOMENT_MS - 100);
+  mind.poke();
+  expect(mind.state).toMatchObject({ mood: "cheeky", line: said });
+  vi.advanceTimersByTime(100);
+  expect(mind.state.mood).toBe("idle");
+  mind.poke();
+  expect(mind.state.mood).toBe("cheeky");
+  expect(mind.state.line).not.toBe(said);
+  vi.advanceTimersByTime(MOMENT_MS);
+  mind.observe(scene({ approval: true }));
+  mind.poke();
+  expect(mind.state).toMatchObject({ mood: "attentive", still: true });
+  mind.close();
+});
+it("nods when a message is sent, then gets on with thinking", () => {
+  const mind = new Mind();
+  mind.observe(scene());
+  mind.observe(
+    scene({
+      busy: true,
+      history: [{ id: "t1", text: "dinner ideas", events: [] }],
+    }),
+  );
+  expect(mind.state.mood).toBe("nod");
+  vi.advanceTimersByTime(BRIEF_MS);
+  expect(mind.state.mood).toBe("thinking");
+  mind.close();
+});
+it("follows an order from one list to the next, and says nothing about the first list", () => {
+  const mind = new Mind();
+  mind.observe(scene());
+  ordersListed([order("PREPARING")]);
+  expect(mind.state.mood).toBe("idle");
+  ordersListed([order("OUT_FOR_DELIVERY")]);
+  expect(mind.state).toMatchObject({
+    mood: "lookout",
+    line: "Rider on the way!",
+  });
+  vi.advanceTimersByTime(MOMENT_MS);
+  ordersListed([order("OUT_FOR_DELIVERY")]);
+  expect(mind.state.mood).toBe("idle");
+  mind.close();
+});
+it("watches the field while the person types, and stops soon after", () => {
+  const mind = new Mind();
+  mind.observe(scene());
+  typingSeen();
+  expect(mind.state.mood).toBe("watching");
+  vi.advanceTimersByTime(TYPING_MS - 100);
+  typingSeen();
+  vi.advanceTimersByTime(TYPING_MS - 100);
+  expect(mind.state.mood).toBe("watching");
+  vi.advanceTimersByTime(100);
+  expect(mind.state.mood).toBe("idle");
+  mind.observe(scene({ approval: true }));
+  typingSeen();
+  expect(mind.state).toMatchObject({ mood: "attentive", still: true });
+  mind.close();
+});
+it("still hears the app after React closed it and went on using it", () => {
+  const unused = new Mind();
+  const mind = new Mind();
+  mind.observe(scene());
+  mind.close();
+  mind.observe(scene());
+  typingSeen();
+  expect(mind.state.mood).toBe("watching");
+  expect(unused.state.mood).toBe("idle");
   mind.close();
 });
