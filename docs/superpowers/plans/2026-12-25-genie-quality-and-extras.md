@@ -214,10 +214,10 @@ The exchange is kept with `_remember`, as the unknown-allergy question is, so th
 
 ### Task B1: The reader reports the two facts
 
-- [ ] Tests in `test_reading.py`: the tool schema offers both fields with their descriptions; a reading without them defaults to false; "hi", "where is my order", "what's in my cart", "order the same as last time" and "no price limit" are given in the instructions as examples that set neither.
-- [ ] Code: the two fields and their lines in the reader's instructions, with examples for each value.
-- [ ] Live check of the reader alone on 30 phrases in English, Hinglish and Hindi script: 10 that must set `vague_food_request`, 5 that must set `refers_back`, 15 that must set neither (greetings, order questions, named dishes, limits alone). Record the count. Fewer than 28 right, or any of the 15 wrongly flagged: stop and tell the owner.
-- [ ] Checks, commit: `feat(genie): read a vague food request and a reference to something earlier`.
+- [x] Tests in `test_reading.py`: the tool schema offers both fields with their descriptions; a reading without them defaults to false; "hi", "where is my order", "what's in my cart", "order the same as last time" and "no price limit" are given in the instructions as examples that set neither.
+- [x] Code: the two fields and their lines in the reader's instructions, with examples for each value.
+- [x] Live check of the reader alone on 30 phrases in English, Hinglish and Hindi script: 10 that must set `vague_food_request`, 5 that must set `refers_back`, 15 that must set neither (greetings, order questions, named dishes, limits alone). Record the count. Fewer than 28 right, or any of the 15 wrongly flagged: stop and tell the owner.
+- [x] Checks, commit: `feat(genie): read a vague food request and a reference to something earlier`.
 
 ### Task B2: Code asks
 

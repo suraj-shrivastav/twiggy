@@ -1295,3 +1295,15 @@ No trap failed against the present code, so no fault was found and no commerce c
 Checks: backend 612 tests, eval tests 20, ruff, ruff format, mypy. `README.md` now describes the trap run.
 
 Open for the owner, a product decision that this phase did not change: a cart update that is refused does not save the exclusion it carried (`commerce/cart.py`, `_check` runs before `_persist`). A person who states an allergy that their cart already breaks keeps a cart without that exclusion recorded. In chat this case is covered another way: Genie binds a stated allergy first through `bind_constraints`, which keeps it and marks the cart blocked. Through MCP alone it is not kept.
+
+### Phase B: ask or act, decided in code · branch `feat/ask-or-act` (cut from `test/trap-suite`)
+
+**Task B1, the reader reports the two facts.** `Reading` has two new fields, both false unless the reader sets them: `vague_food_request` (asks for food and names no dish, cuisine, restaurant, taste, meal or limit) and `refers_back` (only changes or picks something mentioned earlier, without naming it). The read tool offers both. Their descriptions and examples are lines of the reader's instructions, where every other field is described, and not a second copy in the tool schema. One more line lists what sets neither: "hi", "where is my order", "what's in my cart", "order the same as last time", "no price limit". Three tests in `test_reading.py`, watched failing first (no such field, no such line).
+
+Live check of the reader alone, real model, no app and no database: 30 phrases in English, Hinglish and Hindi script. **30 of 30 right; none of the 15 "neither" phrases was flagged.** Cost US$0.0081 at the list price. Ten of the 30 phrases are the examples given in the instructions; the other 20 are not, and all 20 were right.
+
+- Set `vague_food_request` (10): "something nice", "kuch accha khila do", "I'm hungry", "get me some food", "kuch khana hai", "मुझे कुछ खाना है", "कुछ अच्छा मंगवा दो", "order something for me", "bhook lagi hai, kuch mangwa do", "I want to eat something".
+- Set `refers_back` (5): "make it two", "the second one", "woh wala add kar do", "दूसरा वाला", "ek aur kar do".
+- Set neither (15): "hi", "namaste", "where is my order", "mera order kahan hai", "what's in my cart", "order the same as last time", "no price limit", "paneer tikka", "2 masala dosa under 300", "something spicy", "veg only", "under 200 rupees", "मुझे बिरयानी चाहिए", "cancel my order", "kuch south indian dikhao".
+
+Checks: Genie tests 153, ruff, ruff format, mypy. Nothing acts on the fields yet: that is Task B2.

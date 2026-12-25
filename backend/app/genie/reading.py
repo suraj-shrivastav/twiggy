@@ -37,6 +37,10 @@ class Reading(Strict):
     wants_forget: bool = False
     likes: list[Term] = []
     dislikes: list[Term] = []
+    # Asks for food and names no dish, cuisine, restaurant, taste, meal or limit.
+    vague_food_request: bool = False
+    # Only changes or picks something mentioned earlier, without naming it.
+    refers_back: bool = False
 
     @field_validator("likes", "dislikes", mode="before")
     @classmethod
@@ -104,7 +108,17 @@ any script. Never answer the person.
   Hinglish, in Roman letters or in Devanagari. Say it for every message, except one of a
   word or two that could be either ("ok", "dosa").
 - max_eta_minutes: the longest delivery time the person accepts.
-- portions: how many portions, plates or people the order is for, when one number is stated."""
+- portions: how many portions, plates or people the order is for, when one number is stated.
+- vague_food_request: true when the person asks for food and names no dish, cuisine,
+  restaurant, taste, meal or limit ("something nice", "kuch accha khila do", "I am hungry").
+  False when the message names any of these ("something spicy", "biryani", "a quick
+  dinner", "something under 200").
+- refers_back: true when the message only changes or picks something mentioned earlier and
+  does not name it ("make it two", "the second one", "woh wala", "ek aur"). False when it
+  names the dish ("two paneer tikka").
+- Set neither of these two for a greeting ("hi"), a question about an order or the cart
+  ("where is my order", "what's in my cart"), a repeat of a past order ("order the same as
+  last time") or a limit alone ("no price limit")."""
 
 _ALLERGENS = [a.value for a in Allergen]
 _TASTES = {
@@ -138,6 +152,8 @@ READ_TOOL: dict[str, Any] = {
                 "wants_forget": {"type": "boolean"},
                 "likes": _TASTES,
                 "dislikes": _TASTES,
+                "vague_food_request": {"type": "boolean"},
+                "refers_back": {"type": "boolean"},
             },
             "required": ["wants_cart_change"],
             "additionalProperties": False,
