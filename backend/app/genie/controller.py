@@ -244,9 +244,17 @@ async def side_by_side(
     """Searches that do not need each other's answers, sent together.
 
     The answers are in the order of the queries, so what is shown does not depend on
-    which search came back first.
+    which search came back first. When one fails the others are stopped, and its error
+    is the one raised.
     """
-    return list(await asyncio.gather(*(call(query) for query in queries)))
+    searches = [asyncio.ensure_future(call(query)) for query in queries]
+    try:
+        return list(await asyncio.gather(*searches))
+    except BaseException:
+        for search in searches:
+            search.cancel()
+        await asyncio.gather(*searches, return_exceptions=True)
+        raise
 
 
 def _refusal(code: str, message: str) -> dict[str, Any]:
