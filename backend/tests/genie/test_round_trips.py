@@ -24,21 +24,27 @@ class Trips:
 
 @contextmanager
 def counted(app, name: str, limit: int) -> Iterator[None]:
-    """Statements plus transaction starts and ends, as the driver sends them."""
+    """Round trips: each statement, and a start and an end for each transaction.
+
+    A transaction is one checkout of the pool. Counting it so holds whether the driver
+    or the application sends BEGIN and COMMIT.
+    """
     engine = app.state.db.engine.sync_engine
     trips = Trips()
 
-    def one(*_: object) -> None:
+    def statement(*_: object) -> None:
         trips.count += 1
 
-    kinds = ("before_cursor_execute", "begin", "commit", "rollback")
-    for kind in kinds:
-        event.listen(engine, kind, one)
+    def transaction(*_: object) -> None:
+        trips.count += 2
+
+    event.listen(engine, "before_cursor_execute", statement)
+    event.listen(engine, "checkout", transaction)
     try:
         yield
     finally:
-        for kind in kinds:
-            event.remove(engine, kind, one)
+        event.remove(engine, "before_cursor_execute", statement)
+        event.remove(engine, "checkout", transaction)
     if os.environ.get("SHOW_ROUND_TRIPS"):
         print(f"\nROUND_TRIPS {name} {trips.count}")
     assert trips.count <= limit, f"{name}: {trips.count} round trips, limit {limit}"
@@ -82,3 +88,29 @@ async def test_round_trips_stay_within_their_limits(chat, owner_engine):
 
         with counted(c.app, "web_search", 11):
             assert (await c.http.get("/api/restaurants")).status_code == 200
+
+        with counted(c.app, "web_session", 9):
+            assert (await c.http.get("/api/session")).status_code == 200
+
+        cart = added.json()
+        with counted(c.app, "web_cart_quantity", 22):
+            changed = await c.http.put(
+                "/api/cart",
+                json={
+                    "cart_id": cart["cart_id"],
+                    "expected_cart_version": cart["cart_version"],
+                    "idempotency_key": "trips-quantity-1",
+                    "items": [{"dish_id": dish.id, "quantity": 2}],
+                },
+                headers=c.headers,
+            )
+            assert changed.status_code == 200, changed.text
+
+        order_id = payloads(placed, "order_updated")[0]["order"]["order_id"]
+        with counted(c.app, "web_order_cancel", 19):
+            cancelled = await c.http.post(
+                f"/api/orders/{order_id}/cancel",
+                json={"idempotency_key": "trips-cancel-1"},
+                headers=c.headers,
+            )
+            assert cancelled.status_code == 200, cancelled.text
