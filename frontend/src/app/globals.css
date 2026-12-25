@@ -597,16 +597,9 @@
     vector-effect: non-scaling-stroke;
   }
   /* Stage art ends where the composer starts. */
-  .art-welcome,
-  .art-chat {
+  .art-stage {
     height: calc(100% - var(--pad) - var(--composer));
-  }
-  .art-welcome {
     opacity: 0.18;
-  }
-  .workspace main:has(.hero) .art-chat,
-  .workspace main:not(:has(.hero)) .art-welcome {
-    display: none;
   }
   .art-cart {
     opacity: 0.14;
@@ -1374,52 +1367,50 @@
   .workspace main:has(.mascot) .scroll:not(:has(.hero)) {
     padding-bottom: 4.5rem;
   }
-  .mascot-figure {
-    position: relative;
-    display: block;
-    border-radius: var(--radius);
-    pointer-events: auto;
-  }
   .miso {
     display: block;
     width: 4.125rem;
     height: auto;
     overflow: visible;
   }
-  .mascot[data-welcome="true"] .miso {
-    width: 6.5rem;
+  .mascot-figure {
+    display: block;
+    pointer-events: auto;
   }
-  .mascot-badge {
+  /* A thought: a cloud over Miso's hat, with two puffs leading down to it. */
+  .mascot-bubble {
     position: absolute;
     right: 0;
-    top: 38%;
-    display: grid;
-    place-items: center;
-    width: 1.375rem;
-    height: 1.375rem;
-    border-radius: var(--round);
-    background: var(--primary);
-    color: var(--primary-foreground);
-    font-size: 0.6875rem;
-    opacity: 0;
-    transition: opacity var(--motion);
-  }
-  .mascot-figure:is(:hover, :focus-visible, [aria-pressed="true"])
-    .mascot-badge {
-    opacity: 1;
-  }
-  .mascot-bubble {
-    position: relative;
-    max-width: 15rem;
-    margin-bottom: 42%;
-    margin-bottom: clamp(2.5rem, 5vw, 4.5rem);
-    padding: 0.375rem 0.8125rem;
-    border-radius: var(--radius) var(--radius) var(--unit) var(--radius);
+    bottom: calc(100% + 1.125rem);
+    width: max-content;
+    max-width: 13rem;
+    margin: 0;
+    padding: 0.4375rem 0.875rem;
+    border-radius: 1.25rem;
     background: var(--primary);
     color: var(--primary-foreground);
     font-size: var(--meta);
     font-weight: 500;
     animation: pop var(--motion);
+  }
+  .mascot-bubble::before,
+  .mascot-bubble::after {
+    content: "";
+    position: absolute;
+    border-radius: var(--round);
+    background: inherit;
+  }
+  .mascot-bubble::before {
+    right: 1.75rem;
+    bottom: -0.625rem;
+    width: 0.5625rem;
+    height: 0.5625rem;
+  }
+  .mascot-bubble::after {
+    right: 1.375rem;
+    bottom: -1rem;
+    width: 0.3125rem;
+    height: 0.3125rem;
   }
   .miso-plush {
     fill: url("#miso-plush");
@@ -1597,8 +1588,12 @@
     transform-origin: 50% 76%;
     animation: bite 0.6s ease-in-out 4;
   }
-  .mascot[data-mood="feast"] .miso-body {
+  .mascot:is([data-mood="feast"], [data-mood="cheeky"]) .miso-body {
     animation: hop 0.8s ease-out 1;
+  }
+  .mascot[data-mood="watching"] .miso-head {
+    transform-origin: 50% 68%;
+    transform: rotate(-5deg);
   }
   .mascot[data-mood="curious"] .miso-head {
     transform-origin: 50% 68%;
@@ -1696,19 +1691,13 @@
   }
   /* Where the cart entry shares the stage, Miso stands on the composer beside it. */
   @media (max-width: 56rem) {
-    .mascot .miso,
-    .mascot[data-welcome="true"] .miso {
+    .mascot .miso {
       width: 3.75rem;
     }
     .workspace main:has(.mascot) > .mobile {
       margin-right: 4.75rem;
     }
     .mascot-bubble {
-      position: absolute;
-      right: calc(100% - var(--xs));
-      bottom: 3.75rem;
-      margin: 0;
-      width: max-content;
       max-width: 11rem;
     }
   }

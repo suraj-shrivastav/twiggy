@@ -26,7 +26,6 @@ const glyphs = {
   garlic: (
     <path d="M30 8c-2 8-18 14-18 28 0 11 8 16 18 16s18-5 18-16c0-14-16-20-18-28zM30 18v34M22 26c-4 8-4 18 0 25M38 26c4 8 4 18 0 25" />
   ),
-  samosa: <path d="M30 8l23 42H7zM18 42c8 4 16 4 24 0" />,
   glass: <path d="M16 8h28l-4 46H20zM18 22h24M38 8l8-6" />,
 };
 // A glyph, where its centre sits, its turn in degrees and its size.
@@ -67,47 +66,23 @@ function Art({
     </svg>
   );
 }
-const table: Spot[] = [
-  ["chilli", 110, 520, -15, 1.3],
-  ["leaf", 300, 500, 10, 0.9],
-  ["samosa", 400, 580, -8, 0.85],
-  ["anise", 480, 515, 0, 0.8],
-  ["lemon", 640, 505, 0, 0.95],
-  ["fork", 715, 575, -22, 0.85],
-  ["bowl", 800, 525, 0, 1.5],
-  ["spoon", 905, 578, 24, 0.9],
-];
-// Behind the stage: a pot on the welcome, a laid table once the talk starts.
+// Behind the stage: one picture, the same before and after the talk starts.
 export function StageArt() {
   return (
-    <>
-      <Art name="welcome" box="0 0 980 760" fit="xMaxYMax slice">
-        <g transform="translate(305 84) scale(.75)">
-          <path d="M650 250c-18-26 18-40 0-66s18-40 0-66M700 262c-18-26 18-40 0-66s18-40 0-66M750 250c-18-26 18-40 0-66s18-40 0-66" />
-          <ellipse cx="700" cy="300" rx="150" ry="22" />
-          <path d="M552 304c-34 80 6 190 148 190s182-110 148-190M590 300c20-34 60-48 110-48s90 14 110 48M548 330c-28 0-40 16-36 34M852 330c28 0 40 16 36 34" />
-          <circle cx="700" cy="244" r="9" />
-        </g>
-        <path d="M40 560h900M880 70c20 4 34 20 36 44-22-2-36-18-36-44zM880 70l30 38M560 96c22-12 48-8 70 12-26 4-48 2-70-12zM560 96c-8-4-10-10-8-18" />
-        <ellipse cx="300" cy="610" rx="200" ry="22" />
-        <ellipse cx="300" cy="610" rx="150" ry="15" />
-        <ellipse cx="300" cy="610" rx="96" ry="8" />
-        <ellipse cx="760" cy="640" rx="130" ry="14" />
-        <ellipse cx="760" cy="640" rx="84" ry="8" />
-      </Art>
-      <Art name="chat" box="0 0 980 760" fit="xMidYMax slice">
-        <path d="M0 628h980" />
-        <ellipse cx="210" cy="676" rx="190" ry="20" />
-        <ellipse cx="210" cy="676" rx="140" ry="13" />
-        <ellipse cx="210" cy="676" rx="88" ry="7" />
-        <ellipse cx="620" cy="690" rx="120" ry="12" />
-        <ellipse cx="620" cy="690" rx="76" ry="7" />
-        <Glyphs spots={table} />
-        <circle cx="350" cy="540" r="3" />
-        <circle cx="585" cy="555" r="3" />
-        <circle cx="160" cy="595" r="2.5" />
-      </Art>
-    </>
+    <Art name="stage" box="0 0 980 760" fit="xMaxYMax slice">
+      <g transform="translate(305 84) scale(.75)">
+        <path d="M650 250c-18-26 18-40 0-66s18-40 0-66M700 262c-18-26 18-40 0-66s18-40 0-66M750 250c-18-26 18-40 0-66s18-40 0-66" />
+        <ellipse cx="700" cy="300" rx="150" ry="22" />
+        <path d="M552 304c-34 80 6 190 148 190s182-110 148-190M590 300c20-34 60-48 110-48s90 14 110 48M548 330c-28 0-40 16-36 34M852 330c28 0 40 16 36 34" />
+        <circle cx="700" cy="244" r="9" />
+      </g>
+      <path d="M40 560h900M880 70c20 4 34 20 36 44-22-2-36-18-36-44zM880 70l30 38M560 96c22-12 48-8 70 12-26 4-48 2-70-12zM560 96c-8-4-10-10-8-18" />
+      <ellipse cx="300" cy="610" rx="200" ry="22" />
+      <ellipse cx="300" cy="610" rx="150" ry="15" />
+      <ellipse cx="300" cy="610" rx="96" ry="8" />
+      <ellipse cx="760" cy="640" rx="130" ry="14" />
+      <ellipse cx="760" cy="640" rx="84" ry="8" />
+    </Art>
   );
 }
 const left: Spot[] = [

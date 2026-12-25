@@ -1,7 +1,15 @@
 import type { Mood } from "../domain/mascot";
 
 export type Eyes =
-  "open" | "wide" | "up" | "side" | "closed" | "happy" | "flat" | "squeezed";
+  | "open"
+  | "wide"
+  | "up"
+  | "down"
+  | "side"
+  | "closed"
+  | "happy"
+  | "flat"
+  | "squeezed";
 export type Mouth =
   "smile" | "grin" | "small" | "o" | "flat" | "worried" | "chew" | "wavy";
 export type Arms = "down" | "wave" | "up" | "cheek" | "hold" | "belly";
@@ -42,4 +50,7 @@ export const faces: Record<Mood, Face> = {
   curious: { eyes: "side", mouth: "o", arms: "down", extra: "question" },
   waiting: { eyes: "up", mouth: "smile", arms: "belly", extra: "steam" },
   feast: { eyes: "happy", mouth: "grin", arms: "up", extra: "sparkle" },
+  cheeky: { eyes: "happy", mouth: "grin", arms: "up" },
+  watching: { eyes: "down", mouth: "small", arms: "down" },
+  lookout: { eyes: "side", mouth: "smile", arms: "wave" },
 };

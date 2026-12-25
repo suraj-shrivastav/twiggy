@@ -14,5 +14,5 @@ export function useMascot(scene: Scene) {
     () => mind.state,
     () => mind.state,
   );
-  return { state, toggleMute: mind.toggleMute };
+  return { state, poke: mind.poke };
 }

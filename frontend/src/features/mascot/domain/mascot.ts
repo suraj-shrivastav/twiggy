@@ -21,6 +21,9 @@ export const MOODS = [
   "curious",
   "waiting",
   "feast",
+  "cheeky",
+  "watching",
+  "lookout",
 ] as const;
 export type Mood = (typeof MOODS)[number];
 
@@ -32,6 +35,7 @@ export type Situation =
   | "offline"
   | "searching"
   | "thinking"
+  | "typing"
   | "asleep"
   | "resting";
 
@@ -39,8 +43,11 @@ export type Plate = { dish: string; quantity: number }[];
 
 // Something that really happened in the kitchen. Each carries an id so it is reacted to once.
 export type MascotEvent =
-  | { kind: "craving"; id: string }
-  | { kind: "mealtime"; meal: "lunch" | "dinner"; day: string }
+  // A message the person sent. `craving` is true when it speaks of hunger.
+  | { kind: "said"; id: string; craving: boolean }
+  // The pointer came over Miso. `turn` counts the pokes Miso answered.
+  | { kind: "poke"; turn: number }
+  | { kind: "mealtime"; meal: "lunch" | "dinner" | "midnight"; day: string }
   | { kind: "dishes_served"; id: string; cuisines: string[] }
   | {
       kind: "dish_added";
@@ -51,14 +58,30 @@ export type MascotEvent =
       heat: number | null;
       plate: Plate;
     }
+  // Dishes left a cart. One event for each change of the cart.
+  | { kind: "dish_removed"; id: string }
   | {
       kind: "order";
       id: string;
-      stage: "placed" | "preparing" | "delivered" | "cancelled";
+      stage:
+        | "scheduled"
+        | "placed"
+        | "accepted"
+        | "preparing"
+        | "onTheWay"
+        | "delivered"
+        | "cancelled";
     };
 
 // One short reaction: a face, maybe a line, maybe something to eat.
-export type Moment = { key: string; mood: Mood; line?: string; prop?: Prop };
+// `ms` is how long it stays, when that is not the usual time.
+export type Moment = {
+  key: string;
+  mood: Mood;
+  line?: string;
+  prop?: Prop;
+  ms?: number;
+};
 
 // What the screen shows. `still` means no motion at all.
 export type Presence = {

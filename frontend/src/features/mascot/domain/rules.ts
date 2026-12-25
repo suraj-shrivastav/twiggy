@@ -17,6 +17,10 @@ export const blank: Memory = { told: new Set(), cuisines: new Set() };
 
 // How long a reaction stays before Miso goes back to the situation.
 export const MOMENT_MS = 4500;
+// A reaction that is only a gesture, such as a nod at a message.
+export const BRIEF_MS = 700;
+// Miso watches the field for this long after the last key.
+export const TYPING_MS = 1500;
 // Without anything happening for this long, Miso naps.
 export const NAP_MS = 120000;
 const SPICY = 4;
@@ -26,7 +30,8 @@ type Of<K extends MascotEvent["kind"]> = Extract<MascotEvent, { kind: K }>;
 type Rule<K extends MascotEvent["kind"] = MascotEvent["kind"]> = {
   on: K;
   mood: Mood;
-  line?: string;
+  line?: string | ((event: Of<K>) => string);
+  ms?: number;
   // The reaction's identity, or nothing when the rule does not apply.
   key: (event: Of<K>, memory: Memory) => string | undefined;
 };
@@ -40,8 +45,24 @@ const fullMeal = (plate: Plate) => {
   return courses.has("main") && courses.has("side") && courses.has("dessert");
 };
 
+// What Miso thinks when poked, in turn.
+const CHEEK = [
+  "Hungry hu yaar.",
+  "Feed me, chef.",
+  "Kuch order karo na!",
+  "Is it snack o'clock?",
+  "Diet kal se.",
+  "I can smell biryani.",
+];
+
 // A new emotion is a new line here. Earlier rules win when several apply.
 const rules: Rule[] = [
+  rule({
+    on: "poke",
+    mood: "cheeky",
+    line: (e) => CHEEK[e.turn % CHEEK.length],
+    key: (e) => "poke:" + e.turn,
+  }),
   rule({
     on: "order",
     mood: "feast",
@@ -53,6 +74,24 @@ const rules: Rule[] = [
     mood: "waiting",
     line: "Smells good already.",
     key: (e) => (e.stage === "preparing" ? "waiting:" + e.id : undefined),
+  }),
+  rule({
+    on: "order",
+    mood: "lookout",
+    line: "Rider on the way!",
+    key: (e) => (e.stage === "onTheWay" ? "rider:" + e.id : undefined),
+  }),
+  rule({
+    on: "order",
+    mood: "nod",
+    line: "Chef said yes.",
+    key: (e) => (e.stage === "accepted" ? "accepted:" + e.id : undefined),
+  }),
+  rule({
+    on: "order",
+    mood: "nod",
+    line: "Noted for later.",
+    key: (e) => (e.stage === "scheduled" ? "booked:" + e.id : undefined),
   }),
   rule({
     on: "order",
@@ -114,10 +153,29 @@ const rules: Rule[] = [
     key: (e) => "drool:" + e.id,
   }),
   rule({
-    on: "craving",
+    on: "dish_removed",
+    mood: "concerned",
+    line: "Aww.",
+    key: (e) => "gone:" + e.id,
+  }),
+  rule({
+    on: "said",
     mood: "hungry",
     line: "I'm feeling hungry.",
-    key: (e) => "craving:" + e.id,
+    key: (e) => (e.craving ? "craving:" + e.id : undefined),
+  }),
+  // Any other message gets a nod: Miso heard it.
+  rule({
+    on: "said",
+    mood: "nod",
+    ms: BRIEF_MS,
+    key: (e) => (e.craving ? undefined : "heard:" + e.id),
+  }),
+  rule({
+    on: "mealtime",
+    mood: "foodComa",
+    line: "Midnight snack?",
+    key: (e) => (e.meal === "midnight" ? "late:" + e.day : undefined),
   }),
   rule({
     on: "mealtime",
@@ -137,7 +195,12 @@ export function react(
     if (r.on !== event.kind) continue;
     const key = r.key(event, memory);
     if (!key || memory.told.has(key)) continue;
-    moment = { key, mood: r.mood, line: r.line };
+    moment = {
+      key,
+      mood: r.mood,
+      line: typeof r.line === "function" ? r.line(event) : r.line,
+    };
+    if (r.ms) moment.ms = r.ms;
     if (event.kind === "dish_added") moment.prop = propFor(event.dish);
     break;
   }
@@ -161,6 +224,7 @@ const order: Situation[] = [
   "offline",
   "searching",
   "thinking",
+  "typing",
   "asleep",
 ];
 export function settle(now: Partial<Record<Situation, boolean>>): Situation {
@@ -175,19 +239,19 @@ const quiet: Partial<Record<Situation, Mood>> = {
 const ambient: Partial<Record<Situation, Mood>> = {
   searching: "searching",
   thinking: "thinking",
+  typing: "watching",
   asleep: "sleep",
 };
 export function present(
   situation: Situation,
   moment: Moment | undefined,
-  muted: boolean,
 ): Presence {
   const hush = quiet[situation];
   if (hush) return { mood: hush, still: true };
   if (moment)
     return {
       mood: moment.mood,
-      line: muted ? undefined : moment.line,
+      line: moment.line,
       prop: moment.prop,
       still: false,
     };
@@ -197,7 +261,10 @@ export function present(
 export function voicesCraving(text: string) {
   return /\bhungry\b/i.test(text);
 }
-export function mealAt(hour: number): "lunch" | "dinner" | undefined {
+export function mealAt(
+  hour: number,
+): "lunch" | "dinner" | "midnight" | undefined {
+  if (hour >= 23 || hour < 3) return "midnight";
   if (hour >= 12 && hour < 15) return "lunch";
   if (hour >= 19 && hour < 22) return "dinner";
 }

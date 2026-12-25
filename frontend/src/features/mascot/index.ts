@@ -3,7 +3,7 @@
 import { Component, Suspense, createElement, lazy } from "react";
 import type { ReactNode } from "react";
 import type { Order } from "@/lib/generated/contracts";
-import type { Scene } from "./application/signals";
+import type { OrderStatus, Scene } from "./application/signals";
 
 // Set at build time. This is the one place it is read.
 const flag = process.env.NEXT_PUBLIC_FEATURE_MASCOT;
@@ -31,8 +31,17 @@ export function MascotDock(scene: Scene) {
   );
 }
 
+// The door loads the mascot's code only when the flag is on.
+const tell = (act: (m: typeof import("./application/mind")) => void) => {
+  if (mascotEnabled) import("./application/mind").then(act).catch(() => {});
+};
 // For the part of the app that reads orders: pass on a status it already has.
 export function reportOrder(order: Order) {
-  if (!mascotEnabled) return;
-  import("./application/mind").then((m) => m.orderSeen(order)).catch(() => {});
+  tell((m) => m.orderSeen(order));
+}
+export function reportOrders(orders: OrderStatus[]) {
+  tell((m) => m.ordersListed(orders));
+}
+export function reportTyping() {
+  tell((m) => m.typingSeen());
 }
