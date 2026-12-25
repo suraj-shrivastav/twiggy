@@ -1,6 +1,8 @@
 import type { Order } from "@/lib/generated/contracts";
 import { Button } from "@/components/ui/button";
 import { inr } from "@/lib/money";
+import { labels } from "../orders/Orders";
+import { ended, type OrderFeed } from "../orders/useOrderFeed";
 export const localTime = (s: string) =>
   new Date(s).toLocaleString("en-IN", {
     timeZone: "Asia/Kolkata",
@@ -19,23 +21,31 @@ const HEADINGS: Partial<Record<Order["status"], string>> = {
   CANCELLED: "Order cancelled",
 };
 // What the person needs after approving: what, when and how much. The order's ID and its
-// later steps are in Orders.
+// timeline are in Orders. With a feed the card follows the order: it shows the feed's
+// newest state of it and when that was checked.
 export function Receipt({
-  order,
+  order: given,
   name,
   track,
+  feed,
 }: {
   order: Order;
   name?: string;
   track: (id: string) => void;
+  feed?: OrderFeed;
 }) {
+  const snapshot = feed?.snapshots.get(given.order_id);
+  const order = snapshot?.order ?? given;
   const w = order.delivery_window;
   return (
     <section className="quote stack receipt" role="status">
-      <h2>
-        {HEADINGS[order.status] ??
-          "Order " + order.status.replaceAll("_", " ").toLowerCase()}
-      </h2>
+      <h2>{HEADINGS[order.status] ?? labels[order.status]}</h2>
+      {snapshot && (
+        <small>
+          {(feed?.live ? "Checked " : "Not live · checked ") +
+            clock(snapshot.verified_at)}
+        </small>
+      )}
       <p>
         {order.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}
         {name && " · " + name}
@@ -44,7 +54,7 @@ export function Receipt({
         <span>
           {order.status === "SCHEDULED" && order.scheduled_for
             ? "Will be ordered " + localTime(order.scheduled_for)
-            : w && order.status !== "CANCELLED"
+            : w && !ended(order)
               ? `Arriving ${clock(w.start)} – ${clock(w.end)}`
               : ""}
         </span>

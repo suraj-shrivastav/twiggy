@@ -28,6 +28,7 @@ import {
   type Input,
 } from "../checkout/approval";
 import { streamTurn, recover } from "./stream";
+import { useReread, type OrderFeed } from "../orders/useOrderFeed";
 import { MascotDock } from "../mascot";
 type Props = {
   api: Api;
@@ -46,6 +47,7 @@ type Props = {
   ordered?: () => void; // An order was placed, booked or cancelled here.
   track: (id: string) => void; // Opens that order in Orders.
   memory?: boolean; // The server remembers what this person usually orders.
+  feed?: OrderFeed; // The newest state of each order, for every order card here.
 };
 type Phase =
   "idle" | "submitting" | "streaming" | "reconciling" | "pending" | "terminal";
@@ -82,6 +84,7 @@ export function Conversation({
   ordered,
   track,
   memory,
+  feed,
 }: Props) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [history, setHistory] = useState<Exchange[]>([]);
@@ -121,6 +124,15 @@ export function Conversation({
     );
   }
   const restaurantName = (id: string) => known(id) ?? "the other restaurant";
+  // While the feed's stream is down, the orders on the cards here are read again.
+  useReread(api, feed, [
+    ...history
+      .flatMap((x) => x.events)
+      .flatMap((e) =>
+        e.type === "order_updated" ? [e.payload.order.order_id] : [],
+      ),
+    ...(receipt ? [receipt.order_id] : []),
+  ]);
   useEffect(() => {
     if (!memory || !empty) return;
     // Without it the chat only lacks one starter.
@@ -191,6 +203,7 @@ export function Conversation({
           "/orders/" + encodeURIComponent(status.order.order_id),
         );
         setReceipt(result.order);
+        feed?.take(result.order);
       }
       const latest = await refresh();
       if (!latest) throw Error("No cart");
@@ -293,6 +306,8 @@ export function Conversation({
         if (e.type !== "text_delta") draw();
         else frame ||= requestAnimationFrame(draw);
         if (e.type === "cart_updated" && !apply(e.payload.cart)) reread = true;
+        // What a turn did to an order reaches every card of that order at once.
+        if (e.type === "order_updated") feed?.take(e.payload.order);
       });
       const last = events.at(-1);
       // Only a spoken turn is answered aloud.
@@ -434,6 +449,7 @@ export function Conversation({
           choices={{ cart, disabled: blocked, choose }}
           nameOf={known}
           track={track}
+          feed={feed}
         />
         {error && <p role="alert">{error}</p>}
         {working && (
@@ -492,6 +508,7 @@ export function Conversation({
             order={receipt}
             name={known(receipt.restaurant_id)}
             track={track}
+            feed={feed}
           />
         )}
         {offer && validOffer(offer, cart, now) && (

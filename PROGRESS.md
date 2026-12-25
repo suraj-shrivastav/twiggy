@@ -1477,3 +1477,30 @@ Checks: backend 684 tests, eval tests 20, ruff, ruff format, mypy; frontend type
 Found, not changed: `node scripts/generate.mjs --check` fails on `main` too ("Regenerate validators"). The committed `validators.js` is the generator's output after Prettier, and the generator writes it unformatted. The stream schemas did not change, so `validators.js` is left as committed.
 
 Not verified: the stream on the host (Task F3 needs a deploy with the switch on). `DevSTD.md` §8 asks for a deployed connection that receives events for more than five minutes; until then **the stream is unverified on the host**.
+
+**Task F2, the chat follows the order (built; the browser check with a test order waits for the owner).** Built by a second agent in this worktree, then checked here.
+
+- `frontend/src/features/orders/useOrderFeed.ts`: `useOrderFeed(api, enabled)` opens one `EventSource` on `/api/orders/events` for the page and keeps the newest snapshot of each order by id (an older `updated_at` never replaces a newer one). With `features.tracking` off it returns nothing and opens no stream.
+- `Workspace` holds the one feed and gives it to `Conversation`, which gives it to `Transcript` and to its own card. `Receipt` shows the feed's snapshot of its order, with "Checked h:mm". `useOrderSignals` takes the navbar's marks and the mascot's orders from the same feed while the stream is live.
+- **Stream down:** every card says "Not live · checked h:mm", the 30-second read takes over, and each order on a card that has not ended is read again with `GET /api/orders/{id}` at once and every 30 seconds. The stream is tried again after 5, 10, 20 and 40 seconds and then once a minute. When it returns the mark goes.
+- **Signing out** closes the stream and any waiting retry. A session that ended on the server: the 30-second read gets the 401, the page signs out, and the stream stops with it.
+
+**Departures from the plan.**
+
+- The status words come from the one existing table in `Orders.tsx` ("Accepted", "Preparing", "Out for delivery", "Delivered"), so the card says "Preparing" where the plan wrote "Being prepared". The older derived headings such as "Order preparing" are gone; "Order placed", "Order scheduled" and "Order cancelled" stay.
+- `frontend/src/app/page.tsx` is changed though the plan does not list it: the `features.tracking` flag enters there.
+- The page still reads the two order lists once when it opens, also with tracking on, so that the mascot knows which orders were already there. After that read the marks and the mascot come from the feed.
+- An order that a chat turn returns is put into the same map (`take`), so every card of that order agrees at once, also while the stream is down. Its "Checked" time is the browser's clock, because that answer carries no `verified_at`.
+- A snapshot never adds a card. The existing case of a dropped turn, where the transcript's card and the recovered card under it show one order, is unchanged; both now show the same snapshot.
+
+**Tests** (a stand-in `EventSource` in `frontend/tests/eventsource.ts`): 26 new unit tests in `orders.test.ts`, `receipt.test.ts`, `chat.test.ts` and `mascot-reports.test.ts`, covering every case the plan lists. They ran first against an inert hook and failed (no stream opened, heading not found, marks at zero). The agent then broke 33 single lines of the new code one at a time; 32 made a named test fail, and the one that survived (Workspace not passing the feed to the chat) got a test. No existing assertion was changed or removed. `frontend/e2e/tracking.spec.ts` drives the real browser `EventSource` against a small stream served inside the test: the card moves from Accepted to Preparing after a further message, shows "Checked h:mm", the navbar mark follows, a dropped stream gives "Not live" and a read of the order, and after the reconnect the card says Delivered and the mark is gone.
+
+Checks, run here after the agent: `npm run lint`, `npm run typecheck`, `npm test` (200 tests, 174 before), `npm run build`, `prettier --check`, and Playwright with the frontend's dev server only and every `/api` call answered by the tests: **10 passed** (5 specs, desktop and phone width).
+
+**Not done, blocked on the owner:** the plan's check in Chromium on the local app with one simulated order placed, watched through every status without a reload. It needs the owner's word for the test order. The backend stream was tried against the real app and its real worker in Task F1, and the page was tried against a real browser stream in Playwright; the two have not been seen together in one browser.
+
+**Not verified:** the stream on the host (Task F3).
+
+Seen and not changed: the card is `role="status"`, so a screen reader may announce each new "Checked h:mm" (every five minutes per order in progress). The snapshot's JSON is not checked against a schema in the browser, as for every other read of the API.
+
+Phase-end review of the diff against the plan and DevSTD: one feed and one map for every card, one table of status words, one rule for "ended" (`ended` in `useOrderFeed.ts`), no existing test weakened, and with the switch off the page behaves as before (two tests hold that no stream is opened).

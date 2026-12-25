@@ -19,9 +19,12 @@ import {
   type CheckoutControl,
   type CheckoutState,
 } from "../src/features/checkout/useCheckout";
+import { useOrderFeed } from "../src/features/orders/useOrderFeed";
 import { Api, Failure } from "../src/lib/api";
+import { streams } from "./eventsource";
 import type {
   Cart,
+  Order,
   ProfileView,
   ReviewRequired,
   StreamEvent,
@@ -57,6 +60,7 @@ const CONVERSATION = fixtures[0].conversation_id;
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -106,7 +110,14 @@ const unavailable: Frame = [
 const failure = (status: number, code: string) =>
   new Failure(status, { code, message: code }, "trace", null);
 
-function mount(options: { cart?: Cart; latest?: Cart; voice?: boolean } = {}) {
+function mount(
+  options: {
+    cart?: Cart;
+    latest?: Cart;
+    voice?: boolean;
+    tracking?: boolean;
+  } = {},
+) {
   const api = new Api(vi.fn());
   const sent: TurnRequest[] = [];
   const send = vi.spyOn(api, "send");
@@ -119,6 +130,7 @@ function mount(options: { cart?: Cart; latest?: Cart; voice?: boolean } = {}) {
   // The chat beside the checkout, wired as in the workspace.
   function Stage({ shown }: { shown: Cart }) {
     const { state, report, control, actions } = useCheckout();
+    const feed = useOrderFeed(api, !!options.tracking);
     stage.state = state;
     stage.control = actions;
     return createElement(
@@ -141,6 +153,7 @@ function mount(options: { cart?: Cart; latest?: Cart; voice?: boolean } = {}) {
           checkout: report,
           voice: options.voice,
           speech: options.voice,
+          feed,
         }),
       ),
       state.review &&
@@ -728,3 +741,232 @@ it("reports a review that ran out of time, with no alert in the chat", async () 
   expect(screen.queryByRole("alert")).toBeNull();
   absent("Refresh review");
 }, 10000);
+
+const signedIn = (features: Record<string, unknown>) => ({
+  authenticated: true,
+  actor_id: "one",
+  profile_complete: true,
+  features,
+  csrf_token: "nonce",
+});
+const order = (
+  fixtures.find((e) => e.type === "order_updated")!.payload as { order: Order }
+).order;
+// The same order some minutes on, in another status.
+const later = (status: string, minutes: number) =>
+  ({
+    ...order,
+    status,
+    updated_at: new Date(
+      Date.parse(order.updated_at) + minutes * 60_000,
+    ).toISOString(),
+  }) as Order;
+const at = "2026-12-22T12:20:00Z"; // 5:50 pm in India.
+const ordered = (r: TurnRequest) =>
+  sse(r, [["order_updated", { order }], done("completed")]).response;
+const cards = () => screen.getByTestId("chat").querySelectorAll(".receipt");
+const heading = (name: string) => screen.findByRole("heading", { name });
+
+it("shows the newest snapshot on every card of an order, in the chat and under it", async () => {
+  const opened = streams();
+  const chat = mount({ tracking: true });
+  opened[0].open();
+  // The second turn's stream drops, so its order is read again and drawn under the chat.
+  chat.answer(ordered, (r) => sse(r, []).response);
+  chat.request.mockImplementation(async (path) =>
+    path === "/orders/" + order.order_id
+      ? { order, events: [] }
+      : status(chat.sent[1], { order }),
+  );
+  say("order it");
+  await heading("Order placed");
+  say("and again");
+  await waitFor(() => expect(cards()).toHaveLength(2));
+  opened[0].send(later("PREPARING", 5), at);
+  expect(screen.getAllByRole("heading", { name: "Preparing" })).toHaveLength(2);
+  expect(screen.getAllByText("Checked 5:50 pm")).toHaveLength(2);
+  opened[0].send(later("DELIVERED", 14), "2026-12-22T12:29:00Z");
+  expect(screen.getAllByRole("heading", { name: "Delivered" })).toHaveLength(2);
+  expect(screen.getAllByText("Checked 5:59 pm")).toHaveLength(2);
+});
+
+it("keeps an order's card in the chat after the next message, still following the order", async () => {
+  const opened = streams();
+  const chat = mount({ tracking: true });
+  opened[0].open();
+  chat.answer(
+    ordered,
+    (r) =>
+      sse(r, [["text_delta", { text: "Soon." }], done("completed")]).response,
+  );
+  say("order it");
+  await heading("Order placed");
+  say("when will it come?");
+  await screen.findByText("Soon.");
+  expect(cards()).toHaveLength(1);
+  opened[0].send(later("OUT_FOR_DELIVERY", 9), at);
+  expect(
+    within(cards()[0] as HTMLElement).getByRole("heading", {
+      name: "Out for delivery",
+    }),
+  ).toBeTruthy();
+});
+
+it("adds no card for a snapshot, of an order in the chat or of any other", async () => {
+  const opened = streams();
+  const chat = mount({ tracking: true });
+  opened[0].open();
+  opened[0].send({ ...order, order_id: "placed-before" }, at);
+  expect(cards()).toHaveLength(0);
+  chat.answer(ordered);
+  say("order it");
+  await heading("Order placed");
+  opened[0].send(order, at);
+  opened[0].send(later("ACCEPTED", 3), at);
+  opened[0].send({ ...later("DELIVERED", 9), order_id: "placed-before" }, at);
+  expect(cards()).toHaveLength(1);
+  expect(await heading("Accepted")).toBeTruthy();
+});
+
+it("marks the cards and reads their orders again while the stream is down", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const opened = streams();
+  const chat = mount({ tracking: true });
+  opened[0].open();
+  chat.answer(ordered);
+  chat.request.mockImplementation(async () => ({
+    order: later("ACCEPTED", 3),
+    events: [],
+  }));
+  say("order it");
+  await heading("Order placed");
+  opened[0].send(order, at);
+  expect(screen.getByText("Checked 5:50 pm")).toBeTruthy();
+  // While the stream is live nothing is read.
+  await act(async () => vi.advanceTimersByTime(60_000));
+  expect(chat.request).not.toHaveBeenCalled();
+  opened[0].fail();
+  expect(screen.getByText("Not live · checked 5:50 pm")).toBeTruthy();
+  // The order is read at once, and its card takes what was read.
+  await heading("Accepted");
+  expect(chat.request).toHaveBeenCalledWith("/orders/" + order.order_id);
+  expect(screen.getByText(/^Not live · checked /)).toBeTruthy();
+  // Then every 30 seconds, until the order has ended.
+  chat.request.mockClear();
+  chat.request.mockImplementation(async () => ({
+    order: later("DELIVERED", 14),
+    events: [],
+  }));
+  await act(async () => vi.advanceTimersByTime(30_000));
+  await heading("Delivered");
+  expect(chat.request).toHaveBeenCalledTimes(1);
+  await act(async () => vi.advanceTimersByTime(60_000));
+  expect(chat.request).toHaveBeenCalledTimes(1);
+  // The stream was tried again. When it opens the mark goes.
+  expect(opened.length).toBeGreaterThan(1);
+  expect(opened.at(-1)!.closed).toBe(false);
+  opened.at(-1)!.open();
+  expect(screen.queryByText(/Not live/)).toBeNull();
+  expect(screen.getByText(/^Checked /)).toBeTruthy();
+});
+
+it("puts a change made in the chat on every card of the order, though nothing else can be read", async () => {
+  const opened = streams();
+  const chat = mount({ tracking: true });
+  opened[0].fail();
+  chat.request.mockRejectedValue(new TypeError("offline"));
+  chat.answer(
+    ordered,
+    (r) =>
+      sse(r, [
+        ["order_updated", { order: later("CANCELLED", 2) }],
+        done("completed"),
+      ]).response,
+  );
+  say("order it");
+  await heading("Order placed");
+  say("cancel it");
+  await waitFor(() =>
+    expect(
+      screen.getAllByRole("heading", { name: "Order cancelled" }),
+    ).toHaveLength(2),
+  );
+  expect(screen.getAllByText(/^Not live · checked /)).toHaveLength(2);
+});
+
+it("leaves the cards as they are, and opens no stream, with tracking off", async () => {
+  const opened = streams();
+  const chat = mount();
+  chat.answer(ordered);
+  say("order it");
+  await heading("Order placed");
+  expect(screen.queryByText(/checked/i)).toBeNull();
+  expect(opened).toHaveLength(0);
+  expect(chat.request).not.toHaveBeenCalled();
+});
+
+it("opens no order stream when the session has tracking off", async () => {
+  const opened = streams();
+  vi.spyOn(Api.prototype, "session").mockResolvedValue(signedIn({}));
+  vi.spyOn(Api.prototype, "request").mockImplementation(async (path) =>
+    path === "/profile" ? profile : cart,
+  );
+  render(createElement(Page));
+  await screen.findByLabelText("Message Genie");
+  expect(opened).toHaveLength(0);
+});
+
+it("takes the navbar's mark and the chat's cards from one order stream", async () => {
+  const opened = streams();
+  vi.spyOn(Api.prototype, "session").mockResolvedValue(
+    signedIn({ tracking: true }),
+  );
+  // No list of orders can be read here, so a mark can only come from the stream.
+  vi.spyOn(Api.prototype, "request").mockImplementation(async (path) =>
+    path === "/profile" ? profile : cart,
+  );
+  vi.spyOn(Api.prototype, "send").mockImplementation(async (...args) =>
+    ordered(args[2] as TurnRequest),
+  );
+  render(createElement(Page));
+  await screen.findByLabelText("Message Genie");
+  expect(opened.map((s) => s.url)).toEqual(["/api/orders/events"]);
+  expect(screen.queryByRole("status", { name: /arriving/ })).toBeNull();
+  opened[0].open();
+  opened[0].send(later("PREPARING", 5), at);
+  expect(
+    await screen.findByRole("status", { name: "1 order arriving" }),
+  ).toBeTruthy();
+  // The same feed reaches the cards in the chat.
+  say("order it");
+  await heading("Preparing");
+  opened[0].send(later("DELIVERED", 14), at);
+  await waitFor(() =>
+    expect(screen.queryByRole("status", { name: /arriving/ })).toBeNull(),
+  );
+  expect(await heading("Delivered")).toBeTruthy();
+});
+
+it("closes the order stream when the person signs out", async () => {
+  HTMLDialogElement.prototype.showModal ??= () => {};
+  HTMLDialogElement.prototype.close ??= () => {};
+  const opened = streams();
+  vi.spyOn(Api.prototype, "session")
+    .mockResolvedValueOnce(signedIn({ tracking: true }))
+    .mockResolvedValue({
+      ...signedIn({}),
+      authenticated: false,
+      actor_id: null,
+      profile_complete: false,
+    });
+  vi.spyOn(Api.prototype, "request").mockImplementation(async (path) =>
+    path === "/profile" ? profile : cart,
+  );
+  render(createElement(Page));
+  fireEvent.click(await screen.findByRole("button", { name: /^Profile/ }));
+  opened[0].open();
+  fireEvent.click(await screen.findByText("Sign out"));
+  await waitFor(() => expect(opened[0].closed).toBe(true));
+  expect(await screen.findByText(/sign in/i)).toBeTruthy();
+  expect(opened).toHaveLength(1);
+});

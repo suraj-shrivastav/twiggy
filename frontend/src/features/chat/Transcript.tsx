@@ -1,6 +1,7 @@
 import type { StreamEvent } from "@/lib/generated/contracts";
 import { DishCard } from "../catalogue/Results";
 import { Receipt } from "../checkout/Receipt";
+import type { OrderFeed } from "../orders/useOrderFeed";
 export type Exchange = { id: string; text?: string; events: StreamEvent[] };
 export function Transcript({
   history,
@@ -8,12 +9,14 @@ export function Transcript({
   nameOf,
   track,
   active,
+  feed,
 }: {
   history: Exchange[];
   active: boolean;
   choices: Omit<React.ComponentProps<typeof DishCard>, "restaurant" | "dish">;
   nameOf: (restaurantId: string) => string | undefined;
   track: (orderId: string) => void;
+  feed?: OrderFeed; // Its cards follow their orders.
 }) {
   return history.map(({ id, text, events }, index) => {
     const tools = new Map<string, string>();
@@ -88,6 +91,7 @@ export function Transcript({
                 order={e.payload.order}
                 name={nameOf(e.payload.order.restaurant_id)}
                 track={track}
+                feed={feed}
               />
             );
           if (e.type === "error")

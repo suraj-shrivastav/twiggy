@@ -1,5 +1,6 @@
 import { Orders } from "./orders/Orders";
 import { useOrderSignals } from "./orders/signals";
+import { useOrderFeed } from "./orders/useOrderFeed";
 import { Conversation } from "./chat/Conversation";
 import { Composer } from "./chat/Composer";
 import { useCallback, useMemo, useState, useEffect } from "react";
@@ -39,6 +40,7 @@ export function Workspace({
   speech,
   scheduling,
   memory,
+  tracking,
 }: {
   api: Api;
   profile: ProfileView;
@@ -49,6 +51,7 @@ export function Workspace({
   speech?: boolean;
   scheduling?: boolean;
   memory?: boolean;
+  tracking?: boolean; // The server streams each order's progress.
 }) {
   const {
     cart,
@@ -73,7 +76,16 @@ export function Workspace({
   // Counted again when an order changes here and when the orders are closed.
   const [changes, setChanges] = useState(0);
   const changed = useCallback(() => setChanges((n) => n + 1), []);
-  const { arriving, booked } = useOrderSignals(api, changes);
+  // One feed for the page: the cards in the chat, the navbar's marks and the mascot.
+  const feed = useOrderFeed(api, !!tracking);
+  const fed = useMemo(
+    () =>
+      feed?.live
+        ? Array.from(feed.snapshots.values(), (s) => s.order)
+        : undefined,
+    [feed],
+  );
+  const { arriving, booked } = useOrderSignals(api, changes, fed);
   function closeOrders() {
     changed();
     const url = new URL(location.href);
@@ -282,6 +294,7 @@ export function Workspace({
           ordered={changed}
           track={setOrders}
           memory={memory}
+          feed={feed}
         />
       )}
       {!cart && (

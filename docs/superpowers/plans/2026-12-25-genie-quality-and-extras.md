@@ -323,10 +323,10 @@ GET /api/orders/events        signed-in session, text/event-stream. Declared bef
 
 ### Task F2: The chat follows the order
 
-- [ ] Tests (a stand-in `EventSource`): every card of an order in the transcript, and the card under it, show the newest snapshot of that order ("Accepted", "Being prepared", "Out for delivery", "Delivered") and "Checked h:mm"; the cards in the transcript stay after the next message, as they do today; no second card appears for one order; the navbar mark and the mascot take their orders from the feed; when the stream fails the cards say "Not live" with the last checked time, the 30 second read takes over, each active order shown is read again and its card updates, and the stream is tried again; when it returns the mark goes; signing out closes the stream; with `features.tracking` off no stream is opened.
-- [ ] Code: `useOrderFeed(api, enabled)` returns the newest snapshot by order id; `Workspace` gives it to `Conversation`, which gives it to `Transcript` and to its own card, so one map feeds every card; `useOrderSignals` takes the same orders when present.
-- [ ] In Chromium on the local app, desktop and phone width, with the `SIM_*` minutes shortened in the local `.env`: place one simulated order (ask the owner first) and watch the card move through every status without a reload, also after a further message; no console errors.
-- [ ] Checks including Playwright, commit: `feat(web): show an order's progress live in the chat`.
+- [x] Tests (a stand-in `EventSource`): every card of an order in the transcript, and the card under it, show the newest snapshot of that order ("Accepted", "Being prepared", "Out for delivery", "Delivered") and "Checked h:mm"; the cards in the transcript stay after the next message, as they do today; no second card appears for one order; the navbar mark and the mascot take their orders from the feed; when the stream fails the cards say "Not live" with the last checked time, the 30 second read takes over, each active order shown is read again and its card updates, and the stream is tried again; when it returns the mark goes; signing out closes the stream; with `features.tracking` off no stream is opened.
+- [x] Code: `useOrderFeed(api, enabled)` returns the newest snapshot by order id; `Workspace` gives it to `Conversation`, which gives it to `Transcript` and to its own card, so one map feeds every card; `useOrderSignals` takes the same orders when present.
+- [ ] In Chromium on the local app, desktop and phone width, with the `SIM_*` minutes shortened in the local `.env`: place one simulated order (ask the owner first) and watch the card move through every status without a reload, also after a further message; no console errors. **(Not done: it needs the owner's word for the test order. See `PROGRESS.md`.)**
+- [x] Checks including Playwright, commit: `feat(web): show an order's progress live in the chat`.
 
 ### Task F3: Proof on the host
 
