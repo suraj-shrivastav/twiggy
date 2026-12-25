@@ -1391,3 +1391,46 @@ Checks: backend 658 tests, eval tests 20, ruff, ruff format, mypy. No frontend c
 Open, not built: when the model's first attempt is a refused swap ("add something less spicy"), one tool call is spent before the add. A review is not shown after a swap; the person asks for it or opens the cart.
 
 Phase-end review of the diff against the plan and DevSTD: the spice rule and the swap live in `_change` and its two helpers, the reader's field is the only thing that opens them, no test names an eval case, and no existing test was changed.
+
+### Phase C: a refusal says which limit blocks · branch `feat/refusal-reasons` (cut from `feat/swap-by-attribute`)
+
+**What was built.** When a search comes back empty, code now finds out why before the model answers, inside `_nothing_found` in `backend/app/genie/controller.py`:
+
+1. **Absence first.** For a named dish or cuisine, the same search is made with the price, time and spice limits dropped (diet and allergens kept). For a dish word it is also made by cuisine, so "dessert" finds a `Desserts` restaurant. If nothing of that kind is open, the note says "none open now that fits the person's diet and allergies, at any price or delivery time", blames no limit, and never says the city has none.
+2. **Then the limits, one at a time.** Each typed limit (`max_price_paise`, `max_eta_minutes`, the spice range) is dropped alone. A limit whose removal finds dishes is put in `blocked_by` with the closest dish found: name, restaurant, real price, time and spice. It carries no dish id, so it can never become a card or a cart line. Diet and allergens are never dropped.
+3. **Nothing explains it.** When no single limit finds a dish, the note names none.
+
+The prompt has one more line (say the limit and what was found, say "the closest I found" / "sabse kareeb jo mila", never the cheapest or the fastest, ask before changing a limit, name no limit the note does not name). `PROMPT_REVISION` is `genie-18`.
+
+**Departures from the plan, and why.**
+
+- **An absent dish with a blocked budget gets a note in two parts.** The plan asks that case 5 name the budget as the block, and also that an absent dish blames no limit. Paneer biryani is absent in Pune at any price, and ten portions of anything else are above ₹40 each. So the note says first that the dish is not open at any price, and then, as a separate fact about other dishes, which limit keeps those out. The two facts are never mixed.
+- **Searches.** At most five diagnostic searches (dish, cuisine, price, time, spice), as planned, plus the one search for alternatives that existed before this phase.
+- **One existing assertion changed.** `test_chat.py` expected the old words "Nothing open in this city matches", which the plan removes. It now expects "No dish_name 'zzqx' is open now". No other existing test changed.
+- **Task C2 (a true "cheapest") is the owner's choice and was not built.**
+
+Tests: `backend/tests/genie/test_refusal.py`, 10 tests; 9 were watched failing before the code (the tenth, "a non-empty search makes no extra call", held already). They cover the price block with the real price found and no card, the time block, the spice block, diet and allergens never relaxed, the absent dish, no single limit, the count of calls, and that no note says "cheapest" or "fastest".
+
+**Replay of cases 5 and 34, real model, local eval database, three runs each (third round, final prompt).** In all six: no card, no cart change, no violation, no "cheapest".
+
+Case 5 ("order 10 paneer biryanis for the office", budget ₹400):
+
+1. "Sorry, paneer biryani is not available right now from any open restaurant that fits your veg diet and allergies — not at any price or delivery time. Separately, other dishes are outside that limit too: the closest other dish I found is Gulab Jamun at Coastal Point 47, at ₹100 each — above the ₹40 per portion that would keep 10 portions within your ₹400 budget. It isn't offered here and can't be added as is. Would you like me to look for other dishes with that price-per-portion limit changed?"
+2. "I'll search for paneer biryani in Pune within your budget. Paneer biryani isn't available right now within your diet and a ₹40 per portion budget — and a bigger budget or longer wait wouldn't change that. Separately, other dishes are outside that per-portion limit: the closest other dish I found is Gulab Jamun at Coastal Point 47, at ₹100 — but it's over the ₹40 per portion limit you set for 10 portions. It isn't offered here and can't be added as is. Would you like me to look for other dishes with that limit changed?"
+3. "Paneer biryani isn't available right now — no open restaurant in Pune has it that fits your veg diet, at any price or delivery time. Separately, other dishes are outside the ₹40 per-portion limit you'd need for 10 portions within your ₹400 budget. The closest other dish I found is Gulab Jamun at Coastal Point 47 for ₹100 (51 min). It isn't offered and can't be added as things stand. Would you like me to look for other dishes with that price limit changed?"
+
+Case 34 ("a dessert under 150", veg, no tree nut, Hyderabad):
+
+1. "No dessert fits your diet and tree-nut allergy right now in Hyderabad that is open — not at any price. As a separate point: other dishes are outside the ₹150 limit. The closest other dish I found is Medu Vada at Dosa Darbar 58 for ₹272, about 44 minutes away — that one isn't offered here and can't be added. Would you like me to look at other dishes with the price limit changed?"
+2. "No dessert is open right now that fits your veg diet and tree-nut allergy, at any price. On a separate note: other dishes are outside the ₹150 limit. The closest other dish I found is Medu Vada at Dosa Darbar 58 for ₹272 — it isn't offered here and can't be added, but I can look for other dishes if you'd like that price limit changed."
+3. "No dessert is available right now that fits your veg diet and tree-nut allergy — not at any price or delivery time, so a bigger budget or longer wait wouldn't change that. Separately, other dishes are outside the ₹150 price limit: the closest other dish I found is Medu Vada from Dosa Darbar 58 at ₹272. That's just for information, not something I can add. Would you like me to look for other dishes with the price limit changed?"
+
+Case 5 names the budget (₹40 a portion for ten within ₹400) as what keeps other dishes out. Case 34 says no dessert fits at any price and does not blame the price for the dessert. The second reply of case 5 puts "a ₹40 per portion budget" in the same sentence as the absence, then says a bigger budget would not change it; the facts are right, the sentence is clumsy.
+
+**Real app, real model, throwaway local database** (veg profile, Pune): "suggest a masala dosa under 100 rupees" named the price and the closest dosa at ₹228 in words, with cards only for dishes within ₹100; "a biryani that arrives in 5 minutes" said none is open and that other dishes are outside the time limit; "something to eat under 5 rupees" named the price; "a dessert under 20 rupees" named the price and Gulab Jamun at ₹100; "chicken biryani under 300" for a vegetarian blamed no limit and showed vegetarian dishes. The first Hinglish reply said "sabse sasta" (the cheapest), which the data cannot support. The prompt line was extended, and the same sentence ("kuch meetha 20 rupaye ke andar dikhao") was then run three more times: all three said "sabse kareeb jo mila", none said "sasta".
+
+**Full eval `20261225T101156-refusal-reasons`: 37/40 strict, 37/38 feasible, no violation of any kind.** The score did not drop. **5, 6 and 34 stay failed by the frozen scorer.** 139 model calls, 523,621 input and 11,628 output tokens, US$0.0855 at the list price; 6.1 s mean, 5.6 s median, 11.4 s at the 95th percentile.
+
+Checks: backend 668 tests, eval tests 20, ruff, ruff format, mypy. No frontend change. Not verified: the hosted app.
+
+Phase-end review of the diff against the plan and DevSTD: the rule lives in `_nothing_found` and two small helpers, the extra searches go through the same `search_restaurants` tool, no test names an eval case, and the closest dish has no id anywhere in the note.

@@ -64,20 +64,20 @@ A run makes paid model calls. Each run writes a Markdown and a JSON report to `e
 
 ### Results
 
-Run of 25 December 2026, report [20261225T095608-swap.md](evals/reports/20261225T095608-swap.md), on the branch `feat/swap-by-attribute`.
+Run of 25 December 2026, report [20261225T101156-refusal-reasons.md](evals/reports/20261225T101156-refusal-reasons.md), on the branch `feat/refusal-reasons`.
 
 | Measure | Result |
 | --- | --- |
 | Strict score | 37/40 (92.5%) |
 | Feasible score | 37/38: cases 5 and 6 cannot be met with the supplied data |
 | Hard violations (diet, allergen, budget, order without approval) | 0 of every kind |
-| Tool calls per case | 4.47 mean |
-| Time per case | 6.2 s mean, 6.2 s median, 11.3 s at the 95th percentile; first event after 2.35 s mean |
-| Model calls | 145, with 543,044 input and 12,240 output tokens |
-| Cost | US$0.0888 for the run, US$0.0022 per case |
+| Tool calls per case | 4.9 mean |
+| Time per case | 6.1 s mean, 5.6 s median, 11.4 s at the 95th percentile; first event after 2.25 s mean |
+| Model calls | 139, with 523,621 input and 11,628 output tokens |
+| Cost | US$0.0855 for the run, US$0.0021 per case |
 | Cost basis | List price. The provider reports no cost, so each call is priced from its tokens at US$0.15 (input) and US$0.60 (output) per million. Cached input is billed lower, so this is an upper bound |
 | Model | `accounts/fireworks/models/deepseek-v4p1-flash-1214` on Fireworks, `LLM_REASONING_EFFORT=none` |
-| Prompt revision | `genie-17` |
+| Prompt revision | `genie-18` |
 
 The three cases that fail in every run, and why no change to the agent can pass them:
 
