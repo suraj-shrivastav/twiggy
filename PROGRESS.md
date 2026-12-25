@@ -1058,6 +1058,23 @@ Unchanged on the server: it still adds the review line of a quiet reading to the
 
 Task 6 done: Genie's review line names the cart's button. English: `Say "confirm" or press Confirm order in your cart.` and `... press Schedule order in your cart.`; Hinglish: `"confirm" boliye ya cart mein Confirm order dabaiye.` and `... cart mein Schedule order dabaiye.` Only `replies.py` and its test changed; no other test, fixture or wire sample quotes the line, so the wire sample was not regenerated. Test watched failing first. Checks: backend 581 tests (genie 141), ruff, ruff format, mypy.
 
+Task 7, browser check in Chromium on the local app (hosted database, test account), at 1440×900 and 390×844, no console errors:
+- "Review order" in the cart puts the checkout in the cart; on the phone the sheet stays open. The chat never holds a review card.
+- Quantity down and up with the review open: "Updating your review…", then the checkout with the new total; no new line in the chat and no "Genie is working".
+- "Schedule" opens the dialog (on the phone above the cart sheet); Tomorrow 1:30 PM gave "Will be ordered 26 Dec, 1:30 pm" and "Schedule order · ₹456".
+- "Decline" returns the footer to "Review order".
+- "order it" typed to Genie opens the checkout in the cart; on the phone the bar reads "Review order · ₹456 · View cart".
+
+Found in the browser and fixed:
+- The checkout was taller than the panel, so "Confirm order" was below the fold. It is now tighter, the arrival is one line ("22 min estimate · Arriving 25 Dec, 12:58 pm – 1:08 pm"), and the checkout scrolls itself into view when it opens.
+- Owner's report: the section changed size when a time was set ("Change time" wrapped the heading, and the time took two lines). The button is now always "Schedule", and one line is always there: "Ordered as soon as you confirm" or "Will be ordered 26 Dec, 1:30 pm". Measured the same height in both states.
+- A fault of this work: the scroll effect returned Chromium's promise and React crashed the page on the next change. The unit test's stand-in returned nothing, so it passed. The test now returns a promise and was watched failing before the fix.
+
+Checks after these: frontend lint, typecheck, 174 unit tests, build. The 40-case eval was not run and is not needed: no prompt, tool or model path changed.
+
 Open:
-- Task 7: the whole flow in a browser at desktop and phone width, with one simulated order by the owner's leave. The look of the checkout in the cart footer is unchecked until then.
+- Approval by the button with one simulated order is not done yet: it waits for the owner's leave.
+- The footer still changes size between "Review order", "Updating your review…" and the checkout.
+- Playwright end-to-end specs (`npm run e2e`) were not run.
+- The test cart holds 2 Kadai Paneer (Special), as found.
 - The prompt (`genie-14`, `app/genie/prompts.py`) still tells the model to point the person to "Order time" on the order review. The button is "Schedule" on the review in the cart. Not changed: the plan allows no prompt change, and one would need the eval.

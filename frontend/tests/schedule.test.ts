@@ -127,8 +127,9 @@ it("shows where, when and how much, and leaves the dishes to the cart", () => {
   ).toBeTruthy();
   expect(section.textContent).toContain("Deliver to Home");
   expect(screen.getByText("12 Test Road, Kothrud, Pune")).toBeTruthy();
-  expect(section.textContent).toContain("6:05:00 pm IST");
-  expect(section.textContent).toContain("6:15:00 pm IST");
+  expect(section.textContent).toContain(
+    cart.eta_minutes + " min estimate · Arriving 24 Dec, 6:05 pm – 6:15 pm",
+  );
   expect(section.textContent).toContain("Total" + inr(cart.total_paise));
   expect(section.textContent).not.toContain(cart.items[0].name);
   expect(section.textContent).not.toContain("Your requirements");
@@ -137,6 +138,19 @@ it("shows where, when and how much, and leaves the dishes to the cart", () => {
   expect(actions.approve).toHaveBeenCalledOnce();
   fireEvent.click(screen.getByRole("button", { name: "Decline" }));
   expect(actions.decline).toHaveBeenCalledOnce();
+});
+it("brings itself into view when it opens, so its buttons can be reached", () => {
+  // Chromium answers with a promise, which an effect must not hand to React.
+  const into = vi.fn(async () => {});
+  Element.prototype.scrollIntoView = into;
+  const failed = vi.spyOn(console, "error").mockImplementation(() => {});
+  review(null);
+  expect(into).toHaveBeenCalledOnce();
+  expect(into.mock.contexts[0]).toBe(
+    screen.getByRole("region", { name: "Order review" }),
+  );
+  expect(cleanup).not.toThrow();
+  expect(failed).not.toHaveBeenCalled();
 });
 it("asks a second time above ₹2,000, with no change of time", () => {
   review(null, true, { step: "high_value" });
@@ -153,19 +167,23 @@ it("asks a second time above ₹2,000, with no change of time", () => {
 });
 it("states the booked time on the review and names the button for it", () => {
   review(at);
-  expect(
-    screen.getByText(/Will be ordered .*25 Dec 2026, 8:00:00 pm IST/),
-  ).toBeTruthy();
+  expect(screen.getByText("Will be ordered 25 Dec, 8:00 pm")).toBeTruthy();
   expect(
     screen.getByRole("button", { name: /^Schedule order · / }),
   ).toBeTruthy();
 });
-it("leaves an immediate review as it was", () => {
+it("says an immediate order is placed now, in the same line", () => {
   review(null);
   expect(screen.queryByText(/Will be ordered/)).toBeNull();
+  expect(screen.getByText("Ordered as soon as you confirm")).toBeTruthy();
   expect(
     screen.getByRole("button", { name: /^Confirm order · / }),
   ).toBeTruthy();
+});
+it("keeps one name on the schedule button, with or without a time", () => {
+  review(at, true);
+  expect(screen.getByRole("button", { name: "Schedule" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Change time" })).toBeNull();
 });
 it("lets the person choose the order time in a dialog of the app", () => {
   vi.useFakeTimers({ now: NOW });
@@ -188,7 +206,7 @@ it("lets the person choose the order time in a dialog of the app", () => {
 });
 it("lets the person take the chosen time off again", () => {
   const { schedule } = review(at, true);
-  pick("Change time");
+  pick("Schedule");
   fireEvent.click(
     screen.getByRole("button", { name: "Order now instead", hidden: true }),
   );

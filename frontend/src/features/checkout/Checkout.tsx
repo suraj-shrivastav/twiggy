@@ -1,12 +1,18 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CalendarClock, Clock, MapPin } from "lucide-react";
 import type { ReviewRequired } from "@/lib/generated/contracts";
 import { Button } from "@/components/ui/button";
 import { inr } from "@/lib/money";
-import { clock, localTime } from "./Receipt";
+import { clock } from "./Receipt";
 import { SchedulePicker } from "./SchedulePicker";
 import type { CheckoutControl } from "./useCheckout";
 
+const day = (s: string) =>
+  new Date(s).toLocaleDateString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "numeric",
+    month: "short",
+  });
 // The review of the cart, drawn under the cart's own dishes and requirements.
 export function Checkout({
   review: r,
@@ -23,8 +29,13 @@ export function Checkout({
   const { address: a, cart: c, delivery_window: w } = r;
   const high = r.step === "high_value";
   const timed = scheduling && !high;
+  // It opens at the foot of the cart, which may be below the fold.
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    section.current?.scrollIntoView?.({ block: "nearest" });
+  }, []);
   return (
-    <section className="checkout stack" aria-label="Order review">
+    <section className="checkout stack" aria-label="Order review" ref={section}>
       <div className="row">
         <h2>
           {high ? "Confirm " + inr(c.total_paise) + " again" : "Review order"}
@@ -37,7 +48,7 @@ export function Checkout({
             onClick={() => setPicking(!picking)}
           >
             <CalendarClock />
-            {r.order_at ? "Change time" : "Schedule"}
+            Schedule
           </Button>
         )}
       </div>
@@ -48,12 +59,13 @@ export function Checkout({
       <strong className="simulation">
         Simulated order · No payment required
       </strong>
-      {r.order_at && (
-        <strong className="cluster">
-          <CalendarClock />
-          Will be ordered {localTime(r.order_at)}
-        </strong>
-      )}
+      {/* Always one line, so the section keeps its height when a time is set. */}
+      <strong className="cluster">
+        <CalendarClock />
+        {r.order_at
+          ? `Will be ordered ${day(r.order_at)}, ${clock(r.order_at)}`
+          : "Ordered as soon as you confirm"}
+      </strong>
       {timed && picking && (
         <SchedulePicker
           booked={!!r.order_at}
@@ -85,12 +97,8 @@ export function Checkout({
         {c.eta_minutes == null
           ? "ETA unavailable"
           : c.eta_minutes + " min estimate"}
-        {w && (
-          <>
-            <br />
-            {localTime(w.start)} – {localTime(w.end)}
-          </>
-        )}
+        {w &&
+          ` · Arriving ${day(w.start)}, ${clock(w.start)} – ${clock(w.end)}`}
       </p>
       {high && (
         <p role="status">
