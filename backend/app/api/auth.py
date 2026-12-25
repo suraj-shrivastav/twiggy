@@ -18,7 +18,7 @@ from app.api.deps import (
     anonymous_csrf,
     pre_login_write,
 )
-from app.api.profile import read_profile
+from app.api.profile import has_profile
 from app.core.auth import (
     SESSION_COOKIE,
     WebSession,
@@ -106,11 +106,11 @@ def _anonymous_state(request: Request, response: Response) -> SessionState:
 
 
 async def _state(request: Request, session: WebSession) -> SessionState:
-    profile = await read_profile(request.app, session.principal.actor_id)
+    complete = await has_profile(request.app, session.principal.actor_id)
     return SessionState(
         authenticated=True,
         actor_id=session.principal.actor_id,
-        profile_complete=profile is not None,
+        profile_complete=complete,
         csrf_token=session.csrf_token,
         features={
             "voice": request.app.state.transcriber is not None,

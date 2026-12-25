@@ -101,6 +101,15 @@ async def read_profile(app: FastAPI, actor: uuid.UUID) -> ProfileView | None:
         return await profile_view(tx, app.state.secrets, actor)
 
 
+async def has_profile(app: FastAPI, actor: uuid.UUID) -> bool:
+    """Whether the person has saved a profile. The session state needs no more than this."""
+    async with app.state.db.transaction(Role.ACTOR, actor) as tx:
+        found = await tx.execute(
+            text("SELECT 1 FROM twiggy.profiles WHERE actor_id = :a"), {"a": actor}
+        )
+        return found.first() is not None
+
+
 async def profile_view(
     tx: AsyncConnection, secrets: Secrets, actor: uuid.UUID
 ) -> ProfileView | None:
