@@ -981,3 +981,7 @@ Checks: backend 581 tests, ruff, ruff format, mypy; frontend lint, typecheck, 14
 Owner's request: the order time field is now behind a "Schedule" button with a clock icon at the top right of the review card ("Change time" once a time is set). The page declares `color-scheme: dark`, so the browser's date and time picker matches the theme. Checked in Chromium on the local app: the button opens the field, "Set time" gives a review "Will be ordered 26 Dec 2026, 8:00:00 pm IST" with the button "Schedule order", no console errors. Frontend lint, typecheck, 141 unit tests and build pass.
 
 The mascot is a build-time flag, `NEXT_PUBLIC_FEATURE_MASCOT`. The Dockerfile sets it to 1, so the hosted app has it; `npm run dev` shows it only with that variable set.
+
+### The order time is chosen in a dialog of the app · 25 December 2026
+
+Owner's request after seeing the browser's own date picker, which cannot take the theme. "Schedule" on the review card now opens the dialog "Schedule order" (`features/checkout/SchedulePicker.tsx`): the day (today and the next 7 days), the hour, the minute in quarter hours, and AM or PM, each as pills of the app. No browser date field is left. A time already past or more than 7 days ahead is refused in the dialog. Checked in Chromium on the local app: Tomorrow, 8, 30, PM gave a review "Will be ordered 26 Dec 2026, 8:30:00 pm IST"; no console errors. Frontend lint, typecheck, 140 unit tests and build pass. The time is read in the browser's time zone; minutes are in quarter hours only.

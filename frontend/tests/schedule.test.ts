@@ -30,6 +30,14 @@ function start() {
   const api = new Api(vi.fn());
   return { api, request: vi.spyOn(api, "request") };
 }
+// jsdom has no modal dialogs.
+HTMLDialogElement.prototype.showModal ??= () => {};
+HTMLDialogElement.prototype.close ??= () => {};
+const NOW = new Date("2026-12-25T05:00:00Z");
+function pick(...names: string[]) {
+  for (const name of names)
+    fireEvent.click(screen.getByRole("button", { name, exact: true } as never));
+}
 afterEach(() => {
   vi.useRealTimers();
   cleanup();
@@ -121,48 +129,51 @@ it("leaves an immediate review as it was", () => {
     screen.getByRole("button", { name: /^Confirm order · / }),
   ).toBeTruthy();
 });
-it("lets the person choose the order time on the review", () => {
-  vi.useFakeTimers({ now: new Date("2026-12-25T05:00:00Z") });
+it("lets the person choose the order time in a dialog of the app", () => {
+  vi.useFakeTimers({ now: NOW });
   const schedule = vi.fn();
   review(null, schedule);
-  expect(screen.queryByLabelText("Order time")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Schedule" }));
-  const set = screen.getByRole("button", { name: "Set time" });
+  expect(screen.queryByRole("dialog", { hidden: true })).toBeNull();
+  pick("Schedule");
+  const set = screen.getByRole("button", { name: "Set time", hidden: true });
   expect((set as HTMLButtonElement).disabled).toBe(true);
-  fireEvent.change(screen.getByLabelText("Order time"), {
-    target: { value: "2026-12-25T20:00" },
-  });
+  expect(document.querySelector("input[type=datetime-local]")).toBeNull();
+  for (const name of ["Tomorrow", "8", "30", "PM"])
+    fireEvent.click(screen.getByRole("button", { name, hidden: true }));
   fireEvent.click(set);
-  expect(schedule).toHaveBeenCalledWith(
-    new Date("2026-12-25T20:00").toISOString(),
-  );
+  const wanted = new Date(NOW);
+  wanted.setDate(wanted.getDate() + 1);
+  wanted.setHours(20, 30, 0, 0);
+  expect(schedule).toHaveBeenCalledWith(wanted.toISOString());
   expect(
-    screen.queryByRole("button", { name: "Order now instead" }),
+    screen.queryByRole("button", { name: "Order now instead", hidden: true }),
   ).toBeNull();
 });
 it("lets the person take the chosen time off again", () => {
   const schedule = vi.fn();
   review(at, schedule);
-  fireEvent.click(screen.getByRole("button", { name: "Change time" }));
-  fireEvent.click(screen.getByRole("button", { name: "Order now instead" }));
+  pick("Change time");
+  fireEvent.click(
+    screen.getByRole("button", { name: "Order now instead", hidden: true }),
+  );
   expect(schedule).toHaveBeenCalledWith(null);
 });
-it("shows no time to choose where scheduling is off", () => {
+it("shows no schedule button where scheduling is off", () => {
   review(null);
   expect(screen.queryByRole("button", { name: "Schedule" })).toBeNull();
 });
-it.each(["2026-12-25T00:00", "2027-01-05T12:00"])(
-  "sends no time that is past or more than 7 days ahead: %s",
-  (value) => {
-    vi.useFakeTimers({ now: new Date("2026-12-25T05:00:00Z") });
-    const schedule = vi.fn();
-    review(null, schedule);
-    fireEvent.click(screen.getByRole("button", { name: "Schedule" }));
-    fireEvent.change(screen.getByLabelText("Order time"), {
-      target: { value },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Set time" }));
-    expect(schedule).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert").textContent).toMatch(/within 7 days/);
-  },
-);
+it("sends no time that is already past", () => {
+  vi.useFakeTimers({ now: NOW });
+  const schedule = vi.fn();
+  review(null, schedule);
+  pick("Schedule");
+  for (const name of ["Today", "12", "00", "AM"])
+    fireEvent.click(screen.getByRole("button", { name, hidden: true }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Set time", hidden: true }),
+  );
+  expect(schedule).not.toHaveBeenCalled();
+  expect(screen.getByRole("alert", { hidden: true }).textContent).toMatch(
+    /within 7 days/,
+  );
+});

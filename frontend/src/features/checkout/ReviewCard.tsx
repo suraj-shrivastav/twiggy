@@ -8,6 +8,7 @@ import type {
 import { Button } from "@/components/ui/button";
 import { inr } from "@/lib/money";
 import { Constraints } from "../cart/CartPanel";
+import { SchedulePicker } from "./SchedulePicker";
 export const localTime = (s: string) =>
   new Date(s).toLocaleString("en-IN", {
     timeZone: "Asia/Kolkata",
@@ -25,7 +26,6 @@ export function Receipt({ order }: { order: Order }) {
     </section>
   );
 }
-const MINUTE = 60_000;
 export function ReviewCard({
   review: r,
   profile,
@@ -46,15 +46,7 @@ export function ReviewCard({
   // Asks for a new review at that time, or for now with null. Absent: scheduling is off.
   schedule?: (at: string | null) => void;
 }) {
-  const [when, setWhen] = useState("");
-  const [late, setLate] = useState(false);
   const [picking, setPicking] = useState(false);
-  function setTime() {
-    const ahead = new Date(when).getTime() - Date.now();
-    const fits = ahead >= MINUTE && ahead <= 7 * 24 * 60 * MINUTE;
-    setLate(!fits);
-    if (fits) schedule?.(new Date(when).toISOString());
-  }
   const { address: a, cart: c, delivery_window: w } = r;
   const high = r.step === "high_value";
   return (
@@ -88,36 +80,14 @@ export function ReviewCard({
           Will be ordered {localTime(r.order_at)}
         </strong>
       )}
-      {schedule && !high && picking && (
-        <div className="row">
-          <label>
-            Order time
-            <input
-              type="datetime-local"
-              value={when}
-              disabled={disabled}
-              onChange={(e) => setWhen(e.target.value)}
-            />
-          </label>
-          <Button
-            variant="outline"
-            disabled={disabled || !when}
-            onClick={setTime}
-          >
-            Set time
-          </Button>
-          {r.order_at && (
-            <Button
-              variant="ghost"
-              disabled={disabled}
-              onClick={() => schedule(null)}
-            >
-              Order now instead
-            </Button>
-          )}
-        </div>
+      {schedule && picking && (
+        <SchedulePicker
+          booked={!!r.order_at}
+          disabled={disabled}
+          schedule={schedule}
+          close={() => setPicking(false)}
+        />
       )}
-      {late && <p role="alert">Choose a time after now and within 7 days.</p>}
       <h3>{name ?? c.restaurant_id}</h3>
       {c.items.map((i) => (
         <div className="row" key={i.dish_id}>

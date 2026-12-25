@@ -1011,6 +1011,20 @@
     font: 600 var(--section)/1.16 var(--display);
     letter-spacing: -0.035em;
   }
+  /* The schedule dialog: every choice is a pill of the app, so nothing of the browser shows. */
+  .schedule .cluster .button {
+    min-width: 3.25rem;
+  }
+  .schedule .button[aria-pressed="true"],
+  .schedule .button[aria-pressed="true"]:hover:not(:disabled) {
+    background: var(--primary);
+    color: var(--primary-foreground);
+    border-color: transparent;
+  }
+  .schedule h3 {
+    font-size: var(--meta);
+    color: var(--muted-foreground);
+  }
   .simulation {
     align-self: start;
     justify-self: start;
