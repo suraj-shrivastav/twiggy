@@ -156,7 +156,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # Its clock is the real one, whatever clock the orders run on.
         app.state.weather = WeatherService(settings.open_meteo_base_url)
     if settings.database_url:
-        app.state.db = Database(settings.database_url.get_secret_value())
+        # Eight for transactions and two that read credentials: the same ten as before.
+        app.state.db = Database(settings.database_url.get_secret_value(), pool_size=8)
         app.state.secrets = Secrets.from_settings(settings)
         app.state.readiness = _readiness(app.state.db)
         app.state.commerce = Commerce(

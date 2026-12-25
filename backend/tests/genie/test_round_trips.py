@@ -38,13 +38,16 @@ def counted(app, name: str, limit: int) -> Iterator[None]:
     def transaction(*_: object) -> None:
         trips.count += 2
 
+    reader = app.state.db.identity.sync_engine  # One statement a read, no transaction.
     event.listen(engine, "before_cursor_execute", statement)
     event.listen(engine, "checkout", transaction)
+    event.listen(reader, "before_cursor_execute", statement)
     try:
         yield
     finally:
         event.remove(engine, "before_cursor_execute", statement)
         event.remove(engine, "checkout", transaction)
+        event.remove(reader, "before_cursor_execute", statement)
     if os.environ.get("SHOW_ROUND_TRIPS"):
         print(f"\nROUND_TRIPS {name} {trips.count}")
     assert trips.count <= limit, f"{name}: {trips.count} round trips, limit {limit}"
@@ -61,23 +64,23 @@ async def test_round_trips_stay_within_their_limits(chat, owner_engine):
         c.llm.then("Hello.")
         await c.send("hello")  # The first turn also learns what the MCP server supports.
 
-        with counted(c.app, "chat_hello", 44):
+        with counted(c.app, "chat_hello", 31):
             c.llm.then("Hello again.")
             await c.send("hello")
 
-        with counted(c.app, "chat_order_to_review", 117):
+        with counted(c.app, "chat_order_to_review", 92):
             c.llm.then(adds(dish.id), REVIEW)
             events = await c.send("order this dish for me", read=ORDER)
         (prompt,) = payloads(events, "review_required")
 
-        with counted(c.app, "chat_approve", 82):
+        with counted(c.app, "chat_approve", 67):
             placed = await c.send(**approve(prompt))
         assert payloads(placed, "order_updated")
 
-        with counted(c.app, "web_cart_read", 9):
+        with counted(c.app, "web_cart_read", 5):
             cart = (await c.http.get("/api/cart")).json()
 
-        with counted(c.app, "web_cart_add", 23):
+        with counted(c.app, "web_cart_add", 19):
             added = await c.http.post(
                 "/api/cart/items",
                 json={"dish_id": dish.id, "quantity": 1, "cart_id": cart["cart_id"]},
@@ -86,14 +89,14 @@ async def test_round_trips_stay_within_their_limits(chat, owner_engine):
             )
             assert added.status_code == 200, added.text
 
-        with counted(c.app, "web_search", 11):
+        with counted(c.app, "web_search", 7):
             assert (await c.http.get("/api/restaurants")).status_code == 200
 
-        with counted(c.app, "web_session", 9):
+        with counted(c.app, "web_session", 5):
             assert (await c.http.get("/api/session")).status_code == 200
 
         cart = added.json()
-        with counted(c.app, "web_cart_quantity", 22):
+        with counted(c.app, "web_cart_quantity", 18):
             changed = await c.http.put(
                 "/api/cart",
                 json={
@@ -107,7 +110,7 @@ async def test_round_trips_stay_within_their_limits(chat, owner_engine):
             assert changed.status_code == 200, changed.text
 
         order_id = payloads(placed, "order_updated")[0]["order"]["order_id"]
-        with counted(c.app, "web_order_cancel", 19):
+        with counted(c.app, "web_order_cancel", 15):
             cancelled = await c.http.post(
                 f"/api/orders/{order_id}/cancel",
                 json={"idempotency_key": "trips-cancel-1"},

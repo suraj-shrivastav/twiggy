@@ -100,18 +100,13 @@ async def create_session(
 
 
 async def _read(db: Database, cookie_digest: str) -> Any:
-    async with db.transaction(Role.IDENTITY) as tx:
-        return (
-            await tx.execute(
-                text(
-                    "SELECT s.id, s.actor_id, s.provider_session, a.kind "
-                    "FROM twiggy.web_sessions s JOIN twiggy.actors a ON a.id = s.actor_id "
-                    "WHERE s.cookie_digest = :d AND s.revoked_at IS NULL AND s.expires_at > now() "
-                    "AND a.disabled_at IS NULL"
-                ),
-                {"d": cookie_digest},
-            )
-        ).first()
+    return await db.identity_row(
+        "SELECT s.id, s.actor_id, s.provider_session, a.kind "
+        "FROM twiggy.web_sessions s JOIN twiggy.actors a ON a.id = s.actor_id "
+        "WHERE s.cookie_digest = :d AND s.revoked_at IS NULL AND s.expires_at > now() "
+        "AND a.disabled_at IS NULL",
+        {"d": cookie_digest},
+    )
 
 
 # One refresh per session at a time. A refresh token works once, and the single deployed

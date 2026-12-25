@@ -69,22 +69,17 @@ async def resolve_bearer(db: Database, secrets: Secrets, raw: str) -> Principal:
     """The one resolver for HTTP and MCP. Missing, expired or revoked all look alike."""
     row = None
     if raw.startswith(PREFIX) and len(raw) <= 128:
-        async with db.transaction(Role.IDENTITY) as tx:
-            row = (
-                await tx.execute(
-                    text(
-                        "SELECT t.id, t.actor_id, t.kind, t.session_id FROM twiggy.mcp_tokens t "
-                        "JOIN twiggy.actors a ON a.id = t.actor_id "
-                        "LEFT JOIN twiggy.web_sessions s ON s.id = t.session_id "
-                        "WHERE t.token_digest = :digest AND t.revoked_at IS NULL "
-                        "AND t.expires_at > now() AND a.disabled_at IS NULL "
-                        "AND (a.expires_at IS NULL OR a.expires_at > now()) "
-                        "AND (t.session_id IS NULL OR "
-                        "     (s.revoked_at IS NULL AND s.expires_at > now()))"
-                    ),
-                    {"digest": digest(secrets.token, raw)},
-                )
-            ).first()
+        row = await db.identity_row(
+            "SELECT t.id, t.actor_id, t.kind, t.session_id FROM twiggy.mcp_tokens t "
+            "JOIN twiggy.actors a ON a.id = t.actor_id "
+            "LEFT JOIN twiggy.web_sessions s ON s.id = t.session_id "
+            "WHERE t.token_digest = :digest AND t.revoked_at IS NULL "
+            "AND t.expires_at > now() AND a.disabled_at IS NULL "
+            "AND (a.expires_at IS NULL OR a.expires_at > now()) "
+            "AND (t.session_id IS NULL OR "
+            "     (s.revoked_at IS NULL AND s.expires_at > now()))",
+            {"digest": digest(secrets.token, raw)},
+        )
     if row is None:
         raise DomainError(ErrorCode.UNAUTHENTICATED)
     return Principal(row.actor_id, row.kind, row.session_id, row.id)
