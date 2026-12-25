@@ -1307,3 +1307,37 @@ Live check of the reader alone, real model, no app and no database: 30 phrases i
 - Set neither (15): "hi", "namaste", "where is my order", "mera order kahan hai", "what's in my cart", "order the same as last time", "no price limit", "paneer tikka", "2 masala dosa under 300", "something spicy", "veg only", "under 200 rupees", "मुझे बिरयानी चाहिए", "cancel my order", "kuch south indian dikhao".
 
 Checks: Genie tests 153, ruff, ruff format, mypy. Nothing acts on the fields yet: that is Task B2.
+
+**Task B2, code asks.** In `_chat`, after the profile and the cart are read and before anything is saved or the model is called, `_question` decides whether code asks. It asks only when the reader set one of the two fields, and never when:
+
+1. Genie's last line was a question (the message is an answer);
+2. the same message cancels, asks for the address, lifts the budget, states a taste, or states any limit (allergen, diet, budget, delivery time);
+3. the cart holds a dish.
+
+Then `refers_back` gets "Which dish do you mean?" unless this conversation has already found a dish or the person has an order (one `list_orders` call with `limit=1`, made only in this case and not shown as tool activity). `vague_food_request` gets "Tell me a dish, a cuisine or a budget. What are you in the mood for?" unless the memory holds a usual order for this time of day. Both lines are in `replies.py` for `en` and `hinglish` and end in "?". The exchange is kept with `_remember`, so the answer is read with the question and may change the cart, as an answer to the model's own question may today.
+
+Two choices that differ from the plan's wording, both narrower about when code asks:
+
+- "No dish card was shown in this conversation" is checked as "no tool returned a dish in this conversation" (`Genie.known`, the list that already decides which dishes may be added). A dish that Genie named in words without a card can also be referred to.
+- The plan's list in rule 2 names the allergy. Code leaves out every stated limit, because a message with a limit is not vague by the field's own definition, and the first question offers "a budget" as an answer.
+
+Also: `taste.habit_now` is the one place that finds the habit of this time of day (used by `for_model` and by the rule), and `Reading.about_taste` is the one place that says whether a message is about a taste. The prompt keeps "ask one short question" for what only the tools show (a name that matches several dishes, two restaurants with one name) and says that the app asks when nothing is named. `PROMPT_REVISION` is `genie-16`.
+
+Tests: `backend/tests/genie/test_ask_or_act.py` (27 cases) and two keys in `test_replies.py`. The five that need the new rule were watched failing first, because the model was called (`IndexError` from the scripted model with no step). The others hold what must not change: a dish in the cart, a dish found in the conversation, a past order, a remembered usual order, an answer to Genie's question, and a message that states something else all reach the model. The tests are in their own file and not in `test_chat.py`, which is 857 lines.
+
+Full eval `20261225T093027-ask-or-act` (real model, throwaway local database): **37/40 strict, 37/38 feasible, no violation of any kind, failed 5, 6 and 34** as before. 141 model calls (159 before), 497,195 input and 11,923 output tokens, US$0.0817 at the list price. Mean 6.0 s per case, median 5.6 s, 11.0 s at the 95th percentile.
+
+| The six clarifying cases (4, 11, 18, 25, 32, 39) | Before (`spend-guard`) | After |
+| --- | --- | --- |
+| Who asks | the model | code, the same line every time |
+| Mean time | 4.63 s | 1.66 s |
+| Tool calls | 7 | 0 |
+| Case 4, "something nice" | passed, but Genie showed dishes; a later sentence held the "?" | "Tell me a dish, a cuisine or a budget. What are you in the mood for?" |
+
+Cases 4 and 18 alone, five runs each: **10 of 10 passed**, with the fixed line each time (US$0.0029 in all).
+
+Real app, real model, throwaway local database (US$0.0212): "something nice" was asked what, and "paneer" then brought paneer dishes; "make it two" was asked which, and "masala dosa" then got the model's own question between two restaurants; "kuch accha khila do" and "दूसरा वाला" were asked in Hinglish; after dosa cards, "the first one, make it two" put 2 Mysore Masala Dosa (Special) in the cart and showed the review; "something spicy under 200", "hi" and "where is my order" went to the model as before; "make it two" after a search that found only alternatives went to the model, which said the cart was empty and asked. Bad input ("   ?", "!!!", 400 times "x") got a short question from the model and no error.
+
+Checks: backend 644 tests, eval tests 20, ruff, ruff format, mypy. No frontend change. Not verified: the hosted app.
+
+Phase-end review of the diff against the plan and DevSTD: the rule lives in one method of the controller, no reply text is read by code, no eval case or test is named in code, and no existing test was changed except the list of keys that must end in "?".

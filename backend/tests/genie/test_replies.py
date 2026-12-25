@@ -53,7 +53,7 @@ def test_every_line_exists_in_each_language_with_the_same_values(key) -> None:
 
 def test_a_question_stays_a_question_in_each_language() -> None:
     # The answer to a question asked by code is read together with what came before.
-    for key in ("unknown_allergy",):
+    for key in ("unknown_allergy", "ask_what", "ask_which"):
         assert all(say(key, language, food="x").endswith("?") for language in LANGUAGES)
 
 

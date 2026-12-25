@@ -47,6 +47,14 @@ LINES: dict[str, dict[Language, str]] = {
         'I do not recognise "{food}" as an allergen. Which one do you mean?',
         '"{food}" meri allergen list mein nahi hai. Aapka matlab kaunsa hai?',
     ),
+    "ask_what": _line(
+        "Tell me a dish, a cuisine or a budget. What are you in the mood for?",
+        "Koi dish, cuisine ya budget bataiye. Aaj kya khane ka mann hai?",
+    ),
+    "ask_which": _line(
+        "Which dish do you mean?",
+        "Aap kaunsi dish ki baat kar rahe hain?",
+    ),
     "unfinished": _line(
         "I could not finish that. Please ask again with fewer steps.",
         "Yeh poora nahi ho paya. Kam steps mein dobara puchhiye.",

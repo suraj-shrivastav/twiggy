@@ -221,10 +221,10 @@ The exchange is kept with `_remember`, as the unknown-allergy question is, so th
 
 ### Task B2: Code asks
 
-- [ ] Tests in `test_chat.py`: "something nice" on an empty cart gets `ask_what`, calls no tool and changes nothing; the reply "paneer" to it reaches the model with the question as context and may change the cart; "make it two" with nothing to refer to gets `ask_which`, also when the reading sets `wants_cart_change`; "make it two" after a dish card was shown reaches the model; "order the same again" with a past order reaches the model; `vague_food_request` with a remembered usual order reaches the model; a reading with neither field on an empty cart reaches the model (the whole present suite keeps passing unchanged); in Hinglish both questions come in Hinglish and end in "?".
-- [ ] Code: the rule; the two lines in `replies.py` for `en` and `hinglish`. In the prompt, keep "ask one short question" for what only the model can see (a name that matches several dishes, an unclear restaurant) and say that the app has already asked when nothing was named. Bump `PROMPT_REVISION`.
-- [ ] Full eval. Then cases 4 and 18 alone, five times each: all ten must pass. Record.
-- [ ] Checks, commit: `feat(genie): ask in code when a message names nothing to act on`.
+- [x] Tests in `test_chat.py`: "something nice" on an empty cart gets `ask_what`, calls no tool and changes nothing; the reply "paneer" to it reaches the model with the question as context and may change the cart; "make it two" with nothing to refer to gets `ask_which`, also when the reading sets `wants_cart_change`; "make it two" after a dish card was shown reaches the model; "order the same again" with a past order reaches the model; `vague_food_request` with a remembered usual order reaches the model; a reading with neither field on an empty cart reaches the model (the whole present suite keeps passing unchanged); in Hinglish both questions come in Hinglish and end in "?".
+- [x] Code: the rule; the two lines in `replies.py` for `en` and `hinglish`. In the prompt, keep "ask one short question" for what only the model can see (a name that matches several dishes, an unclear restaurant) and say that the app has already asked when nothing was named. Bump `PROMPT_REVISION`.
+- [x] Full eval. Then cases 4 and 18 alone, five times each: all ten must pass. Record.
+- [x] Checks, commit: `feat(genie): ask in code when a message names nothing to act on`.
 
 ---
 

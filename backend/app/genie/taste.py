@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from app.core.contracts import DishHabit, Memory, PreferenceKind
+from app.core.contracts import DishHabit, MealHabit, Memory, PreferenceKind
 
 
 def _terms(memory: Memory, kind: PreferenceKind) -> list[str]:
@@ -17,9 +17,14 @@ def _order(dishes: list[DishHabit]) -> dict[str, Any]:
     }
 
 
+def habit_now(memory: Memory) -> MealHabit | None:
+    """What the person ordered before at this time of day."""
+    return next((m for m in memory.habits.meals if m.meal is memory.meal_now), None)
+
+
 def for_model(memory: Memory) -> dict[str, Any]:
     told: dict[str, Any] = {"meal_now": memory.meal_now.value}
-    habit = next((m for m in memory.habits.meals if m.meal is memory.meal_now), None)
+    habit = habit_now(memory)
     if habit:
         if habit.usual:
             told["usual"] = _order(habit.usual)

@@ -52,6 +52,10 @@ class Reading(Strict):
         fit = [x for x in said if isinstance(x, str) and 0 < len(x.strip()) <= 40]
         return fit[:TASTES]
 
+    def about_taste(self) -> bool:
+        """Whether the message states a like or dislike, or asks to forget one."""
+        return bool(self.likes or self.dislikes or self.wants_forget)
+
     def limits(self) -> Constraints:
         return Constraints(
             diet=self.diet,

@@ -563,6 +563,10 @@ class TurnRun:
         async with self._connected():
             assert self.tools
             profile, cart = await asyncio.gather(self.tools.call("get_profile", {}), self._cart())
+            if not answering and (question := await self._question(cart)):
+                await self._line(question)
+                self._remember(key, history)  # Its answer is read with it, as for an allergy.
+                return
             cart = await self._save_limits(cart)
             budget = self.reading.budget() if self.may_change else None
             # Said back, so a wrong reading is seen.
@@ -606,12 +610,32 @@ class TurnRun:
         while len(self.genie.known) > CONVERSATIONS:
             self.genie.known.popitem(last=False)
 
-    def _about_taste(self) -> bool:
-        """Whether the message states a like or dislike, or asks to forget one."""
+    async def _question(self, cart: Cart) -> str | None:
+        """The fixed line to ask when the message names nothing to act on, or None.
+
+        The reader says what the words lack. Code checks that nothing else gives them a
+        meaning: a limit or wish in the same message, the cart, a dish of this conversation,
+        a past order, or the usual order at this time of day.
+        """
+        assert self.tools
         said = self.reading
-        return self.genie.settings.enable_preference_memory and bool(
-            said.likes or said.dislikes or said.wants_forget
-        )
+        if not (said.vague_food_request or said.refers_back) or cart.items:
+            return None
+        states = said.wants_cancel or said.asks_address or said.lifts_budget
+        limits = said.budget_rupees is not None or self.limits.model_dump(exclude_none=True)
+        if states or limits or said.about_taste():
+            return None
+        if said.refers_back:
+            if self.genie.known.get(self.key):
+                return None
+            past = await self.tools.call("list_orders", {"limit": 1})
+            return None if past["orders"] else "ask_which"
+        habit = taste.habit_now(self.memory) if self.memory else None
+        return None if habit and habit.usual else "ask_what"
+
+    def _about_taste(self) -> bool:
+        """Whether a stated taste is acted on: only with the memory switched on."""
+        return self.genie.settings.enable_preference_memory and self.reading.about_taste()
 
     async def _read_memory(self) -> None:
         """Habits and likes for this turn. A failure leaves the turn without them."""
