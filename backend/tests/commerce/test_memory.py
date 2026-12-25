@@ -1,3 +1,5 @@
+from sqlalchemy import event
+
 from app.core.contracts import (
     AddToCartInput,
     CancelOrderInput,
@@ -58,3 +60,27 @@ async def test_saved_terms_are_capped(db):
         await shop.remember(me, [f"dish {n}"], [])
     kept = [p.term for p in (await shop.memory(me)).preferences]
     assert len(kept) == 30 and "dish 0" not in kept and "dish 31" in kept
+
+
+async def test_tastes_said_together_are_saved_in_one_write(db):
+    shop = commerce(db)
+    me = await customer(db)
+    writes = []
+
+    def sent(_conn, _cursor, statement, *_rest) -> None:
+        if statement.startswith("INSERT INTO twiggy.preferences"):
+            writes.append(statement)
+
+    engine = db.engine.sync_engine
+    event.listen(engine, "before_cursor_execute", sent)
+    try:
+        # The same term as a like and then a dislike: it ends as the kind said last.
+        await shop.remember(me, ["paneer", "dal", "mushroom"], ["mushroom"])
+    finally:
+        event.remove(engine, "before_cursor_execute", sent)
+    assert len(writes) == 1
+    assert {p.term: p.kind for p in (await shop.memory(me)).preferences} == {
+        "paneer": PreferenceKind.LIKE,
+        "dal": PreferenceKind.LIKE,
+        "mushroom": PreferenceKind.DISLIKE,
+    }
