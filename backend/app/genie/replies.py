@@ -1,4 +1,4 @@
-"""Every sentence the code writes itself, in the three ways people write to Genie.
+"""Every sentence the code writes itself, in the two ways Genie answers.
 
 The reader names the language of the message. Nothing here reads the person's words: a new
 language is one more entry in each line, and no rule changes.
@@ -11,124 +11,120 @@ from zoneinfo import ZoneInfo
 
 from app.core.contracts import Cart, Constraints
 
-# en: English. hinglish: Hindi in Roman letters, or mixed with English. hi: Devanagari.
-Language = Literal["en", "hinglish", "hi"]
+# en: English. hinglish: Hindi in Roman letters with English words. Hindi in any script is
+# answered in hinglish, which every screen and the voice read.
+Language = Literal["en", "hinglish"]
 LANGUAGES: tuple[Language, ...] = get_args(Language)
 INDIA = ZoneInfo("Asia/Kolkata")
 
 
-def _line(en: str, hinglish: str, hi: str) -> dict[Language, str]:
-    return {"en": en, "hinglish": hinglish, "hi": hi}
+def _line(en: str, hinglish: str) -> dict[Language, str]:
+    return {"en": en, "hinglish": hinglish}
 
 
 LINES: dict[str, dict[Language, str]] = {
     "not_placed": _line(
         "Okay, I did not place the order.",
         "Theek hai, maine order place nahi kiya.",
-        "ठीक है, मैंने ऑर्डर नहीं किया।",
     ),
     "placed": _line(
-        "Your simulated order is placed.",
-        "Aapka simulated order place ho gaya hai.",
-        "आपका सिम्युलेटेड ऑर्डर हो गया है।",
+        "Your order is placed.",
+        "Aapka order place ho gaya hai.",
     ),
     "scheduled": _line(
         "Your order is scheduled for {at}. It will be placed then.",
         "Aapka order {at} ke liye schedule ho gaya hai. Tab place hoga.",
-        "आपका ऑर्डर {at} के लिए शेड्यूल हो गया है। तब ऑर्डर किया जाएगा।",
     ),
     "confirm_again": _line(
         "This order is above ₹2,000. Please confirm {total} again.",
         "Yeh order ₹2,000 se upar hai. {total} ko dobara confirm kijiye.",
-        "यह ऑर्डर ₹2,000 से ऊपर है। {total} को दोबारा कन्फर्म कीजिए।",
     ),
     "cleared": _line(
         "I cleared the cart. Tell me what to add.",
         "Maine cart khaali kar diya. Bataiye kya add karna hai.",
-        "मैंने कार्ट खाली कर दिया। बताइए क्या जोड़ना है।",
     ),
     "unknown_allergy": _line(
         'I do not recognise "{food}" as an allergen. Which one do you mean?',
         '"{food}" meri allergen list mein nahi hai. Aapka matlab kaunsa hai?',
-        '"{food}" मेरी एलर्जन सूची में नहीं है। आपका मतलब कौन सा है?',
-    ),
-    "ask_time": _line(
-        'I need the day and the time, for example "tomorrow 8 pm". When should I place it?',
-        'Mujhe din aur time dono chahiye, jaise "kal raat 8 baje". Kab order karun?',
-        'मुझे दिन और समय दोनों चाहिए, जैसे "कल रात 8 बजे"। कब ऑर्डर करूं?',
     ),
     "unfinished": _line(
         "I could not finish that. Please ask again with fewer steps.",
         "Yeh poora nahi ho paya. Kam steps mein dobara puchhiye.",
-        "यह पूरा नहीं हो पाया। कम चरणों में दोबारा पूछिए।",
     ),
     "address": _line(
         "Your order goes to {label}: {street}, {locality}, {city}.",
         "Aapka order {label} par jayega: {street}, {locality}, {city}.",
-        "आपका ऑर्डर {label} पर जाएगा: {street}, {locality}, {city}।",
     ),
     "no_address": _line(
         "You have no saved address. Add one in your profile.",
         "Aapka koi address saved nahi hai. Profile mein address add kijiye.",
-        "आपका कोई पता सेव नहीं है। प्रोफ़ाइल में पता जोड़िए।",
     ),
     "review": _line(
-        'Your order is {dishes}, total {total}. Say "confirm" or tap Approve to place it.',
-        'Aapka order hai {dishes}, total {total}. Place karne ke liye "confirm" boliye ya '
-        "Approve dabaiye.",
-        'आपका ऑर्डर है {dishes}, कुल {total}। ऑर्डर करने के लिए "कन्फर्म" बोलिए या Approve दबाइए।',
+        'Your order is {dishes}, total {total}, to be placed now. Say "confirm" or tap '
+        "Approve to place it.",
+        "Aapka order hai {dishes}, total {total}, abhi place hoga. Place karne ke liye "
+        '"confirm" boliye ya Approve dabaiye.',
     ),
     "review_later": _line(
-        "Your order is {dishes}, total {total}, to be placed on {at}. "
-        'Say "confirm" or tap Approve to schedule it.',
-        "Aapka order hai {dishes}, total {total}, {at} ko place hoga. "
-        'Schedule karne ke liye "confirm" boliye ya Approve dabaiye.',
-        "आपका ऑर्डर है {dishes}, कुल {total}, {at} को ऑर्डर होगा। "
-        'शेड्यूल करने के लिए "कन्फर्म" बोलिए या Approve दबाइए।',
+        'Your order is {dishes}, total {total}, to be placed on {at}. Say "confirm" or '
+        "tap Approve to schedule it.",
+        "Aapka order hai {dishes}, total {total}, {at} ko place hoga. Schedule karne ke "
+        'liye "confirm" boliye ya Approve dabaiye.',
     ),
-    "and": _line("and", "aur", "और"),
-    "noted": _line("Noted: {parts}.", "Note kar liya: {parts}.", "नोट कर लिया: {parts}।"),
-    "no_allergen": _line("no {name}", "{name} nahi", "{name} नहीं"),
-    "diet_only": _line("{diet} only", "sirf {diet}", "सिर्फ़ {diet}"),
-    "budget_under": _line("total under {amount}", "total {amount} se kam", "कुल {amount} से कम"),
-    "budget_up_to": _line("total up to {amount}", "total {amount} tak", "कुल {amount} तक"),
+    "and": _line(
+        "and",
+        "aur",
+    ),
+    "noted": _line(
+        "Noted: {parts}.",
+        "Note kar liya: {parts}.",
+    ),
+    "no_allergen": _line(
+        "no {name}",
+        "{name} nahi",
+    ),
+    "diet_only": _line(
+        "{diet} only",
+        "sirf {diet}",
+    ),
+    "budget_under": _line(
+        "total under {amount}",
+        "total {amount} se kam",
+    ),
+    "budget_up_to": _line(
+        "total up to {amount}",
+        "total {amount} tak",
+    ),
     "within": _line(
-        "within {minutes} minutes", "{minutes} minute ke andar", "{minutes} मिनट के अंदर"
+        "within {minutes} minutes",
+        "{minutes} minute ke andar",
     ),
-    "order_on": _line("to be ordered on {at}", "{at} ko order hoga", "{at} को ऑर्डर होगा"),
     "remember_like": _line(
         "I will remember you like {term}",
         "yaad rahega ki aapko {term} pasand hai",
-        "याद रहेगा कि आपको {term} पसंद है",
     ),
     "remember_dislike": _line(
         "I will remember you do not like {term}",
         "yaad rahega ki aapko {term} pasand nahi",
-        "याद रहेगा कि आपको {term} पसंद नहीं",
     ),
     "why_match": _line(
-        "Matches your request.", "Aapki request se match karta hai.", "आपकी मांग से मेल खाता है।"
+        "Matches your request.",
+        "Aapki request se match karta hai.",
     ),
     "why_usual": _line(
         "You have ordered this {times} times.",
         "Aapne yeh {times} baar order kiya hai.",
-        "आपने यह {times} बार ऑर्डर किया है।",
     ),
     "why_like": _line(
         "You said you like {term}.",
         "Aapne kaha tha aapko {term} pasand hai.",
-        "आपने कहा था आपको {term} पसंद है।",
     ),
-}
-
-ALLERGENS_HI = {
-    "dairy": "दूध",
-    "egg": "अंडा",
-    "gluten": "ग्लूटेन",
-    "peanut": "मूंगफली",
-    "shellfish": "शेलफिश",
-    "soy": "सोया",
-    "tree_nut": "मेवे",
+    "cap_stays": _line(
+        "Your order cap is {amount}. To change it, tell me the new amount or set it "
+        "under Manage draft.",
+        "Aapka order cap {amount} hai. Badalne ke liye naya amount bataiye ya Manage "
+        "draft mein set kijiye.",
+    ),
 }
 
 
@@ -151,7 +147,6 @@ def said_time(at: datetime) -> str:
 def noted_line(
     limits: Constraints,
     budget: tuple[int, bool] | None,
-    order_at: datetime | None = None,
     language: Language = "en",
     likes: Sequence[str] = (),
     dislikes: Sequence[str] = (),
@@ -160,11 +155,7 @@ def noted_line(
     can correct them.
     `budget` is the amount in paise and whether the order must stay under it."""
     parts = [
-        say(
-            "no_allergen",
-            language,
-            name=ALLERGENS_HI[name] if language == "hi" else name.replace("_", " "),
-        )
+        say("no_allergen", language, name=name.replace("_", " "))
         for name in limits.excluded_allergens or []
     ]
     if limits.diet:
@@ -174,8 +165,6 @@ def noted_line(
         parts.append(say(key, language, amount=rupees(budget[0])))
     if limits.max_eta_minutes:
         parts.append(say("within", language, minutes=limits.max_eta_minutes))
-    if order_at:
-        parts.append(say("order_on", language, at=said_time(order_at)))
     parts += [say("remember_like", language, term=t) for t in likes]
     parts += [say("remember_dislike", language, term=t) for t in dislikes]
     return say("noted", language, parts=", ".join(parts)) if parts else None

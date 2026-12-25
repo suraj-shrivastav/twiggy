@@ -39,6 +39,18 @@ async def test_the_audio_is_posted_as_it_is_and_the_transcript_returned():
     assert request.content == b"sound"
 
 
+async def test_food_words_are_sent_as_hints_one_parameter_each():
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json=answer("ek misal pav"))
+
+    await transcriber(handler).transcribe(b"sound", "audio/webm", ["Misal Pav", "Dal Makhani"])
+    assert seen[0].url.params.get_list("keyterm") == ["Misal Pav", "Dal Makhani"]
+    assert seen[0].url.params["model"] == "nova-3"
+
+
 @pytest.mark.parametrize(
     "response",
     [
@@ -65,7 +77,7 @@ async def test_a_timeout_raises_the_same_error():
 
 def speaker(handler) -> Speaker:
     client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
-    return Speaker(BASE, "test-key", "aura-2-thalia-en", client)
+    return Speaker(BASE, "test-key", "flux-anjali-hi", client)
 
 
 async def heard(voice: Speaker, text: str) -> bytes:
@@ -82,7 +94,7 @@ async def test_the_words_are_posted_and_the_sound_comes_back_as_it_arrives():
     assert await heard(speaker(handler), "Your order is placed.") == b"mp3-bytes"
     [request] = seen
     assert request.method == "POST" and request.url.path == "/v1/speak"
-    assert dict(request.url.params) == {"model": "aura-2-thalia-en", "encoding": "mp3"}
+    assert dict(request.url.params) == {"model": "flux-anjali-hi", "encoding": "mp3"}
     assert request.headers["authorization"] == "Token test-key"
     assert json.loads(request.content) == {"text": "Your order is placed."}
 

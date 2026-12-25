@@ -133,7 +133,7 @@ export type DishHabit = {
   times: number;
 };
 export type Done = {
-  language?: "en" | "hinglish" | "hi" | null;
+  language?: "en" | "hinglish" | null;
   state: "completed" | "failed";
 };
 export type DoneEvent = {
@@ -405,6 +405,7 @@ export type RestaurantMatch = {
 export type ReviewAction = {
   cart_id: string;
   kind: "review" | "refresh_review";
+  order_at?: string | null;
 };
 export type ReviewAddress = {
   city: string;

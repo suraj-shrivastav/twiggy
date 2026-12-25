@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import type { Api } from "@/lib/api";
 import { muted, setMuted } from "../voice/speak";
 import { canRecord, useRecorder } from "../voice/useRecorder";
-import { useGreeting } from "./greeting";
 
 const MIC = {
   idle: "Start voice input",
@@ -26,7 +25,6 @@ export function Composer({
   voice?: Api; // Set only when the server offers voice input.
 }) {
   const [text, setText] = useState("");
-  const greeting = useGreeting();
   const field = useRef<HTMLInputElement>(null);
   // True while the box holds words that came from the microphone, edited or not.
   const spoken = useRef(false);
@@ -44,7 +42,12 @@ export function Composer({
     <div className="composer stack">
       {starters && (
         <div className="cluster starters">
-          {[...(usual ? [usual] : []), ...greeting.starters].map((s) => (
+          {[
+            ...(usual ? [usual] : []),
+            "Something spicy under ₹300",
+            "Lunch within 30 minutes",
+            "Help me choose dinner",
+          ].map((s) => (
             <Button
               key={s}
               variant="outline"

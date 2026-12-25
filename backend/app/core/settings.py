@@ -56,6 +56,7 @@ class Settings(BaseSettings):
     llm_base_url: str | None = None
     llm_api_key: SecretStr | None = None
     llm_model: str | None = None
+    llm_reasoning_effort: str | None = None
     embedding_provider: str | None = None
     embedding_base_url: str | None = None
     embedding_api_key: SecretStr | None = None
@@ -67,13 +68,13 @@ class Settings(BaseSettings):
     stt_api_key: SecretStr | None = None
     stt_model: str | None = None
     # Decides the script of Hindi words. Change it here if a transcript check says so.
-    stt_language: str = "multi"
+    stt_language: str = "hi"
     enable_voice: bool = False
     enable_meal_scheduling: bool = False
     enable_preference_memory: bool = False
     tts_base_url: str | None = None
     tts_api_key: SecretStr | None = None
-    # The model names the voice too, for example aura-2-thalia-en.
+    # The model names the voice too, for example flux-anjali-hi.
     tts_model: str | None = None
 
     def enabled_providers(self) -> set[str]:

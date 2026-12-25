@@ -15,7 +15,7 @@ import type {
 } from "@/lib/generated/contracts";
 import { Button } from "@/components/ui/button";
 import { Composer } from "./Composer";
-import { saveLanguage, useGreeting, usualStarter } from "./greeting";
+import { usualStarter } from "./greeting";
 import { hush, speak } from "../voice/speak";
 import { Transcript, type Exchange } from "./Transcript";
 import { Receipt, ReviewCard } from "../checkout/ReviewCard";
@@ -40,22 +40,27 @@ type Props = {
   lock: (busy: boolean) => void;
   reviewControl: React.Ref<() => void>;
   voice?: boolean;
-  speech?: boolean; // The server reads replies in a natural voice.
+  speech?: boolean; // The server reads replies aloud.
+  scheduling?: boolean; // The order time can be chosen on the review.
+  ordered?: () => void; // An order was placed, booked or cancelled here.
+  track: (id: string) => void; // Opens that order in Orders.
   memory?: boolean; // The server remembers what this person usually orders.
 };
 type Phase =
   "idle" | "submitting" | "streaming" | "reconciling" | "pending" | "terminal";
 // A new turn repeats the words; a request the server never saw is sent unchanged.
-type Retry = { input: Input } | { request: TurnRequest };
+// `replaces` is the attempt a new turn repeats: its bubble gives way to the new one.
+type Retry = { input: Input; replaces: string } | { request: TurnRequest };
 const FAILED = "Genie could not complete that request.";
 // What was on screen when a turn was sent, to put back if the server never ran it.
 type Shown = { review?: ReviewRequired; offer?: ReplacementRequired };
 // Only words and review requests can be asked again. Answers to a card cannot.
 function again(request: TurnRequest): Retry | undefined {
   const { action, text } = request;
-  if (!action) return { input: text! };
+  const replaces = request.turn_id;
+  if (!action) return { input: text!, replaces };
   if (action.kind === "review" || action.kind === "refresh_review")
-    return { input: action };
+    return { input: action, replaces };
 }
 export function Conversation({
   api,
@@ -70,11 +75,13 @@ export function Conversation({
   reviewControl,
   voice,
   speech,
+  scheduling,
+  ordered,
+  track,
   memory,
 }: Props) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [history, setHistory] = useState<Exchange[]>([]);
-  const greeting = useGreeting();
   const [remembered, setRemembered] = useState<Memory>();
   const empty = !history.length;
   const [review, setReview] = useState<ReviewRequired>();
@@ -88,19 +95,25 @@ export function Conversation({
   const shown = useRef<Shown>({});
   const pending = useRef<TurnRequest | undefined>(undefined);
   const conversation = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (receipt) ordered?.();
+  }, [receipt, ordered]);
   const scroll = useRef<HTMLDivElement>(null),
     follow = useRef(true);
   const blocked = disabled || !["idle", "terminal"].includes(phase);
   const visible =
     review && activeReview(review, cart, now) ? review : undefined;
   // The offer names only an ID. The cards shown in this conversation have the name.
-  function restaurantName(id: string) {
+  function known(id: string) {
     const card = history
       .flatMap((x) => x.events)
       .flatMap((e) => (e.type === "recommendations" ? e.payload.cards : []))
       .find((c) => c.restaurant.restaurant_id === id);
-    return card?.restaurant.name ?? "the other restaurant";
+    return (
+      card?.restaurant.name ?? (cart.restaurant_id === id ? name : undefined)
+    );
   }
+  const restaurantName = (id: string) => known(id) ?? "the other restaurant";
   useEffect(() => {
     if (!memory || !empty) return;
     // Without it the chat only lacks one starter.
@@ -205,7 +218,12 @@ export function Conversation({
     if (!approves(request)) setRetry(again(request));
     finish();
   }
-  async function send(input: Input, same?: TurnRequest, spoken = false) {
+  async function send(
+    input: Input,
+    same?: TurnRequest,
+    spoken = false,
+    replaces?: string,
+  ) {
     if (pending.current || disabled || document.hidden) return;
     const current =
       visible && activeReview(visible, cart, Date.now()) ? visible : undefined;
@@ -235,7 +253,7 @@ export function Conversation({
     setOffer(undefined);
     follow.current = true;
     setHistory((prev) => [
-      ...prev.filter((x) => x.id !== request.turn_id),
+      ...prev.filter((x) => x.id !== request.turn_id && x.id !== replaces),
       { id: request.turn_id, text: request.text ?? undefined, events: [] },
     ]);
     const events: StreamEvent[] = [];
@@ -263,16 +281,13 @@ export function Conversation({
         if (e.type === "cart_updated" && !apply(e.payload.cart)) reread = true;
       });
       const last = events.at(-1);
-      const language = last?.type === "done" ? last.payload.language : null;
-      saveLanguage(language);
       // Only a spoken turn is answered aloud.
-      if (spoken && !api.signal.aborted)
+      if (spoken && speech && !api.signal.aborted)
         speak(
           events
             .map((e) => (e.type === "text_delta" ? e.payload.text : ""))
             .join(""),
-          speech ? api : undefined,
-          language,
+          api,
         );
       const problem = events.some((e) => e.type === "error");
       const clean =
@@ -297,6 +312,7 @@ export function Conversation({
           setReview(result.payload);
         }
         if (result?.type === "replacement_required") setOffer(result.payload);
+        if (events.some((e) => e.type === "order_updated")) ordered?.();
       } else if (same && problem) {
         // The first copy may still be running. Ask what became of the turn.
         await reconcile(request);
@@ -335,17 +351,20 @@ export function Conversation({
       >
         {empty && (
           <div className="hero">
-            <p className="where">
-              {profile.city} · {greeting.simulated}
+            <p className="where">{profile.city} · Orders here are simulated</p>
+            <h1>What are you craving today?</h1>
+            <p>
+              Tell Genie what you feel like. It searches menus, respects your
+              diet and budget, and waits for your approval before any order.
             </p>
-            <h1>{greeting.title}</h1>
-            <p>{greeting.about}</p>
           </div>
         )}
         <Transcript
           history={history}
           active={phase === "submitting" || phase === "streaming"}
           choices={{ cart, disabled: blocked, choose }}
+          nameOf={known}
+          track={track}
         />
         {error && <p role="alert">{error}</p>}
         {(phase === "submitting" || phase === "streaming") && (
@@ -365,7 +384,7 @@ export function Conversation({
             onClick={() =>
               "request" in retry
                 ? void send(retry.request.text!, retry.request)
-                : void send(retry.input)
+                : void send(retry.input, undefined, false, retry.replaces)
             }
           >
             Try again
@@ -399,7 +418,13 @@ export function Conversation({
             </Button>
           </>
         )}
-        {receipt && <Receipt order={receipt} />}
+        {receipt && (
+          <Receipt
+            order={receipt}
+            name={known(receipt.restaurant_id)}
+            track={track}
+          />
+        )}
         {visible ? (
           <ReviewCard
             review={visible}
@@ -409,6 +434,16 @@ export function Conversation({
             approve={() => send({ kind: "approve" })}
             decline={() => send({ kind: "decline" })}
             edit={() => setReview(undefined)}
+            schedule={
+              scheduling
+                ? (at) =>
+                    void send({
+                      kind: "refresh_review",
+                      cart_id: visible.cart.cart_id,
+                      order_at: at,
+                    })
+                : undefined
+            }
           />
         ) : (
           review && (
@@ -462,7 +497,7 @@ export function Conversation({
         send={(text, spoken) => void send(text, undefined, spoken)}
         disabled={blocked}
         starters={empty}
-        usual={remembered && usualStarter(remembered, greeting)}
+        usual={remembered && usualStarter(remembered)}
         voice={voice ? api : undefined}
       />
       <MascotDock

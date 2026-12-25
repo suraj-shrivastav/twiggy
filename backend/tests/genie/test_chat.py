@@ -9,9 +9,9 @@ from app.commerce.similar import DishQuery
 from app.connectors.embeddings import EmbeddingError
 from app.connectors.llm import LlmError
 from app.core.contracts import Cart
-from app.genie.controller import TurnRun
-from app.genie.prompts import TOOL_DEFINITIONS
-from app.genie.replies import review_line, said_time
+from app.genie.controller import SEARCH_RESULTS, TurnRun
+from app.genie.prompts import REPLY_IN, TOOL_DEFINITIONS
+from app.genie.replies import review_line, said_time, say
 from tests.genie.support import (  # noqa: F401
     ORDER,
     REAL_OFFERED,
@@ -222,9 +222,8 @@ async def test_the_reader_sees_genies_question_but_no_tool_data(chat):
         c.llm.then("Okay.")
         await c.send("the first")
 
-        assert [m["role"] for m in c.llm.read[0]] == ["system", "system", "user"]
-        assert c.llm.read[0][1]["content"].startswith("Now: ")
-        assert [m["content"] for m in c.llm.read[1][2:]] == [
+        assert [m["role"] for m in c.llm.read[0]] == ["system", "user"]
+        assert [m["content"] for m in c.llm.read[1][1:]] == [
             "show me dinner",
             "Which one do you want?",
             "the first",
@@ -559,27 +558,33 @@ async def test_the_search_stays_in_the_persons_city(chat, owner_engine):
         assert "city" not in search["function"]["parameters"]["properties"]
 
 
-def later(c, **delta):
-    """A time after the test clock, and the reading of a message that asks for it."""
-    at = c.app.state.commerce.clock() + timedelta(**delta)
-    return at, ORDER | {"timing": "later", "order_at": at.astimezone(IST).isoformat()}
+def at_time(prompt, at):
+    """The button on the review that sets when the order is placed."""
+    return {
+        "kind": "refresh_review",
+        "cart_id": prompt["cart"]["cart_id"],
+        "order_at": at and at.astimezone(IST).isoformat(),
+    }
 
 
-async def test_a_later_time_books_the_order_and_places_nothing_yet(chat, owner_engine):
+async def test_a_time_chosen_on_the_review_books_the_order_and_places_nothing_yet(
+    chat, owner_engine
+):
     dish = await cheap(owner_engine)
     async with chat() as c:
         c.app.state.commerce.scheduling = True
-        at, read = later(c, hours=1)
-        c.llm.then(adds(dish.id), REVIEW)
-        events = await c.send("order this in an hour", read=read)
+        at = c.app.state.commerce.clock() + timedelta(hours=1)
+        prompt = await reviewed(c, dish.id)
+        assert prompt["order_at"] is None
 
-        (prompt,) = payloads(events, "review_required")
+        events = await c.send(action=at_time(prompt, at))
+        (booked,) = payloads(events, "review_required")
         said = "".join(p["text"] for p in payloads(events, "text_delta"))
-        assert prompt["order_at"]
-        assert said.startswith(f"Noted: to be ordered on {said_time(at)}.")
-        assert f"to be placed on {said_time(at)}." in said
+        assert booked["order_at"] and f"to be placed on {said_time(at)}." in said
 
-        done = await c.send("haan", display_ref=prompt["display_ref"], step="review")
+        done = await c.send(
+            action={"kind": "approve"}, display_ref=booked["display_ref"], step="review"
+        )
         (order,) = payloads(done, "order_updated")
         assert order["order"]["status"] == "SCHEDULED" and order["order"]["placed_at"] is None
         assert payloads(done, "text_delta")[-1]["text"] == (
@@ -587,80 +592,69 @@ async def test_a_later_time_books_the_order_and_places_nothing_yet(chat, owner_e
         )
 
 
-async def test_an_unclear_time_is_asked_by_code_and_changes_nothing(chat):
-    async with chat() as c:
-        c.app.state.commerce.scheduling = True
-        events = await c.send("kal 8 baje order karo", read=ORDER | {"timing": "unclear"})
-
-        assert "When should I place it?" in payloads(events, "text_delta")[0]["text"]
-        assert c.llm.seen == [] and (await c.cart())["cart_version"] == 1
-
-
-async def test_the_time_is_kept_until_the_dish_is_named_and_now_clears_it(chat, owner_engine):
+async def test_the_review_goes_back_to_now_when_the_time_is_taken_off(chat, owner_engine):
     dish = await cheap(owner_engine)
     async with chat() as c:
         c.app.state.commerce.scheduling = True
-        _, read = later(c, hours=1)
-        c.llm.then("Which dish?")
-        await c.send("order dinner in an hour", read=read)
-        c.llm.then(adds(dish.id), REVIEW)
-        (prompt,) = payloads(await c.send("this one", read=ORDER), "review_required")
-        assert prompt["order_at"]
+        prompt = await reviewed(c, dish.id)
+        at = c.app.state.commerce.clock() + timedelta(hours=1)
+        (booked,) = payloads(await c.send(action=at_time(prompt, at)), "review_required")
 
-        refreshed = await c.send(
-            action={"kind": "refresh_review", "cart_id": prompt["cart"]["cart_id"]}
-        )
-        assert payloads(refreshed, "review_required")[0]["order_at"] == prompt["order_at"]
-
-        c.llm.then(REVIEW)
-        events = await c.send("order it now instead", read=ORDER | {"timing": "now"})
-        assert payloads(events, "review_required")[0]["order_at"] is None
+        (now,) = payloads(await c.send(action=at_time(booked, None)), "review_required")
+        assert now["order_at"] is None
 
 
-async def test_with_scheduling_off_a_later_order_is_refused_and_nothing_is_reviewed(
+async def test_with_scheduling_off_a_chosen_time_is_refused_and_nothing_is_reviewed(
     chat, owner_engine
 ):
     dish = await cheap(owner_engine)
     async with chat() as c:
-        _, read = later(c, hours=1)
-        c.llm.then(adds(dish.id), REVIEW, "Scheduling is not available.")
-        events = await c.send("order this in an hour", read=read)
+        prompt = await reviewed(c, dish.id)
+        at = c.app.state.commerce.clock() + timedelta(hours=1)
+        events = await c.send(action=at_time(prompt, at))
 
         assert payloads(events, "review_required") == []
-        assert told(c.llm.seen[-1])[-1]["error"]["details"]["reason"] == "scheduling_unavailable"
-        assert len((await c.cart())["items"]) == 1
+        (error,) = payloads(events, "error")
+        assert error["error"]["details"]["reason"] == "scheduling_unavailable"
+
+
+async def test_a_chosen_time_when_the_restaurant_is_closed_says_so(chat, owner_engine):
+    dish = await cheap(owner_engine)
+    async with chat() as c:
+        c.app.state.commerce.scheduling = True
+        prompt = await reviewed(c, dish.id)
+        at = c.app.state.commerce.clock() + timedelta(hours=14)  # 03:00 in India.
+        events = await c.send(action=at_time(prompt, at))
+
+        assert payloads(events, "review_required") == []
+        assert payloads(events, "error")[0]["error"]["code"] == "RESTAURANT_CLOSED"
+
+
+async def test_genie_sets_no_time_from_words_and_is_told_where_the_person_sets_it(
+    chat, owner_engine
+):
+    dish = await cheap(owner_engine)
+    async with chat() as c:
+        c.app.state.commerce.scheduling = True
+        c.llm.then(adds(dish.id), REVIEW)
+        events = await c.send("order this tomorrow at 8 pm", read=ORDER)
+
+        assert payloads(events, "review_required")[0]["order_at"] is None
+        assert "Order time" in c.llm.seen[0][0]["content"]
+        assert not any(m["content"].startswith("Now: ") for m in c.llm.read[0])
 
 
 async def test_the_answer_to_a_question_asked_by_code_is_read_with_what_came_before(chat):
     async with chat() as c:
-        c.app.state.commerce.scheduling = True
-        await c.send("kal 8 baje order karo", read=ORDER | {"timing": "unclear"})
-        _, read = later(c, hours=20)
-        c.llm.then("Which dish?")
-        events = await c.send("raat ko", read=read)
+        await c.send("no kiwi in my food", read={"unlisted_allergy": "kiwi"})
+        c.llm.then("Okay.")
+        await c.send("leave it", read={})
 
-        assert [m["content"] for m in c.llm.read[1][2:]] == [
-            "kal 8 baje order karo",
-            'I need the day and the time, for example "tomorrow 8 pm". When should I place it?',
-            "raat ko",
+        assert [m["content"] for m in c.llm.read[1][1:]] == [
+            "no kiwi in my food",
+            say("unknown_allergy", food="kiwi"),
+            "leave it",
         ]
-        assert payloads(events, "text_delta")[0]["text"].startswith("Noted: to be ordered on")
-
-
-async def test_a_time_when_the_restaurant_is_closed_asks_for_another_time(chat, owner_engine):
-    dish = await cheap(owner_engine)
-    async with chat() as c:
-        c.app.state.commerce.scheduling = True
-        _, read = later(c, hours=14)  # 03:00 in India.
-        c.llm.then(adds(dish.id), REVIEW, "It is closed then. Which other time?")
-        events = await c.send("order this at 3 am", read=read)
-
-        refused = told(c.llm.seen[-1])[-1]["error"]
-        assert refused["code"] == "RESTAURANT_CLOSED"
-        assert (
-            "another time" in refused["message"] and "Do not change the cart" in refused["message"]
-        )
-        assert payloads(events, "review_required") == []
 
 
 HINGLISH = ORDER | {"language": "hinglish"}
@@ -677,24 +671,22 @@ async def test_the_lines_written_by_code_follow_the_persons_language(chat, owner
         assert said.startswith("Note kar liya: sirf veg.")
         assert said.endswith(review_line(Cart.model_validate(prompt["cart"]), None, "hinglish"))
         assert payloads(events, "done") == [{"state": "completed", "language": "hinglish"}]
-        assert '"reply_language": "hinglish"' in c.llm.seen[0][1]["content"]
+        assert c.llm.seen[0][-1]["content"] == REPLY_IN["hinglish"]
 
         # A typed yes is never read by the model: the language of the conversation is kept.
         done = await c.send("haan", display_ref=prompt["display_ref"], step="review")
-        assert (
-            payloads(done, "text_delta")[-1]["text"] == "Aapka simulated order place ho gaya hai."
-        )
+        assert payloads(done, "text_delta")[-1]["text"] == "Aapka order place ho gaya hai."
         assert payloads(done, "done")[0]["language"] == "hinglish"
 
 
 async def test_a_message_too_short_to_tell_keeps_the_language_of_the_conversation(chat):
     async with chat() as c:
         c.llm.then("Kitne plate chahiye?")
-        await c.send("dosa chahiye", read={"language": "hi"})
+        await c.send("dosa chahiye", read={"language": "hinglish"})
         events = await c.send("xyz", read=ORDER | {"unlisted_allergy": "xyz"})
 
         assert payloads(events, "text_delta")[0]["text"] == (
-            '"xyz" मेरी एलर्जन सूची में नहीं है। आपका मतलब कौन सा है?'
+            '"xyz" meri allergen list mein nahi hai. Aapka matlab kaunsa hai?'
         )
 
 
@@ -734,3 +726,61 @@ async def test_an_order_that_also_asks_the_address_is_still_an_order(chat, owner
         events = await c.send("order this to my address", read=ORDER | {"asks_address": True})
 
         assert len(payloads(events, "review_required")) == 1
+
+
+async def test_asking_for_no_cap_is_answered_with_the_cap_and_the_turn_goes_on(chat):
+    async with chat() as c:
+        c.llm.then("Here are some dishes.")
+        events = await c.send("show biryani, no price cap", read={"lifts_budget": True})
+
+        said = [p["text"] for p in payloads(events, "text_delta")]
+        assert said[0] == say("cap_stays", amount="₹5,000")
+        assert "Here are some dishes." in "".join(said)
+        assert (await c.cart())["max_total_paise"] == 500_000
+
+
+async def test_a_search_brings_a_few_restaurants_and_the_model_cannot_ask_for_more(chat):
+    async with chat() as c:
+        c.llm.then([("search_restaurants", {"limit": 50})], "Here.")
+        await c.send("what is open?")
+
+        (found,) = told(c.llm.seen[-1])
+        assert len(found["restaurants"]) == SEARCH_RESULTS == 5
+        search = next(t for t in TOOL_DEFINITIONS if t["function"]["name"] == "search_restaurants")
+        assert "limit" not in search["function"]["parameters"]["properties"]
+
+
+async def test_the_model_is_told_last_which_language_to_answer_in(chat):
+    async with chat() as c:
+        c.llm.then("Kitne plate?", "How many plates?")
+        await c.send("dosa chahiye", read={"language": "hinglish"})
+        await c.send("order a dosa", read={"language": "en"})
+
+        first, second = (seen[-1] for seen in c.llm.seen)
+        assert first == {"role": "system", "content": REPLY_IN["hinglish"]}
+        assert second == {"role": "system", "content": REPLY_IN["en"]}
+
+
+async def test_what_a_button_did_is_in_the_history_of_the_next_message(chat, owner_engine):
+    dish = await cheap(owner_engine)
+    async with chat() as c:
+        c.llm.then(adds(dish.id), "Added. Shall I clear it instead?")
+        (changed,) = payloads(await c.send("order this dish for me", read=ORDER), "cart_updated")
+        cart = changed["cart"]
+
+        await c.send(
+            action={
+                "kind": "confirm_replacement",
+                "offer_ref": "rp_shown",
+                "cart_id": cart["cart_id"],
+                "expected_cart_version": cart["cart_version"],
+                "restaurant_id": dish.restaurant_id,
+            }
+        )
+        c.llm.then("Okay.")
+        await c.send("what is in my cart")
+
+        assert [m["content"] for m in c.llm.seen[-1][2:-2]][-2:] == [
+            "Added. Shall I clear it instead?",
+            "I cleared the cart. Tell me what to add.",
+        ]

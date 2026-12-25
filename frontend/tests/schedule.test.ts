@@ -30,7 +30,16 @@ function start() {
   const api = new Api(vi.fn());
   return { api, request: vi.spyOn(api, "request") };
 }
+// jsdom has no modal dialogs.
+HTMLDialogElement.prototype.showModal ??= () => {};
+HTMLDialogElement.prototype.close ??= () => {};
+const NOW = new Date("2026-12-25T05:00:00Z");
+function pick(...names: string[]) {
+  for (const name of names)
+    fireEvent.click(screen.getByRole("button", { name, exact: true } as never));
+}
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   vi.restoreAllMocks();
 });
@@ -47,7 +56,7 @@ it("says how to schedule when nothing is booked", async () => {
   request.mockResolvedValueOnce({ orders: [], next_cursor: null });
   render(createElement(Orders, { api, initialId: "", scheduled: true }));
   expect(await screen.findByText(/Nothing is scheduled/)).toBeTruthy();
-  expect(screen.getByText(/tomorrow at 8 pm/)).toBeTruthy();
+  expect(screen.getByText(/on the order review/)).toBeTruthy();
 });
 it("shows why a booking was not placed and offers only to cancel it", async () => {
   const { api, request } = start();
@@ -72,7 +81,10 @@ it("shows why a booking was not placed and offers only to cancel it", async () =
     screen.getByRole("button", { name: /Confirm cancellation/ }),
   ).toBeTruthy();
 });
-function review(order_at: string | null) {
+function review(
+  order_at: string | null,
+  schedule?: (at: string | null) => void,
+) {
   const r = {
     display_ref: "rv_1",
     step: "review",
@@ -97,6 +109,7 @@ function review(order_at: string | null) {
       approve: vi.fn(),
       decline: vi.fn(),
       edit: vi.fn(),
+      schedule,
     }),
   );
 }
@@ -115,4 +128,52 @@ it("leaves an immediate review as it was", () => {
   expect(
     screen.getByRole("button", { name: /^Confirm order · / }),
   ).toBeTruthy();
+});
+it("lets the person choose the order time in a dialog of the app", () => {
+  vi.useFakeTimers({ now: NOW });
+  const schedule = vi.fn();
+  review(null, schedule);
+  expect(screen.queryByRole("dialog", { hidden: true })).toBeNull();
+  pick("Schedule");
+  const set = screen.getByRole("button", { name: "Set time", hidden: true });
+  expect((set as HTMLButtonElement).disabled).toBe(true);
+  expect(document.querySelector("input[type=datetime-local]")).toBeNull();
+  for (const name of ["Tomorrow", "8", "30", "PM"])
+    fireEvent.click(screen.getByRole("button", { name, hidden: true }));
+  fireEvent.click(set);
+  const wanted = new Date(NOW);
+  wanted.setDate(wanted.getDate() + 1);
+  wanted.setHours(20, 30, 0, 0);
+  expect(schedule).toHaveBeenCalledWith(wanted.toISOString());
+  expect(
+    screen.queryByRole("button", { name: "Order now instead", hidden: true }),
+  ).toBeNull();
+});
+it("lets the person take the chosen time off again", () => {
+  const schedule = vi.fn();
+  review(at, schedule);
+  pick("Change time");
+  fireEvent.click(
+    screen.getByRole("button", { name: "Order now instead", hidden: true }),
+  );
+  expect(schedule).toHaveBeenCalledWith(null);
+});
+it("shows no schedule button where scheduling is off", () => {
+  review(null);
+  expect(screen.queryByRole("button", { name: "Schedule" })).toBeNull();
+});
+it("sends no time that is already past", () => {
+  vi.useFakeTimers({ now: NOW });
+  const schedule = vi.fn();
+  review(null, schedule);
+  pick("Schedule");
+  for (const name of ["Today", "12", "00", "AM"])
+    fireEvent.click(screen.getByRole("button", { name, hidden: true }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Set time", hidden: true }),
+  );
+  expect(schedule).not.toHaveBeenCalled();
+  expect(screen.getByRole("alert", { hidden: true }).textContent).toMatch(
+    /within 7 days/,
+  );
 });

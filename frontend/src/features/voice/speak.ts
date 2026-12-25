@@ -1,10 +1,8 @@
 import type { Api } from "@/lib/api";
 import type { Speech } from "@/lib/generated/contracts";
 
-// Genie's voice. A natural voice from the server where it is on; otherwise, and for
-// Hindi script, the browser's own voice, which is silent where no Indian voice exists.
+// Genie's voice: the server turns a reply into sound and the page plays it.
 const MUTED = "twiggy-muted";
-const supported = () => "speechSynthesis" in window;
 
 // Kept for this page even where the browser refuses storage.
 let quiet: boolean | undefined;
@@ -33,7 +31,6 @@ let turn = 0;
 
 export function hush() {
   turn++;
-  if (supported()) speechSynthesis.cancel();
   if (player) {
     player.pause();
     // Stops a reply that is still arriving.
@@ -41,39 +38,32 @@ export function hush() {
     player.load();
   }
 }
-// Phone browsers may refuse speech that starts long after a tap. Speaking nothing
+// Phone browsers allow sound only from a player a tap has started. Playing silence
 // inside the tap allows the reply later.
 export function unlockSpeech() {
-  if (supported()) {
-    speechSynthesis.getVoices();
-    speechSynthesis.speak(new SpeechSynthesisUtterance(""));
-  }
   try {
     player ??= new Audio();
     player.src =
       "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
     void player.play()?.catch(() => {});
   } catch {
-    // No sound element here: the browser's voice is used.
+    // No sound element here: replies stay silent.
   }
 }
-// `api` is set only when the server offers the natural voice. `language` is how the
-// person writes, as Genie read it.
-export function speak(text: string, api?: Api, language?: string | null) {
+// Reads a reply in Genie's voice. The one voice reads English and Hinglish, so the reply
+// goes to it as written, less the marks that are layout and not words.
+export function speak(text: string, api: Api) {
   const words = text
-    .replace(/₹\s*/g, "rupees ")
     .replace(/[*_#`]/g, "")
-    .trim();
+    .trim()
+    .slice(0, MOST);
   if (muted() || !words) return;
   hush();
-  // The natural voice cannot read Hindi script.
-  if (!api || language === "hi") return aloud(words);
   const mine = turn;
-  natural(api, words.slice(0, MOST), mine).catch(() => {
-    if (mine === turn && !api.signal.aborted) aloud(words);
-  });
+  // A reply that cannot be read stays on screen, silent.
+  play(api, words, mine).catch(() => {});
 }
-async function natural(api: Api, text: string, mine: number) {
+async function play(api: Api, text: string, mine: number) {
   // The words go up in a body. The address that comes back plays them once, and the
   // player starts as soon as the first sound arrives.
   const { speech_id } = await api.request<Speech>("/voice/speech", "POST", {
@@ -83,20 +73,4 @@ async function natural(api: Api, text: string, mine: number) {
   player ??= new Audio();
   player.src = "/api/voice/speech/" + speech_id;
   await player.play();
-}
-function aloud(words: string) {
-  if (!supported()) return;
-  // Roman Hinglish reads best with Indian English. Some devices write en_IN.
-  const voices = speechSynthesis.getVoices();
-  const voice = ["en-in", "hi-in"]
-    .map((lang) =>
-      voices.find((v) => v.lang.toLowerCase().replace("_", "-") === lang),
-    )
-    .find(Boolean);
-  if (!voice) return;
-  const utterance = new SpeechSynthesisUtterance(words);
-  utterance.voice = voice;
-  utterance.lang = voice.lang;
-  speechSynthesis.cancel();
-  speechSynthesis.speak(utterance);
 }

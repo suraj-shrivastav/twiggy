@@ -24,6 +24,22 @@ def dish_text(name: str) -> str:
     return _SIZE.sub("", name)
 
 
+HINTS = 50  # The speech provider advises 20 to 50 terms.
+
+
+async def city_dish_names(tx: AsyncConnection, city: str) -> list[str]:
+    """The dishes a person in this city can ask for, most offered first, sizes left out."""
+    found = await tx.execute(
+        text(
+            "SELECT d.name, count(DISTINCT r.id) AS offered FROM twiggy.dishes d "
+            "JOIN twiggy.restaurants r ON r.id = d.restaurant_id "
+            "WHERE r.city = :city AND r.active GROUP BY d.name ORDER BY offered DESC, d.name"
+        ),
+        {"city": city},
+    )
+    return list(dict.fromkeys(dish_text(row.name) for row in found))[:HINTS]
+
+
 class DishQuery:
     """Turns the asked words into a vector of the same kind as the stored dish vectors."""
 

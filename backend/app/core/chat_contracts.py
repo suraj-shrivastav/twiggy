@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import Field, RootModel, model_validator
+from pydantic import AwareDatetime, Field, RootModel, model_validator
 
 from app.core.contracts import (
     Cart,
@@ -24,6 +24,7 @@ Step = Literal["review", "high_value"]
 class ReviewAction(Strict):
     kind: Literal["review", "refresh_review"]
     cart_id: Id
+    order_at: AwareDatetime | None = None  # Chosen on the review: place the order then.
 
 
 class ApprovalAction(Strict):
@@ -132,7 +133,7 @@ class StreamError(Strict):
 class Done(Strict):
     state: Literal["completed", "failed"]
     # How the person writes, as Genie last read it. The app greets them the same way.
-    language: Literal["en", "hinglish", "hi"] | None = None
+    language: Literal["en", "hinglish"] | None = None
 
 
 class _Event(Strict):

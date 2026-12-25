@@ -6,14 +6,13 @@ the limits back so that a wrong reading is seen before anything is ordered.
 """
 
 from collections.abc import Awaitable, Callable
-from datetime import datetime
-from typing import Annotated, Any, Literal, Self
+from typing import Annotated, Any
 
-from pydantic import AwareDatetime, Field, ValidationError, field_validator, model_validator
+from pydantic import Field, ValidationError, field_validator
 
 from app.connectors.llm import Completion, LlmError, Message
 from app.core.contracts import Allergen, Constraints, Diet, Strict, Term
-from app.genie.replies import INDIA, LANGUAGES, Language
+from app.genie.replies import LANGUAGES, Language
 
 Ask = Callable[[list[Message], list[dict[str, Any]], dict[str, Any]], Awaitable[Completion]]
 
@@ -30,10 +29,9 @@ class Reading(Strict):
     diet: Diet | None = None
     budget_rupees: Annotated[float, Field(gt=0, le=1_000_000)] | None = None
     budget_exclusive: bool = False
+    lifts_budget: bool = False
     max_eta_minutes: Annotated[int, Field(ge=1, le=1440)] | None = None
     portions: Annotated[int, Field(ge=1, le=99)] | None = None
-    timing: Literal["now", "later", "unclear"] | None = None
-    order_at: AwareDatetime | None = None
     language: Language | None = None
     asks_address: bool = False
     wants_forget: bool = False
@@ -49,15 +47,6 @@ class Reading(Strict):
             return said
         fit = [x for x in said if isinstance(x, str) and 0 < len(x.strip()) <= 40]
         return fit[:TASTES]
-
-    @model_validator(mode="after")
-    def a_later_order_needs_its_time(self) -> Self:
-        """A time is never guessed: "later" without one is unclear, and is asked about."""
-        if self.timing == "later" and self.order_at is None:
-            self.timing = "unclear"
-        if self.timing != "later":
-            self.order_at = None
-        return self
 
     def limits(self) -> Constraints:
         return Constraints(
@@ -107,19 +96,15 @@ any script. Never answer the person.
 - diet: only when the person states a diet for this order.
 - budget_rupees: the most the whole order may cost, as a number in rupees. Words count:
   "three hundred" and "तीन सौ" are 300. The price of one dish is not a budget.
+- lifts_budget: true when the person asks for no price limit, or a higher one, and names
+  no amount ("no price cap", "budget ki tension nahi"). With an amount, use budget_rupees.
 - budget_exclusive: true for "under", "below", "less than", "se kam". False for "within",
   "up to", "at most", "tak", "ke andar".
+- language: how the person wrote this message. "en": English. "hinglish": Hindi or
+  Hinglish, in Roman letters or in Devanagari. Say it for every message, except one of a
+  word or two that could be either ("ok", "dosa").
 - max_eta_minutes: the longest delivery time the person accepts.
-- portions: how many portions, plates or people the order is for, when one number is stated.
-- timing: "later" when the person asks for the order to be placed at a later time and both
-  the day and the hour are clear. "unclear" when they ask for a later time but the day, the
-  hour, or morning against evening is not stated ("kal 8 baje", "schedule it for 9",
-  "later"). "now" when they ask to order at once instead of at a time set before. Leave it
-  out when the message says nothing about when. "In 30 minutes" as a limit on delivery time
-  is max_eta_minutes, not timing.
-- order_at: only with timing "later": that moment as ISO 8601 with the offset +05:30,
-  worked out from the "Now" line. "kal" with "raat", "shaam", "subah" or a meal means
-  tomorrow. "30 minute baad" means 30 minutes after now. Never guess a missing part."""
+- portions: how many portions, plates or people the order is for, when one number is stated."""
 
 _ALLERGENS = [a.value for a in Allergen]
 _TASTES = {
@@ -145,10 +130,9 @@ READ_TOOL: dict[str, Any] = {
                 "diet": {"type": "string", "enum": [d.value for d in Diet]},
                 "budget_rupees": {"type": "number"},
                 "budget_exclusive": {"type": "boolean"},
+                "lifts_budget": {"type": "boolean"},
                 "max_eta_minutes": {"type": "integer"},
                 "portions": {"type": "integer"},
-                "timing": {"type": "string", "enum": ["now", "later", "unclear"]},
-                "order_at": {"type": "string"},
                 "language": {"type": "string", "enum": list(LANGUAGES)},
                 "asks_address": {"type": "boolean"},
                 "wants_forget": {"type": "boolean"},
@@ -167,16 +151,11 @@ async def read(
     ask: Ask,
     words: str,
     asked: str | None,
-    now: datetime | None = None,
     said_before: str | None = None,
 ) -> Reading:
     """One reading of the message. An answer that does not fit the fields is asked again
     once. After that the turn fails: no limit is ever assumed."""
     messages: list[Message] = [{"role": "system", "content": SYSTEM}]
-    if now is not None:  # So that "tomorrow at 8" can be worked out.
-        local = now.astimezone(INDIA)
-        stamp = f"{local:%A} {local.day} {local:%B %Y}, {local:%H:%M}"
-        messages.append({"role": "system", "content": f"Now: {stamp}, Asia/Kolkata (+05:30)."})
     if asked:  # With what the person said before it, so a short answer completes the request.
         if said_before:
             messages.append({"role": "user", "content": said_before})

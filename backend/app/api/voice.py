@@ -1,5 +1,6 @@
 """Turns one short recording into text, and one reply into sound. Nothing is stored."""
 
+import asyncio
 import uuid
 from collections import deque
 from collections.abc import AsyncIterator
@@ -67,13 +68,26 @@ async def transcribe(request: Request, session: WritingSession) -> Transcript:
     if not content_type.startswith("audio/"):
         raise DomainError(ErrorCode.INVALID_ARGUMENT, fields=["content-type"])
     _count(state.voice_calls[session.principal.actor_id], monotonic())
-    audio = await _audio(request)
+    audio, hints = await asyncio.gather(_audio(request), _hints(request, session))
     try:
-        text = await state.transcriber.transcribe(audio, content_type)
+        text = await state.transcriber.transcribe(audio, content_type, hints)
     except SpeechError as error:
         event("transcription_failed")
         raise DomainError(ErrorCode.TEMPORARILY_UNAVAILABLE) from error
     return Transcript(text=text[:4096])
+
+
+async def _hints(request: Request, session: WritingSession) -> list[str]:
+    """Dish names of the person's city, so the listener hears food words right. Without
+    them the recording is still read."""
+    commerce = request.app.state.commerce
+    if commerce is None:
+        return []
+    try:
+        return list(await commerce.spoken_hints(session.principal))
+    except Exception as error:
+        event("speech_hints_failed", reason=type(error).__name__)
+        return []
 
 
 SPEECH_PATH = "/api/voice/speech"
@@ -122,8 +136,8 @@ async def say(body: Said, request: Request, session: WritingSession) -> Speech:
     },
 )
 async def play(speech_id: str, request: Request, session: Session) -> StreamingResponse:
-    """The sound of one reply, sent on as the provider makes it. The browser falls back to its
-    own voice on any error."""
+    """The sound of one reply, sent on as the provider makes it. On any error the reply
+    stays on screen, unread."""
     speaker = _speaker(request)
     waiting = request.app.state.speech_waiting
     actor, text, until = waiting.get(speech_id, (None, "", 0.0))

@@ -494,6 +494,33 @@ it("saves preferences in place and reads only the cart again", async () => {
   expect(
     request.mock.calls
       .map((c) => (c[1] ?? "GET") + " " + c[0])
-      .filter((c) => !c.includes("/menu")),
+      // The navbar's order marks are read on their own clock.
+      .filter((c) => !c.includes("/menu") && !c.includes("/orders")),
   ).toEqual(["PUT /profile", "GET /cart"]);
+});
+
+it("starts a schedule from the schedules dialog: the chat with an empty cart", async () => {
+  HTMLDialogElement.prototype.showModal ??= () => {};
+  HTMLDialogElement.prototype.close ??= () => {};
+  vi.spyOn(Api.prototype, "session").mockResolvedValue(session);
+  vi.spyOn(Api.prototype, "request").mockImplementation(async (path) =>
+    path === "/profile"
+      ? profile
+      : String(path).startsWith("/orders")
+        ? { orders: [], next_cursor: null }
+        : { ...cart, items: [] },
+  );
+  render(createElement(Page));
+  fireEvent.click(await screen.findByRole("button", { name: "Schedules" }));
+  expect(await screen.findByText(/Nothing is scheduled/)).toBeTruthy();
+  expect(
+    screen.queryByRole("button", { name: /Refresh/, hidden: true }),
+  ).toBeNull();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Schedule an order", hidden: true }),
+  );
+  await waitFor(() =>
+    expect(document.activeElement).toBe(screen.getByLabelText("Message Genie")),
+  );
+  expect(screen.queryByText(/Nothing is scheduled/)).toBeNull();
 });

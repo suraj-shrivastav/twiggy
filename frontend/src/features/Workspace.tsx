@@ -1,7 +1,8 @@
 import { Orders } from "./orders/Orders";
+import { useOrderSignals } from "./orders/signals";
 import { Conversation } from "./chat/Conversation";
 import { Composer } from "./chat/Composer";
-import { useRef, useState, useEffect } from "react";
+import { useCallback, useRef, useState, useEffect } from "react";
 import {
   BookOpen,
   CalendarClock,
@@ -24,7 +25,6 @@ import { Button } from "@/components/ui/button";
 import { inr } from "@/lib/money";
 import { CartPanel } from "./cart/CartPanel";
 import { useCart } from "./cart/useCart";
-import { useGreeting } from "./chat/greeting";
 import { add, swap, update } from "./cart/state";
 import { Results } from "./catalogue/Results";
 
@@ -36,6 +36,7 @@ export function Workspace({
   initialCart,
   voice,
   speech,
+  scheduling,
   memory,
 }: {
   api: Api;
@@ -45,6 +46,7 @@ export function Workspace({
   initialCart?: Promise<Cart>;
   voice?: boolean;
   speech?: boolean;
+  scheduling?: boolean;
   memory?: boolean;
 }) {
   const {
@@ -61,13 +63,17 @@ export function Workspace({
   } = useCart(api, initialCart);
   const reviewControl = useRef<() => void>(null);
   const [locked, lock] = useState(false);
-  const greeting = useGreeting();
   const [browse, setBrowse] = useState(false);
   const disabled = syncing || locked;
   const [orders, setOrders] = useState<string | null>(() =>
     new URL(location.href).searchParams.get("order"),
   );
+  // Counted again when an order changes here and when the orders are closed.
+  const [changes, setChanges] = useState(0);
+  const changed = useCallback(() => setChanges((n) => n + 1), []);
+  const { arriving, booked } = useOrderSignals(api, changes);
   function closeOrders() {
+    changed();
     const url = new URL(location.href);
     url.searchParams.delete("order");
     history.replaceState(null, "", url);
@@ -187,6 +193,17 @@ export function Workspace({
             >
               <ShoppingBag />
               <span>Orders</span>
+              {arriving > 0 && (
+                <i
+                  className="live"
+                  role="status"
+                  aria-label={
+                    arriving === 1
+                      ? "1 order arriving"
+                      : arriving + " orders arriving"
+                  }
+                />
+              )}
             </Button>
             <Button
               variant="outline"
@@ -196,6 +213,18 @@ export function Workspace({
             >
               <CalendarClock />
               <span>Schedules</span>
+              {booked > 0 && (
+                <b
+                  className="count"
+                  aria-label={
+                    booked === 1
+                      ? "1 scheduled order"
+                      : booked + " scheduled orders"
+                  }
+                >
+                  {booked}
+                </b>
+              )}
             </Button>
           </div>
           <Button
@@ -237,13 +266,16 @@ export function Workspace({
           reviewControl={reviewControl}
           voice={voice}
           speech={speech}
+          scheduling={scheduling}
+          ordered={changed}
+          track={setOrders}
           memory={memory}
         />
       )}
       {!cart && (
         <>
           <div className="scroll stack">
-            <h1>{greeting.title}</h1>
+            <h1>What are you craving today?</h1>
           </div>
           <Composer send={() => {}} disabled starters />
         </>
@@ -287,6 +319,25 @@ export function Workspace({
             setSchedule(false);
           }}
         >
+          <Button
+            disabled={disabled}
+            onClick={() => {
+              closeOrders();
+              setSchedule(false);
+              // With dishes in the cart the next step is its review, where the time is
+              // set. With none, it is telling Genie what to order.
+              if (cart?.items.length) reviewControl.current?.();
+              else
+                setTimeout(() =>
+                  document
+                    .querySelector<HTMLElement>('[aria-label="Message Genie"]')
+                    ?.focus(),
+                );
+            }}
+          >
+            <CalendarClock />
+            {cart?.items.length ? "Schedule this cart" : "Schedule an order"}
+          </Button>
           <Orders api={api} initialId="" scheduled />
         </Sheet>
       )}

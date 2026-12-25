@@ -136,17 +136,20 @@ function History({
           ? "Each order is placed at its time only if nothing you approved has changed."
           : "Simulated orders · Newest first"}
       </p>
-      <Button variant="outline" disabled={busy} onClick={() => load()}>
-        {scheduled ? "Refresh schedule" : "Refresh orders"}
-      </Button>
+      {/* Bookings change only by the person's own action, and are read on opening. */}
+      {!scheduled && (
+        <Button variant="outline" disabled={busy} onClick={() => load()}>
+          Refresh orders
+        </Button>
+      )}
       {busy && <p role="status">Checking orders…</p>}
       {error && <p role="alert">{error}</p>}
       {!busy &&
         page?.orders.length === 0 &&
         (scheduled ? (
           <p>
-            Nothing is scheduled. Ask Genie, for example: “order masala dosa
-            tomorrow at 8 pm”.
+            Nothing is scheduled. To schedule an order, press “Schedule” on the
+            order review.
           </p>
         ) : (
           <p>No orders yet.</p>
