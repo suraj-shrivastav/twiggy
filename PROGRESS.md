@@ -1620,3 +1620,41 @@ So no code was changed for speed, and there is no before-and-after to report. Wh
 Checks: backend 768 tests, eval tests 22, ruff, ruff format, mypy. Not verified: the hosted app.
 
 Phase-end review of the diff against the plan and DevSTD: timing is one context manager (`_span`) used in five places and one method that writes the event; `run` is split so that the event is written for a failed turn too; no existing test changed.
+
+### Phase I: group orders from a shared link · on hold
+
+**On hold by the owner's word of 25 December 2026.** No branch, no commit and no code exists for it. A plan was drafted by a second agent before the hold (673 lines: the guest access table for every table, migration 0007, `commerce/shared.py`, the MCP tools and web routes, the web, Genie, the privacy proof, and 14 open questions for the owner, each with a default). The draft is not in the repository. It sits in the session's temporary folder and may be lost; it can be written again from the scope in the extras plan.
+
+### Where the plan stands · 25 December 2026
+
+| Phase | Branch (each cut from the one above it) | State |
+| --- | --- | --- |
+| 0 | `fix/spend-guard` | Done |
+| E | `docs/eval-record` | Done |
+| A | `test/trap-suite` | Done |
+| B | `feat/ask-or-act` | Done |
+| D | `feat/swap-by-attribute` | Done |
+| C | `feat/refusal-reasons` | Done. C2 (a true "cheapest") is the owner's choice and was not built |
+| F | `feat/live-tracking` | F1 and F2 built and checked. The browser check with a test order and F3 (the host) wait for the owner |
+| G | `feat/contextual-suggestions` | Done, behind a switch that must stay off until the two Open-Meteo conditions are met |
+| H | `perf/turn-time` | H1 done. H2 closed with no change: no candidate reached the plan's threshold |
+| I | none | On hold |
+
+Nothing was pushed, no pull request was opened and nothing was merged. The hosted database and the deployed app were not touched.
+
+**Waiting for the owner:**
+
+1. Set `LLM_INPUT_USD_PER_MTOK=0.15` and `LLM_OUTPUT_USD_PER_MTOK=0.60` on the host, or the spend guard there counts every call at the fallback price.
+2. Run `evals/mcp_traps.py` against the deployed app (Phase A).
+3. Decide whether a refused cart update over MCP should still save the new exclusion it carried (Phase A).
+4. Give the word for one simulated test order, for the browser check of the live order card (Phase F2).
+5. Deploy with `ENABLE_LIVE_TRACKING=true`, then hold one stream open for six minutes on the host (Phase F3). Until then the stream is unverified on the host.
+6. Open-Meteo: its free API is for non-commercial use only, and its data must be credited with a link on the page. Decide on the paid plan or another provider, and add the link, before `ENABLE_CONTEXTUAL_SUGGESTIONS` goes on (Phase G).
+7. Confirm that, with that switch on, a request for ideas is answered and no longer asked back (Phase G2).
+8. Phase I: lift the hold, read the plan and answer its questions, or drop the phase.
+
+**One unstable frontend test, not explained.** `tests/chat.test.ts`, "shows in the chat why a quiet reading failed", is an older test that this work did not touch. On this last branch (frontend run through a link to another worktree's `node_modules`) it failed in 3 of 5 runs of the unit tests; the other 199 passed every time. On `feat/live-tracking` it passed in 11 of 11 runs and on `main` in 8 of 8. It reads the chat's state right after the alert appears, without waiting, so a timing race is likely, but the cause was not established. The frontend files of this branch differ from `feat/live-tracking` only in the generated weather types.
+
+**Final checks on `perf/turn-time`:** backend 768 tests, eval tests 22, ruff, ruff format, mypy, frontend lint, typecheck and build: all pass. Frontend unit tests: 200 of 200 in 2 runs, 199 of 200 in 3 (the test above). Playwright was run on `feat/live-tracking` (10 passed), not again here.
+
+**Model spend for the whole plan:** about US$1.00 of the US$10 allowed.
