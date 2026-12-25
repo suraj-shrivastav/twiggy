@@ -127,6 +127,10 @@ class Database:
             max_overflow=0,
             pool_use_lifo=True,
             hide_parameters=True,
+            # A batch is prepared by the driver's own cache, which by default drops a
+            # statement 300 s after preparing it. 0 keeps it for the connection's life,
+            # as single statements are kept.
+            connect_args={"max_cached_statement_lifetime": 0},
         )
         _ping_after_idle(self.engine.sync_engine)
         # Credentials are read on every request. These connections hold the identity role,

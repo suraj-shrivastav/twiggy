@@ -169,3 +169,12 @@ async def test_an_idle_connection_that_still_works_is_kept(own, monkeypatch):
         async with own.transaction(Role.ACTOR) as tx:
             assert (await tx.execute(PID)).scalar_one() in opened
         assert (await own.identity_row("SELECT current_user AS role", {})).role == "twiggy_identity"
+
+
+async def test_a_batch_statement_is_kept_for_the_life_of_its_connection(db):
+    # The driver's own cache prepares a batch. By default it drops a statement 300 s after
+    # preparing it, and the next batch pays to prepare it again. The driver offers no
+    # public reading of the setting.
+    async with db.engine.connect() as connection:
+        driver = (await connection.get_raw_connection()).driver_connection
+        assert driver._stmt_cache.get_max_lifetime() == 0  # 0 is no limit.
