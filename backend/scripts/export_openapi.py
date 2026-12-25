@@ -36,7 +36,7 @@ def build() -> dict[str, Any]:
     schema = create_app(Settings(_env_file=None)).openapi()
     models: list[type[BaseModel]] = [m for pair in contracts.TOOL_SCHEMAS.values() for m in pair]
     models += [chat_contracts.TurnRequest, chat_contracts.StreamEvent, chat_contracts.TurnStatus]
-    models += list(chat_contracts.EVENT_PAYLOADS.values())
+    models += [*chat_contracts.EVENT_PAYLOADS.values(), contracts.OrderSnapshot]
     unique = list(dict.fromkeys(models))
     _, defs = models_json_schema(
         [(m, "validation") for m in unique], ref_template="#/components/schemas/{model}"

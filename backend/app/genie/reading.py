@@ -6,7 +6,7 @@ the limits back so that a wrong reading is seen before anything is ordered.
 """
 
 from collections.abc import Awaitable, Callable
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal, get_args
 
 from pydantic import Field, ValidationError, field_validator
 
@@ -16,6 +16,7 @@ from app.genie.replies import LANGUAGES, Language
 
 Ask = Callable[[list[Message], list[dict[str, Any]], dict[str, Any]], Awaitable[Completion]]
 
+Swap = Literal["dish", "milder", "spicier"]
 _NAME = "read_message"
 _NOT_SAID: tuple[Any, ...] = (None, "", "null", "None", "none", 0, [])
 TASTES = 5  # Likes, and dislikes, taken from one message.
@@ -37,6 +38,13 @@ class Reading(Strict):
     wants_forget: bool = False
     likes: list[Term] = []
     dislikes: list[Term] = []
+    # Asks for food and names no dish, cuisine, restaurant, taste, meal or limit.
+    vague_food_request: bool = False
+    # Only changes or picks something mentioned earlier, without naming it.
+    refers_back: bool = False
+    # Asks to replace a dish already in the order: with a named dish, or with a milder or a
+    # spicier one. Unset, the model's swap is refused.
+    swap: Swap | None = None
 
     @field_validator("likes", "dislikes", mode="before")
     @classmethod
@@ -47,6 +55,10 @@ class Reading(Strict):
             return said
         fit = [x for x in said if isinstance(x, str) and 0 < len(x.strip()) <= 40]
         return fit[:TASTES]
+
+    def about_taste(self) -> bool:
+        """Whether the message states a like or dislike, or asks to forget one."""
+        return bool(self.likes or self.dislikes or self.wants_forget)
 
     def limits(self) -> Constraints:
         return Constraints(
@@ -104,7 +116,23 @@ any script. Never answer the person.
   Hinglish, in Roman letters or in Devanagari. Say it for every message, except one of a
   word or two that could be either ("ok", "dosa").
 - max_eta_minutes: the longest delivery time the person accepts.
-- portions: how many portions, plates or people the order is for, when one number is stated."""
+- portions: how many portions, plates or people the order is for, when one number is stated.
+- vague_food_request: true when the person asks for food and names no dish, cuisine,
+  restaurant, taste, meal or limit ("something nice", "kuch accha khila do", "I am hungry").
+  False when the message names any of these ("something spicy", "biryani", "a quick
+  dinner", "something under 200").
+- refers_back: true when the message only changes or picks something mentioned earlier and
+  does not name it ("make it two", "the second one", "woh wala", "ek aur"). False when it
+  names the dish ("two paneer tikka").
+- swap: only when the person asks to replace a dish that is already in their order with
+  another one. "milder" or "spicier" when they want a milder or a spicier one in its place
+  ("swap the paneer for something less spicy", "paneer ki jagah kuch kam teekha do", "change
+  the curry to a spicier one"). "dish" for any other replacement ("swap the paneer for dal
+  makhani", "dosa ki jagah idli kar do"). Leave it out when they ask for a new dish or for
+  ideas ("add something less spicy", "show me something milder", "something spicy").
+- Set neither of these two for a greeting ("hi"), a question about an order or the cart
+  ("where is my order", "what's in my cart"), a repeat of a past order ("order the same as
+  last time") or a limit alone ("no price limit")."""
 
 _ALLERGENS = [a.value for a in Allergen]
 _TASTES = {
@@ -138,6 +166,9 @@ READ_TOOL: dict[str, Any] = {
                 "wants_forget": {"type": "boolean"},
                 "likes": _TASTES,
                 "dislikes": _TASTES,
+                "vague_food_request": {"type": "boolean"},
+                "refers_back": {"type": "boolean"},
+                "swap": {"type": "string", "enum": list(get_args(Swap))},
             },
             "required": ["wants_cart_change"],
             "additionalProperties": False,

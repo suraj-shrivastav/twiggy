@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { createElement } from "react";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -11,11 +12,15 @@ import { afterEach, expect, it, vi } from "vitest";
 import { Api } from "../src/lib/api";
 import { Receipt } from "../src/features/checkout/Receipt";
 import { useOrderSignals } from "../src/features/orders/signals";
+import type { OrderFeed } from "../src/features/orders/useOrderFeed";
 import type { Order } from "../src/lib/generated/contracts";
 import detail from "../../backend/tests/commerce/fixtures/track_order.json";
 
 const placed = { ...detail.order, status: "PLACED" } as unknown as Order;
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 it("says the order is placed with its dishes, arrival time and cost", () => {
   const track = vi.fn();
   render(createElement(Receipt, { order: placed, name: "Dosa House", track }));
@@ -67,4 +72,121 @@ it("counts the orders on their way and the bookings that wait", async () => {
   await waitFor(() =>
     expect(screen.getByText("2 arriving, 1 booked")).toBeTruthy(),
   );
+});
+
+const at = "2026-12-22T12:20:00Z"; // 5:50 pm in India.
+const feed = (status: string, live = true): OrderFeed => ({
+  snapshots: new Map([
+    [
+      placed.order_id,
+      { order: { ...placed, status } as Order, verified_at: at },
+    ],
+  ]),
+  live,
+  take: vi.fn(),
+});
+it.each([
+  ["ACCEPTED", "Accepted"],
+  ["PREPARING", "Preparing"],
+  ["OUT_FOR_DELIVERY", "Out for delivery"],
+  ["DELIVERED", "Delivered"],
+])(
+  "shows the feed's newest state of its order, %s, and when it was checked",
+  (status, label) => {
+    render(
+      createElement(Receipt, {
+        order: placed,
+        track: vi.fn(),
+        feed: feed(status),
+      }),
+    );
+    expect(screen.getByRole("heading", { name: label })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Order placed" })).toBeNull();
+    expect(screen.getByText("Checked 5:50 pm")).toBeTruthy();
+  },
+);
+it("no longer says that a delivered order is arriving", () => {
+  render(
+    createElement(Receipt, {
+      order: placed,
+      track: vi.fn(),
+      feed: feed("DELIVERED"),
+    }),
+  );
+  expect(screen.queryByText(/Arriving/)).toBeNull();
+});
+it("says in words that a card is not live, with the time it was last checked", () => {
+  render(
+    createElement(Receipt, {
+      order: placed,
+      track: vi.fn(),
+      feed: feed("PREPARING", false),
+    }),
+  );
+  expect(screen.getByRole("heading", { name: "Preparing" })).toBeTruthy();
+  expect(screen.getByText("Not live · checked 5:50 pm")).toBeTruthy();
+});
+it("shows the order as it was given while the feed has nothing of it", () => {
+  const other = { ...feed("DELIVERED"), snapshots: new Map() };
+  render(
+    createElement(Receipt, { order: placed, track: vi.fn(), feed: other }),
+  );
+  expect(screen.getByRole("heading", { name: "Order placed" })).toBeTruthy();
+  expect(screen.queryByText(/checked/i)).toBeNull();
+});
+
+const statuses = (...status: string[]) =>
+  status.map((s, n) => ({ order_id: String(n), status: s })) as Order[];
+function Marks({ api, orders }: { api: Api; orders?: Order[] }) {
+  const { arriving, booked } = useOrderSignals(api, 0, orders);
+  return createElement("p", null, `${arriving} arriving, ${booked} booked`);
+}
+const lists = (path: unknown) =>
+  String(path).split("?")[0] === "/orders" ? { orders: [] } : undefined;
+it("takes the navbar's marks from the feed's orders after its first read, and reads no more", async () => {
+  vi.useFakeTimers();
+  const api = new Api(vi.fn());
+  const request = vi
+    .spyOn(api, "request")
+    .mockImplementation(async (p) => lists(p));
+  const orders = statuses("ACCEPTED", "SCHEDULED", "DELIVERED", "CANCELLED");
+  render(createElement(Marks, { api, orders }));
+  await act(async () => {});
+  expect(screen.getByText("1 arriving, 1 booked")).toBeTruthy();
+  expect(request).toHaveBeenCalledTimes(2);
+  await act(async () => vi.advanceTimersByTime(60_000));
+  expect(request).toHaveBeenCalledTimes(2);
+});
+it("reads the orders itself while the feed is away, and stops when it is back", async () => {
+  vi.useFakeTimers();
+  const api = new Api(vi.fn());
+  const request = vi
+    .spyOn(api, "request")
+    .mockImplementation(async (p) => lists(p));
+  const orders = statuses("ACCEPTED", "SCHEDULED");
+  const page = (fed?: Order[]) => createElement(Marks, { api, orders: fed });
+  const { rerender } = render(page(orders));
+  await act(async () => {});
+  expect(screen.getByText("1 arriving, 1 booked")).toBeTruthy();
+  let arrive!: (page: unknown) => void;
+  request.mockClear();
+  request.mockImplementation(async (path) =>
+    path === "/orders"
+      ? new Promise((resolve) => (arrive = resolve))
+      : lists(path),
+  );
+  rerender(page());
+  await act(async () => {});
+  // The read is on its way: the feed's marks stay until it answers.
+  expect(request).toHaveBeenCalledWith("/orders");
+  expect(screen.getByText("1 arriving, 1 booked")).toBeTruthy();
+  await act(async () => arrive({ orders: statuses("PREPARING", "PLACED") }));
+  expect(screen.getByText("2 arriving, 0 booked")).toBeTruthy();
+  await act(async () => vi.advanceTimersByTime(30_000));
+  expect(request.mock.calls.filter(([p]) => p === "/orders")).toHaveLength(2);
+  rerender(page(statuses("OUT_FOR_DELIVERY")));
+  expect(screen.getByText("1 arriving, 0 booked")).toBeTruthy();
+  request.mockClear();
+  await act(async () => vi.advanceTimersByTime(60_000));
+  expect(request).not.toHaveBeenCalled();
 });

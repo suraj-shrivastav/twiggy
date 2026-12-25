@@ -52,11 +52,18 @@ class Settings(BaseSettings):
     sim_preparing_minutes: int = Field(default=5, ge=0)
     sim_out_for_delivery_minutes: int = Field(default=10, ge=0)
     sim_delivered_minutes: int = Field(default=16, ge=0)
+    live_tracking_interval_seconds: float = Field(default=300, gt=0)
 
     llm_base_url: str | None = None
     llm_api_key: SecretStr | None = None
     llm_model: str | None = None
     llm_reasoning_effort: str | None = None
+    # The provider's list prices, in US$ per million tokens. They price a call whose cost
+    # the provider does not report. Without both, such a call counts as a fixed guess.
+    llm_input_usd_per_mtok: float | None = Field(default=None, ge=0)
+    llm_output_usd_per_mtok: float | None = Field(default=None, ge=0)
+    # Chat stops for this process once its model calls have cost this much.
+    llm_spend_cap_usd: float = Field(default=5.0, gt=0)
     embedding_provider: str | None = None
     embedding_base_url: str | None = None
     embedding_api_key: SecretStr | None = None
@@ -71,7 +78,13 @@ class Settings(BaseSettings):
     stt_language: str = "hi"
     enable_voice: bool = False
     enable_meal_scheduling: bool = False
+    enable_live_tracking: bool = False
     enable_preference_memory: bool = False
+    # True lets Genie suggest by the meal time and by the weather in the person's city.
+    enable_contextual_suggestions: bool = False
+    # Open-Meteo's forecast endpoint. It takes no key, and its free service is for
+    # non-commercial use only.
+    open_meteo_base_url: str = "https://api.open-meteo.com/v1/forecast"
     tts_base_url: str | None = None
     tts_api_key: SecretStr | None = None
     # The model names the voice too, for example flux-anjali-hi.
@@ -103,6 +116,9 @@ class Settings(BaseSettings):
                 raise ValueError(f"{name} has a key but is missing {', '.join(absent)}")
             if not getattr(self, f"{name}_base_url").startswith("https://"):
                 raise ValueError(f"{name}_base_url must use https")
+        weather_url = self.open_meteo_base_url
+        if self.enable_contextual_suggestions and not weather_url.startswith("https://"):
+            raise ValueError("open_meteo_base_url must use https")
         return self
 
     @field_validator("database_url")

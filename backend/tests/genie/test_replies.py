@@ -2,11 +2,13 @@
 
 import string
 from datetime import datetime, timedelta, timezone
+from typing import get_args
 
 import pytest
 
-from app.core.contracts import Cart, Constraints
-from app.genie.replies import LANGUAGES, LINES, noted_line, review_line, say
+from app.connectors.weather import Condition
+from app.core.contracts import Cart, Constraints, Meal
+from app.genie.replies import LANGUAGES, LINES, celsius, noted_line, review_line, say
 
 IST = timezone(timedelta(hours=5, minutes=30))
 AT = datetime(2026, 12, 25, 20, 0, tzinfo=IST)
@@ -53,7 +55,7 @@ def test_every_line_exists_in_each_language_with_the_same_values(key) -> None:
 
 def test_a_question_stays_a_question_in_each_language() -> None:
     # The answer to a question asked by code is read together with what came before.
-    for key in ("unknown_allergy",):
+    for key in ("unknown_allergy", "ask_what", "ask_which"):
         assert all(say(key, language, food="x").endswith("?") for language in LANGUAGES)
 
 
@@ -120,3 +122,25 @@ def test_what_is_remembered_is_said_back_in_the_persons_language() -> None:
     assert noted_line(Constraints(), None, "hinglish", dislikes=["mushroom"]) == (
         "Note kar liya: yaad rahega ki aapko mushroom pasand nahi."
     )
+
+
+def test_a_card_can_say_every_weather_condition_and_every_meal_time() -> None:
+    weather = {"city": "Pune", "temperature": celsius(22.4)}
+    assert say("why_weather_rain", **weather) == "Raining in Pune, 22°C."
+    assert say("why_weather_hot", "hinglish", **weather) == "Pune mein garmi hai, 22°C."
+    for language in LANGUAGES:
+        said = [say(f"why_weather_{c}", language, **weather) for c in get_args(Condition)]
+        assert len(set(said)) == 7 and all("Pune" in line and "22°C" in line for line in said)
+        assert len({say("why_time", language, meal=meal.value) for meal in Meal}) == len(Meal)
+    assert say("why_time", meal="breakfast") == "It is breakfast time."
+    assert say("why_time", "hinglish", meal="snack") == "Abhi snack ka time hai."
+
+
+def test_a_temperature_is_said_in_whole_degrees() -> None:
+    assert [celsius(t) for t in (22.4, 22.6, 30.0, -0.4, -3.5)] == [
+        "22°C",
+        "23°C",
+        "30°C",
+        "0°C",
+        "-4°C",
+    ]

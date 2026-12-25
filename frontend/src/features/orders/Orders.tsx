@@ -12,7 +12,7 @@ import { inr } from "@/lib/money";
 import { keep, recall } from "@/lib/keep";
 import { reportOrder } from "../mascot";
 
-const labels: Record<OrderStatus, string> = {
+export const labels: Record<OrderStatus, string> = {
   PLACED: "Placed",
   ACCEPTED: "Accepted",
   PREPARING: "Preparing",

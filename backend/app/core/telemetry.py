@@ -59,6 +59,11 @@ def event(name: str, **fields: Any) -> None:
     log.info(name, extra={"fields": fields})
 
 
+def warning(name: str, **fields: Any) -> None:
+    """Something the operator should put right. The app goes on."""
+    log.warning(name, extra={"fields": fields})
+
+
 class TraceMiddleware:
     """Pure ASGI so that streaming responses are never buffered."""
 

@@ -22,6 +22,7 @@ from app.core.errors import DomainError
 
 CANCELLABLE = (OrderStatus.PLACED, OrderStatus.ACCEPTED)
 BOOKED = (OrderStatus.SCHEDULED, OrderStatus.ACTION_REQUIRED)
+ENDED = (OrderStatus.DELIVERED, OrderStatus.CANCELLED)
 
 
 @dataclass(frozen=True)
@@ -118,6 +119,18 @@ async def order_row(tx: AsyncConnection, owner: uuid.UUID, order_id: str) -> Any
 
 def is_due(row: Any, now: datetime) -> bool:
     return row.next_action_at is not None and row.next_action_at <= now
+
+
+async def live(tx: AsyncConnection, owner: uuid.UUID, since: datetime) -> list[Any]:
+    """The person's orders that have not ended, and those that ended at or after `since`."""
+    found = await tx.execute(
+        text(
+            "SELECT * FROM twiggy.orders WHERE owner_id = :a AND "
+            "(status <> ALL(:ended) OR updated_at >= :since) ORDER BY created_at, id"
+        ),
+        {"a": owner, "ended": [status.value for status in ENDED], "since": since},
+    )
+    return list(found)
 
 
 async def due_among(

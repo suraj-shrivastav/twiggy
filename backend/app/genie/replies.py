@@ -47,6 +47,24 @@ LINES: dict[str, dict[Language, str]] = {
         'I do not recognise "{food}" as an allergen. Which one do you mean?',
         '"{food}" meri allergen list mein nahi hai. Aapka matlab kaunsa hai?',
     ),
+    "ask_what": _line(
+        "Tell me a dish, a cuisine or a budget. What are you in the mood for?",
+        "Koi dish, cuisine ya budget bataiye. Aaj kya khane ka mann hai?",
+    ),
+    "ask_which": _line(
+        "Which dish do you mean?",
+        "Aap kaunsi dish ki baat kar rahe hain?",
+    ),
+    "nothing_milder": _line(
+        "Nothing in your cart can be milder: it is already at the lowest spice level. "
+        "I changed nothing.",
+        "Aapke cart mein sab kuch pehle se sabse kam teekha hai. Maine kuch nahi badla.",
+    ),
+    "nothing_spicier": _line(
+        "Nothing in your cart can be spicier: it is already at the highest spice level. "
+        "I changed nothing.",
+        "Aapke cart mein sab kuch pehle se sabse zyada teekha hai. Maine kuch nahi badla.",
+    ),
     "unfinished": _line(
         "I could not finish that. Please ask again with fewer steps.",
         "Yeh poora nahi ho paya. Kam steps mein dobara puchhiye.",
@@ -119,6 +137,39 @@ LINES: dict[str, dict[Language, str]] = {
         "You said you like {term}.",
         "Aapne kaha tha aapko {term} pasand hai.",
     ),
+    # On a card the model chose for the weather. The city and the figure come from the reading.
+    "why_weather_clear": _line(
+        "Clear skies in {city}, {temperature}.",
+        "{city} mein aasman saaf hai, {temperature}.",
+    ),
+    "why_weather_cloudy": _line(
+        "Cloudy in {city}, {temperature}.",
+        "{city} mein badal chhaye hain, {temperature}.",
+    ),
+    "why_weather_rain": _line(
+        "Raining in {city}, {temperature}.",
+        "{city} mein baarish ho rahi hai, {temperature}.",
+    ),
+    "why_weather_storm": _line(
+        "Thunderstorm in {city}, {temperature}.",
+        "{city} mein aandhi aur baarish hai, {temperature}.",
+    ),
+    "why_weather_fog": _line(
+        "Foggy in {city}, {temperature}.",
+        "{city} mein kohra hai, {temperature}.",
+    ),
+    "why_weather_hot": _line(
+        "Hot in {city}, {temperature}.",
+        "{city} mein garmi hai, {temperature}.",
+    ),
+    "why_weather_cold": _line(
+        "Cold in {city}, {temperature}.",
+        "{city} mein thand hai, {temperature}.",
+    ),
+    "why_time": _line(
+        "It is {meal} time.",
+        "Abhi {meal} ka time hai.",
+    ),
     "cap_stays": _line(
         "Your order cap is {amount}. To change it, tell me the new amount or set it "
         "under Manage draft.",
@@ -135,6 +186,10 @@ def say(key: str, language: Language = "en", **values: Any) -> str:
 def rupees(paise: int) -> str:
     whole, rest = divmod(paise, 100)
     return f"₹{whole:,}.{rest:02d}" if rest else f"₹{whole:,}"
+
+
+def celsius(degrees: float) -> str:
+    return f"{round(degrees)}°C"
 
 
 def said_time(at: datetime) -> str:

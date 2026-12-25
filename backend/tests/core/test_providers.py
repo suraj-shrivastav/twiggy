@@ -3,7 +3,8 @@
 import pytest
 from pydantic import ValidationError
 
-from tests.support.app import settings_for
+from app.main import create_app
+from tests.support.app import logged, settings_for
 
 URL = "postgresql+asyncpg://unused@localhost/unused"
 LLM = {"llm_base_url": "https://llm.test/api/v1", "llm_api_key": "k", "llm_model": "m"}
@@ -48,5 +49,36 @@ def test_complete_clients_are_enabled_independently():
     ],
 )
 def test_a_keyed_but_incomplete_or_insecure_client_stops_startup(values):
+    with pytest.raises(ValidationError):
+        settings_for(URL, **values)
+
+
+def warned(**values) -> list[str]:
+    with logged() as lines:
+        create_app(settings_for(URL, **values))
+    return [line.getMessage() for line in lines if line.levelname == "WARNING"]
+
+
+def test_a_model_without_both_list_prices_is_warned_about_once_at_startup():
+    # Without them a call of unknown cost counts as US$0.01 and the chat stops early.
+    assert warned(**LLM) == ["llm_prices_missing"]
+    assert warned(**LLM, llm_input_usd_per_mtok=0.2) == ["llm_prices_missing"]
+    assert warned(**LLM, llm_output_usd_per_mtok=0.8) == ["llm_prices_missing"]
+
+
+def test_a_priced_model_and_an_app_without_a_model_start_without_a_warning():
+    assert warned(**LLM, llm_input_usd_per_mtok=0.2, llm_output_usd_per_mtok=0.8) == []
+    assert warned() == []
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        {"llm_input_usd_per_mtok": -1},
+        {"llm_output_usd_per_mtok": -0.1},
+        {"llm_spend_cap_usd": 0},
+    ],
+)
+def test_a_price_below_zero_or_a_cap_of_nothing_stops_startup(values):
     with pytest.raises(ValidationError):
         settings_for(URL, **values)

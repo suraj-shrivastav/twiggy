@@ -86,3 +86,29 @@ async def db(database_urls, seeded):
     database = Database(database_urls[1], pool_size=2)
     yield database
     await database.dispose()
+
+
+@pytest.fixture
+async def priced(owner_engine, seeded):
+    """Set a dish to an exact price for one test and restore it afterwards."""
+    original = {}
+
+    async def set_price(dish_id, paise):
+        async with owner_engine.begin() as connection:
+            if dish_id not in original:
+                old = await connection.execute(
+                    text("SELECT price_paise FROM twiggy.dishes WHERE id = :i"), {"i": dish_id}
+                )
+                original[dish_id] = old.scalar_one()
+            await connection.execute(
+                text("UPDATE twiggy.dishes SET price_paise = :p WHERE id = :i"),
+                {"p": paise, "i": dish_id},
+            )
+
+    yield set_price
+    async with owner_engine.begin() as connection:
+        for dish_id, paise in original.items():
+            await connection.execute(
+                text("UPDATE twiggy.dishes SET price_paise = :p WHERE id = :i"),
+                {"p": paise, "i": dish_id},
+            )

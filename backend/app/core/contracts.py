@@ -113,7 +113,8 @@ Minutes = Annotated[int, Field(strict=True, ge=0, le=2_147_483_647)]  # A databa
 Consent = Annotated[bool, Field(strict=True)]
 Quantity = Annotated[int, Field(strict=True, ge=1, le=MAX_QUANTITY)]
 Version = Annotated[int, Field(strict=True, ge=1)]
-Spice = Annotated[int, Field(strict=True, ge=0, le=5)]
+SPICE_LEAST, SPICE_MOST = 0, 5  # 0 is no heat. Nothing is milder than 0.
+Spice = Annotated[int, Field(strict=True, ge=SPICE_LEAST, le=SPICE_MOST)]
 Rating = Annotated[float, Field(ge=0, le=5)]
 Limit = Annotated[int, Field(strict=True, ge=1, le=50)]
 Aliases = Annotated[list[Annotated[str, Field(max_length=64)]], Field(max_length=32)]
@@ -209,6 +210,13 @@ class Order(Strict):
     delivery_window: Window | None
     can_cancel: bool
     scheduled_for: datetime | None = None  # A booking not yet placed: when it will be.
+
+
+class OrderSnapshot(Strict):
+    """One order as the server last read it, sent to the page as it changes."""
+
+    order: Order
+    verified_at: datetime
 
 
 # One text for every agent that reads the tool list: Genie and external MCP clients.

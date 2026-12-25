@@ -7,7 +7,7 @@ import pytest
 
 from app.connectors.llm import Completion, LlmError, ToolCall, Usage
 from app.core.contracts import Constraints
-from app.genie.reading import READ_TOOL, Reading, read
+from app.genie.reading import READ_TOOL, SYSTEM, Reading, read
 from app.genie.replies import said_time
 
 
@@ -127,3 +127,39 @@ async def test_asking_for_no_price_limit_is_read() -> None:
 
     assert reading.lifts_budget and reading.budget() is None
     assert READ_TOOL["function"]["parameters"]["properties"]["lifts_budget"] == {"type": "boolean"}
+
+
+async def test_a_vague_request_and_a_reference_to_something_earlier_are_read() -> None:
+    reader = Reader({"vague_food_request": True}, {"refers_back": True, "wants_cart_change": True})
+    vague = await read(reader, "something nice", None)
+    back = await read(reader, "make it two", None)
+
+    assert vague.vague_food_request and not vague.refers_back
+    assert back.refers_back and back.wants_cart_change and not back.vague_food_request
+    properties = READ_TOOL["function"]["parameters"]["properties"]
+    assert properties["vague_food_request"] == {"type": "boolean"}
+    assert properties["refers_back"] == {"type": "boolean"}
+
+
+async def test_a_reading_sets_neither_unless_the_reader_says_so() -> None:
+    reading = await read(Reader({"wants_cart_change": True}), "add a masala dosa", None)
+    assert not reading.vague_food_request and not reading.refers_back
+    assert not Reading().vague_food_request and not Reading().refers_back
+
+
+def test_the_instructions_describe_both_facts_and_what_sets_neither() -> None:
+    lines = SYSTEM.replace("\n  ", " ").split("\n- ")
+
+    def line(start: str) -> str:
+        return next(text for text in lines if text.startswith(start))
+
+    assert '"something nice"' in line("vague_food_request:")
+    assert '"make it two"' in line("refers_back:")
+    for phrase in (
+        "hi",
+        "where is my order",
+        "what's in my cart",
+        "order the same as last time",
+        "no price limit",
+    ):
+        assert f'"{phrase}"' in line("Set neither")

@@ -47,32 +47,6 @@ async def order_count(owner_engine, me):
     return (await rows(owner_engine, sql, a=me.actor_id))[0].n
 
 
-@pytest.fixture
-async def priced(owner_engine, seeded):
-    """Set a dish to an exact price for one test and restore it afterwards."""
-    original = {}
-
-    async def set_price(dish_id, paise):
-        async with owner_engine.begin() as connection:
-            if dish_id not in original:
-                old = await connection.execute(
-                    text("SELECT price_paise FROM twiggy.dishes WHERE id = :i"), {"i": dish_id}
-                )
-                original[dish_id] = old.scalar_one()
-            await connection.execute(
-                text("UPDATE twiggy.dishes SET price_paise = :p WHERE id = :i"),
-                {"p": paise, "i": dish_id},
-            )
-
-    yield set_price
-    async with owner_engine.begin() as connection:
-        for dish_id, paise in original.items():
-            await connection.execute(
-                text("UPDATE twiggy.dishes SET price_paise = :p WHERE id = :i"),
-                {"p": paise, "i": dish_id},
-            )
-
-
 async def test_preview_then_place_creates_one_immutable_order(db, owner_engine):
     shop, me, dish, preview = await filled(db, owner_engine, quantity=2)
     assert preview.cart.total_paise == 2 * dish.price_paise

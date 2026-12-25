@@ -222,6 +222,7 @@ export default function Page() {
           speech={session.features.speech === true}
           scheduling={session.features.scheduling === true}
           memory={session.features.memory === true}
+          tracking={session.features.tracking === true}
         />
       </>
     );

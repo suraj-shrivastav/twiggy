@@ -25,7 +25,7 @@ from app.core.chat_contracts import (
 )
 from app.core.contracts import ErrorBody, ViewCartInput
 from app.core.settings import Settings
-from app.core.telemetry import trace_id_var
+from app.core.telemetry import trace_id_var, warning
 from app.core.tokens import Principal
 from app.core.turns import Turn
 from app.genie.controller import Emit, Genie, TurnRun, approves, status_parts
@@ -46,6 +46,9 @@ def build(app: FastAPI, settings: Settings) -> Genie:
             httpx.AsyncClient(timeout=45),
             settings.llm_reasoning_effort,
         )
+        if settings.llm_input_usd_per_mtok is None or settings.llm_output_usd_per_mtok is None:
+            # A call of unknown cost counts as a fixed guess, which stops the chat early.
+            warning("llm_prices_missing", cap_usd=settings.llm_spend_cap_usd)
     url = settings.mcp_server_url
     if url == _DEFAULT_MCP_URL:  # Unset: call ourselves on the port the host gave us.
         url = f"http://127.0.0.1:{os.environ.get('PORT', '8000')}/mcp"

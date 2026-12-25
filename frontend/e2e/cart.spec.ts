@@ -76,3 +76,49 @@ test("signed-in fixture, cart conflict, keyboard drawer and account switch", asy
   await expect(page.getByLabel("Email")).toBeVisible();
   await expect(page.getByText("Sample Dosa")).toHaveCount(0);
 });
+
+test("fixture cart: a write that is still running adds no waiting line", async ({
+  page,
+}) => {
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route("**/api/**", async (r) => {
+    const path = new URL(r.request().url()).pathname;
+    if (path === "/api/session")
+      return r.fulfill({
+        json: {
+          authenticated: true,
+          profile_complete: true,
+          actor_id: "one",
+          features: {},
+          csrf_token: "test",
+        },
+      });
+    if (path === "/api/profile")
+      return r.fulfill({
+        json: { ...data("get_profile"), revision: 1, address: null },
+      });
+    if (path === "/api/cart/items") {
+      await held;
+      return r.fulfill({ json: { ...data("view_cart"), cart_version: 2 } });
+    }
+    if (path === "/api/cart")
+      return r.fulfill({ json: { ...data("view_cart"), cart_version: 1 } });
+    if (path === "/api/restaurants")
+      return r.fulfill({ json: data("search_restaurants") });
+    if (path.endsWith("/menu")) return r.fulfill({ json: data("get_menu") });
+    return r.abort();
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Menus" }).click();
+  await page.getByText("Find dishes").click();
+  const add = page.getByRole("button", { name: "Add", exact: true });
+  await add.click();
+  // The write is running: its button is off, and nothing else is said about it.
+  await expect(add).toBeDisabled();
+  await expect(page.getByText("Checking your cart…")).toHaveCount(0);
+  answer();
+  await expect(
+    page.locator("[role=status]:visible", { hasText: "Cart updated." }),
+  ).toBeVisible();
+});

@@ -5,11 +5,15 @@ import {
   cleanup,
   fireEvent,
   render,
+  renderHook,
   screen,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { Api, Failure } from "../src/lib/api";
 import { Orders } from "../src/features/orders/Orders";
+import { useOrderFeed } from "../src/features/orders/useOrderFeed";
+import type { Order } from "../src/lib/generated/contracts";
+import { streams } from "./eventsource";
 import historyPage from "../../backend/tests/commerce/fixtures/list_orders.json";
 import detail from "../../backend/tests/commerce/fixtures/track_order.json";
 import cancelled from "../../backend/tests/commerce/fixtures/cancel_order.json";
@@ -27,6 +31,8 @@ function start() {
 }
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 async function click(label: RegExp) {
@@ -136,4 +142,124 @@ it("shows the last history at once when reopened, while it is read again", async
   expect(screen.getByRole("button", { name: label })).toBeTruthy();
   await screen.findByRole("status");
   expect(request).toHaveBeenCalledTimes(2);
+});
+
+const order = detail.order as unknown as Order;
+// The same order some minutes on, in another status.
+const later = (status: string, minutes: number) =>
+  ({
+    ...order,
+    status,
+    updated_at: new Date(
+      Date.parse(order.updated_at) + minutes * 60_000,
+    ).toISOString(),
+  }) as Order;
+const at = "2026-12-22T12:20:00Z";
+function feed(enabled = true) {
+  const opened = streams();
+  const api = new Api(vi.fn());
+  const { result, unmount } = renderHook(() => useOrderFeed(api, enabled));
+  return { opened, api, unmount, now: () => result.current };
+}
+
+it("keeps the newest snapshot of each order that the stream sends", () => {
+  const { opened, now } = feed();
+  expect(opened.map((s) => s.url)).toEqual(["/api/orders/events"]);
+  expect(now()).toMatchObject({ live: false });
+  opened[0].open();
+  expect(now()?.live).toBe(true);
+  opened[0].send(order, at);
+  opened[0].send({ ...order, order_id: "order-2" }, at);
+  opened[0].send(later("OUT_FOR_DELIVERY", 9), "2026-12-22T12:29:00Z");
+  expect(now()?.snapshots.size).toBe(2);
+  expect(now()?.snapshots.get("order-1")).toEqual({
+    order: later("OUT_FOR_DELIVERY", 9),
+    verified_at: "2026-12-22T12:29:00Z",
+  });
+  // The snapshot of every five minutes: the same status, checked later.
+  opened[0].send(later("OUT_FOR_DELIVERY", 9), "2026-12-22T12:34:00Z");
+  expect(now()?.snapshots.get("order-1")?.verified_at).toBe(
+    "2026-12-22T12:34:00Z",
+  );
+});
+it("opens no stream while tracking is off", () => {
+  const { opened, now } = feed(false);
+  expect(opened).toHaveLength(0);
+  expect(now()).toBeUndefined();
+});
+it("says when the stream has failed, tries it again, and says when it is back", () => {
+  vi.useFakeTimers();
+  const { opened, now } = feed();
+  opened[0].open();
+  opened[0].send(order, at);
+  opened[0].fail();
+  expect(now()?.live).toBe(false);
+  expect(opened[0].closed).toBe(true);
+  // What was known stays, to be shown as not live.
+  expect(now()?.snapshots.get("order-1")?.verified_at).toBe(at);
+  act(() => vi.advanceTimersByTime(5_000));
+  expect(opened).toHaveLength(2);
+  // A stream that cannot be opened is tried again too, after twice as long.
+  opened[1].fail();
+  act(() => vi.advanceTimersByTime(5_000));
+  expect(opened).toHaveLength(2);
+  act(() => vi.advanceTimersByTime(5_000));
+  expect(opened).toHaveLength(3);
+  expect(now()?.live).toBe(false);
+  opened[2].open();
+  expect(now()?.live).toBe(true);
+});
+it("tries a stream that keeps failing less and less often, and at once again after it opened", () => {
+  vi.useFakeTimers();
+  const { opened } = feed();
+  // 5, 10, 20, 40 seconds, then every minute.
+  for (let n = 0; n < 6; n++) {
+    opened.at(-1)!.fail();
+    act(() => vi.advanceTimersByTime(60_000));
+  }
+  expect(opened).toHaveLength(7);
+  opened.at(-1)!.fail();
+  act(() => vi.advanceTimersByTime(59_000));
+  expect(opened).toHaveLength(7);
+  act(() => vi.advanceTimersByTime(1_000));
+  expect(opened).toHaveLength(8);
+  opened.at(-1)!.open();
+  opened.at(-1)!.fail();
+  act(() => vi.advanceTimersByTime(5_000));
+  expect(opened).toHaveLength(9);
+});
+it("closes the stream when the session ends, and does not open it again", () => {
+  vi.useFakeTimers();
+  const { opened, api } = feed();
+  opened[0].open();
+  api.close();
+  expect(opened[0].closed).toBe(true);
+  opened[0].fail();
+  act(() => vi.advanceTimersByTime(60_000));
+  expect(opened).toHaveLength(1);
+});
+it("closes the stream, and a retry that waits, when the page leaves", () => {
+  vi.useFakeTimers();
+  const { opened, unmount } = feed();
+  opened[0].fail();
+  unmount();
+  act(() => vi.advanceTimersByTime(60_000));
+  expect(opened).toHaveLength(1);
+  const again = feed();
+  again.unmount();
+  expect(again.opened[0].closed).toBe(true);
+});
+it("takes an order's state that the page read another way, unless it is older", () => {
+  const { opened, now } = feed();
+  opened[0].open();
+  opened[0].send(later("ACCEPTED", 3), at);
+  act(() => now()?.take(later("OUT_FOR_DELIVERY", 9)));
+  expect(now()?.snapshots.get("order-1")?.order.status).toBe(
+    "OUT_FOR_DELIVERY",
+  );
+  // A reply that arrives late does not put the order back.
+  act(() => now()?.take(later("PREPARING", 5)));
+  expect(now()?.snapshots.get("order-1")?.order.status).toBe(
+    "OUT_FOR_DELIVERY",
+  );
 });
