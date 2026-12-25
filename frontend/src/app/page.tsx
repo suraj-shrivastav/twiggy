@@ -220,6 +220,7 @@ export default function Page() {
           notice={notice}
           voice={session.features.voice === true}
           speech={session.features.speech === true}
+          scheduling={session.features.scheduling === true}
           memory={session.features.memory === true}
         />
       </>

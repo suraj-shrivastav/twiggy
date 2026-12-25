@@ -207,7 +207,6 @@ class Genie:
         # Dish IDs the database returned in each conversation. Only these may be added.
         self.known: OrderedDict[tuple[str, str], dict[str, None]] = OrderedDict()
         # The later time asked for in each conversation. The dish often comes a message later.
-        self.order_at: OrderedDict[tuple[str, str], datetime] = OrderedDict()
         # How the person last wrote, for the turns the reader does not see (a tapped button).
         self.language: OrderedDict[tuple[str, str], Language] = OrderedDict()
 
@@ -262,7 +261,13 @@ class TurnRun:
         except DomainError as error:
             state = "failed"
             await self._error(ErrorBody(**error.envelope()["error"]), recoverable=True)
-        except (LlmError, ToolError, TimeoutError) as error:
+        except ToolError as error:  # A refusal by the app, such as a closed restaurant.
+            state = "failed"
+            event("genie_turn_failed", reason=error.code)
+            refused = error.body.get("error")
+            body = ErrorBody(**refused) if isinstance(refused, dict) else _UNAVAILABLE
+            await self._error(body, recoverable=True)
+        except (LlmError, TimeoutError) as error:
             state = "failed"
             event("genie_turn_failed", reason=str(error) or type(error).__name__)
             await self._error(_UNAVAILABLE, recoverable=True)
@@ -326,7 +331,12 @@ class TurnRun:
                 await self._line("not_placed")
             elif isinstance(action, ReviewAction):
                 async with self._connected():
-                    await self._review(action.cart_id)
+                    await self._review(action.cart_id, action.order_at)
+                await self._say(
+                    review_line(
+                        Cart(**self.result["review"]["cart"]), action.order_at, self.language
+                    )
+                )
             elif isinstance(action, ReplacementAction):
                 async with self._connected():
                     await self._clear(action)
@@ -409,12 +419,15 @@ class TurnRun:
         self.result["review"] = review.model_dump(mode="json")
         await self.emit("review_required", review)
 
-    async def _review(self, cart_id: str | None) -> dict[str, Any]:
+    async def _review(
+        self, cart_id: str | None, order_at: datetime | None = None
+    ) -> dict[str, Any]:
+        """`order_at` comes only from the review card, never from words or the model."""
         preview = await self._write(
             "preview_order",
             PreviewOrderInput(
                 cart_id=cart_id,
-                order_at=self.genie.order_at.get(self.key),  # Set by code, never by the model.
+                order_at=order_at,
                 idempotency_key=self._key(),
             ),
         )
@@ -449,7 +462,6 @@ class TurnRun:
             order = Order.model_validate(placed["order"])
             await self._ordered(order)
             await self._cart_changed(await self._cart())
-            self.genie.order_at.pop(self.key, None)
             if order.scheduled_for:
                 await self._line("scheduled", at=said_time(order.scheduled_for))
             else:
@@ -501,9 +513,7 @@ class TurnRun:
                 ask,
                 self.words,
                 asked,
-                self.commerce.clock(),
                 before if answering else None,
-                self.genie.order_at.get(key),
             ),
             self._read_memory(),
         )
@@ -516,17 +526,6 @@ class TurnRun:
             await self._line("unknown_allergy", food=unlisted)
             self._remember(key, history)
             return
-        if self.reading.timing == "unclear":
-            await self._line("ask_time")
-            self._remember(key, history)
-            return
-        if self.reading.order_at:
-            self.genie.order_at[key] = self.reading.order_at
-            self.genie.order_at.move_to_end(key)
-            while len(self.genie.order_at) > CONVERSATIONS:
-                self.genie.order_at.popitem(last=False)
-        elif self.reading.timing == "now":
-            self.genie.order_at.pop(key, None)
         # Only a message that asks nothing else is answered here. An order, a cancellation or
         # a stated allergy goes the usual way, so nothing the person said is dropped.
         other = self.reading.wants_cart_change or self.reading.wants_cancel or self._about_taste()
@@ -544,9 +543,7 @@ class TurnRun:
             budget = self.reading.budget() if self.may_change else None
             # Said back, so a wrong reading is seen.
             likes, dislikes = await self._save_tastes()
-            if noted := noted_line(
-                limits, budget, self.reading.order_at, self.language, likes, dislikes
-            ):
+            if noted := noted_line(limits, budget, self.language, likes, dislikes):
                 await self._say(noted)
                 self.new_paragraph = True
             if self.reading.lifts_budget:  # Chat cannot drop the cap, so it says how to change it.
@@ -560,8 +557,6 @@ class TurnRun:
                 "limits_in_this_message": limits.model_dump(mode="json", exclude_none=True),
                 "may_change_cart": self.may_change,
             }
-            if booked := self.genie.order_at.get(key):
-                state["order_time"] = said_time(booked)
             if self.memory:
                 state["memory"] = taste.for_model(self.memory)
             wanted = self.reading.portions or 1
@@ -808,17 +803,7 @@ class TurnRun:
         if not self.may_change:
             return _refusal("NOT_REQUESTED", "The person did not ask for this. Ask them first.")
         if name == "request_review":
-            try:
-                return await self._review((await self._known_cart()).cart_id)
-            except ToolError as error:
-                booked = self.genie.order_at.get(self.key)
-                if booked and error.code == ErrorCode.RESTAURANT_CLOSED:
-                    return _refusal(
-                        ErrorCode.RESTAURANT_CLOSED,
-                        "The restaurant is closed at the time the person asked for. Tell them "
-                        "and ask for another time. Do not change the cart.",
-                    )
-                raise
+            return await self._review((await self._known_cart()).cart_id)
         return await self._change(arguments["changes"])
 
     async def _browse(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:

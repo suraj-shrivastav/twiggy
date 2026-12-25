@@ -41,6 +41,7 @@ type Props = {
   reviewControl: React.Ref<() => void>;
   voice?: boolean;
   speech?: boolean; // The server reads replies aloud.
+  scheduling?: boolean; // The order time can be chosen on the review.
   memory?: boolean; // The server remembers what this person usually orders.
 };
 type Phase =
@@ -72,6 +73,7 @@ export function Conversation({
   reviewControl,
   voice,
   speech,
+  scheduling,
   memory,
 }: Props) {
   const [phase, setPhase] = useState<Phase>("idle");
@@ -413,6 +415,16 @@ export function Conversation({
             approve={() => send({ kind: "approve" })}
             decline={() => send({ kind: "decline" })}
             edit={() => setReview(undefined)}
+            schedule={
+              scheduling
+                ? (at) =>
+                    void send({
+                      kind: "refresh_review",
+                      cart_id: visible.cart.cart_id,
+                      order_at: at,
+                    })
+                : undefined
+            }
           />
         ) : (
           review && (

@@ -955,3 +955,16 @@ Found in the owner's next trial, both traced in the server log before any change
 
 Checks: backend genie 150, api 93, connectors 32, core 156 tests, ruff, ruff format, mypy.
 Open: `hi` was tried on synthetic recordings only. Render needs `STT_LANGUAGE=hi` if the variable is set there.
+
+### The order time is set by hand, not by Genie · 25 December 2026
+
+Owner's decision: Genie adds no schedules. The person chooses the time.
+- Removed from Genie: the reader's `timing` and `order_at` fields and their prompt rules, the "Now" and "Order time already set" lines, the time question (`ask_time`), the time kept per conversation, and the time in the "Noted" line. The prompt (`genie-14`) tells the model it cannot set a time and to point the person to "Order time" on the order review.
+- Added: the review card has an "Order time" field with "Set time" and "Order now instead". It sends `refresh_review` with `order_at`; the server checks the time (1 minute to 7 days ahead, restaurant open then) and shows a new review to approve. The field shows only when `ENABLE_MEAL_SCHEDULING=true` (new session feature `scheduling`).
+- A refusal by the app on a button turn (closed restaurant, scheduling off) is now shown as it is, not as "Genie is temporarily unavailable."
+- A review opened by a button says the review line, and every review line says when the order is placed ("to be placed now" or the chosen time).
+- English speech to text was tried as the owner suggested: `language=en` drops the Hindi words ("मुझे कढ़ाई पनीर चाहिए, थोड़ा spicy रखना" came back as "Spicy."), so it stays `hi`.
+
+Checks: backend 580 tests (api 93, commerce 111, connectors 32, core 156, genie 141, mcp_server 47), ruff, ruff format, mypy; frontend lint, typecheck, 138 unit tests, build. Eval `20261225T050411-manual-schedule`: 37/40 strict, 37/38 feasible, 0 violations, failed ids 5, 6, 34, run before the wording change of the review line. Tried on the local app with the real model and the hosted database: words set no time; the chosen time gave a review "to be placed on Saturday 26 December, 8:00 pm"; 3 am gave "The restaurant is closed."; Genie pointed to "Order time" when asked to schedule. The test cart was emptied afterwards.
+
+Open: the picker was not clicked in a browser, only its unit tests and the server path were run. The picker reads the time in the browser's time zone. MCP clients can still pass `order_at` to `preview_order`.

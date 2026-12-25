@@ -47,11 +47,6 @@ LINES: dict[str, dict[Language, str]] = {
         'I do not recognise "{food}" as an allergen. Which one do you mean?',
         '"{food}" meri allergen list mein nahi hai. Aapka matlab kaunsa hai?',
     ),
-    "ask_time": _line(
-        'Tell me the day and the time, with morning or evening, for example "tomorrow 8 '
-        'pm". When should I place it?',
-        'Din aur time bataiye, subah ya shaam ke saath, jaise "kal raat 8 baje". Kab order karun?',
-    ),
     "unfinished": _line(
         "I could not finish that. Please ask again with fewer steps.",
         "Yeh poora nahi ho paya. Kam steps mein dobara puchhiye.",
@@ -65,9 +60,10 @@ LINES: dict[str, dict[Language, str]] = {
         "Aapka koi address saved nahi hai. Profile mein address add kijiye.",
     ),
     "review": _line(
-        'Your order is {dishes}, total {total}. Say "confirm" or tap Approve to place it.',
-        'Aapka order hai {dishes}, total {total}. Place karne ke liye "confirm" boliye '
-        "ya Approve dabaiye.",
+        'Your order is {dishes}, total {total}, to be placed now. Say "confirm" or tap '
+        "Approve to place it.",
+        "Aapka order hai {dishes}, total {total}, abhi place hoga. Place karne ke liye "
+        '"confirm" boliye ya Approve dabaiye.',
     ),
     "review_later": _line(
         'Your order is {dishes}, total {total}, to be placed on {at}. Say "confirm" or '
@@ -102,10 +98,6 @@ LINES: dict[str, dict[Language, str]] = {
     "within": _line(
         "within {minutes} minutes",
         "{minutes} minute ke andar",
-    ),
-    "order_on": _line(
-        "order time {at}",
-        "order ka time {at}",
     ),
     "remember_like": _line(
         "I will remember you like {term}",
@@ -155,7 +147,6 @@ def said_time(at: datetime) -> str:
 def noted_line(
     limits: Constraints,
     budget: tuple[int, bool] | None,
-    order_at: datetime | None = None,
     language: Language = "en",
     likes: Sequence[str] = (),
     dislikes: Sequence[str] = (),
@@ -174,8 +165,6 @@ def noted_line(
         parts.append(say(key, language, amount=rupees(budget[0])))
     if limits.max_eta_minutes:
         parts.append(say("within", language, minutes=limits.max_eta_minutes))
-    if order_at:
-        parts.append(say("order_on", language, at=said_time(order_at)))
     parts += [say("remember_like", language, term=t) for t in likes]
     parts += [say("remember_dislike", language, term=t) for t in dislikes]
     return say("noted", language, parts=", ".join(parts)) if parts else None

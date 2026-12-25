@@ -35,6 +35,7 @@ export function Workspace({
   initialCart,
   voice,
   speech,
+  scheduling,
   memory,
 }: {
   api: Api;
@@ -44,6 +45,7 @@ export function Workspace({
   initialCart?: Promise<Cart>;
   voice?: boolean;
   speech?: boolean;
+  scheduling?: boolean;
   memory?: boolean;
 }) {
   const {
@@ -235,6 +237,7 @@ export function Workspace({
           reviewControl={reviewControl}
           voice={voice}
           speech={speech}
+          scheduling={scheduling}
           memory={memory}
         />
       )}

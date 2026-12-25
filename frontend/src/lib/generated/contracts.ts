@@ -405,6 +405,7 @@ export type RestaurantMatch = {
 export type ReviewAction = {
   cart_id: string;
   kind: "review" | "refresh_review";
+  order_at?: string | null;
 };
 export type ReviewAddress = {
   city: string;

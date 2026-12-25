@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { CalendarClock, Clock, MapPin } from "lucide-react";
 import type {
   ProfileView,
@@ -32,6 +33,7 @@ export function ReviewCard({
   approve,
   decline,
   edit,
+  schedule,
 }: {
   review: ReviewRequired;
   profile: ProfileView;
@@ -40,7 +42,10 @@ export function ReviewCard({
   approve: () => void;
   decline: () => void;
   edit: () => void;
+  // Asks for a new review at that time, or for now with null. Absent: scheduling is off.
+  schedule?: (at: string | null) => void;
 }) {
+  const [when, setWhen] = useState("");
   const { address: a, cart: c, delivery_window: w } = r;
   const high = r.step === "high_value";
   return (
@@ -60,6 +65,35 @@ export function ReviewCard({
           <CalendarClock />
           Will be ordered {localTime(r.order_at)}
         </strong>
+      )}
+      {schedule && !high && (
+        <div className="row">
+          <label>
+            Order time
+            <input
+              type="datetime-local"
+              value={when}
+              disabled={disabled}
+              onChange={(e) => setWhen(e.target.value)}
+            />
+          </label>
+          <Button
+            variant="outline"
+            disabled={disabled || !when}
+            onClick={() => schedule(new Date(when).toISOString())}
+          >
+            Set time
+          </Button>
+          {r.order_at && (
+            <Button
+              variant="ghost"
+              disabled={disabled}
+              onClick={() => schedule(null)}
+            >
+              Order now instead
+            </Button>
+          )}
+        </div>
       )}
       <h3>{name ?? c.restaurant_id}</h3>
       {c.items.map((i) => (

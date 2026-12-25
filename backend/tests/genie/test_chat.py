@@ -1,6 +1,5 @@
 """Whole chat turns: constraints, carts, approval and placement (PRD sections 2 and 5)."""
 
-import json
 from datetime import timedelta, timezone
 
 import pytest
@@ -223,9 +222,8 @@ async def test_the_reader_sees_genies_question_but_no_tool_data(chat):
         c.llm.then("Okay.")
         await c.send("the first")
 
-        assert [m["role"] for m in c.llm.read[0]] == ["system", "system", "user"]
-        assert c.llm.read[0][1]["content"].startswith("Now: ")
-        assert [m["content"] for m in c.llm.read[1][2:]] == [
+        assert [m["role"] for m in c.llm.read[0]] == ["system", "user"]
+        assert [m["content"] for m in c.llm.read[1][1:]] == [
             "show me dinner",
             "Which one do you want?",
             "the first",
@@ -560,27 +558,33 @@ async def test_the_search_stays_in_the_persons_city(chat, owner_engine):
         assert "city" not in search["function"]["parameters"]["properties"]
 
 
-def later(c, **delta):
-    """A time after the test clock, and the reading of a message that asks for it."""
-    at = c.app.state.commerce.clock() + timedelta(**delta)
-    return at, ORDER | {"timing": "later", "order_at": at.astimezone(IST).isoformat()}
+def at_time(prompt, at):
+    """The button on the review that sets when the order is placed."""
+    return {
+        "kind": "refresh_review",
+        "cart_id": prompt["cart"]["cart_id"],
+        "order_at": at and at.astimezone(IST).isoformat(),
+    }
 
 
-async def test_a_later_time_books_the_order_and_places_nothing_yet(chat, owner_engine):
+async def test_a_time_chosen_on_the_review_books_the_order_and_places_nothing_yet(
+    chat, owner_engine
+):
     dish = await cheap(owner_engine)
     async with chat() as c:
         c.app.state.commerce.scheduling = True
-        at, read = later(c, hours=1)
-        c.llm.then(adds(dish.id), REVIEW)
-        events = await c.send("order this in an hour", read=read)
+        at = c.app.state.commerce.clock() + timedelta(hours=1)
+        prompt = await reviewed(c, dish.id)
+        assert prompt["order_at"] is None
 
-        (prompt,) = payloads(events, "review_required")
+        events = await c.send(action=at_time(prompt, at))
+        (booked,) = payloads(events, "review_required")
         said = "".join(p["text"] for p in payloads(events, "text_delta"))
-        assert prompt["order_at"]
-        assert said.startswith(f"Noted: order time {said_time(at)}.")
-        assert f"to be placed on {said_time(at)}." in said
+        assert booked["order_at"] and f"to be placed on {said_time(at)}." in said
 
-        done = await c.send("haan", display_ref=prompt["display_ref"], step="review")
+        done = await c.send(
+            action={"kind": "approve"}, display_ref=booked["display_ref"], step="review"
+        )
         (order,) = payloads(done, "order_updated")
         assert order["order"]["status"] == "SCHEDULED" and order["order"]["placed_at"] is None
         assert payloads(done, "text_delta")[-1]["text"] == (
@@ -588,80 +592,69 @@ async def test_a_later_time_books_the_order_and_places_nothing_yet(chat, owner_e
         )
 
 
-async def test_an_unclear_time_is_asked_by_code_and_changes_nothing(chat):
-    async with chat() as c:
-        c.app.state.commerce.scheduling = True
-        events = await c.send("kal 8 baje order karo", read=ORDER | {"timing": "unclear"})
-
-        assert "When should I place it?" in payloads(events, "text_delta")[0]["text"]
-        assert c.llm.seen == [] and (await c.cart())["cart_version"] == 1
-
-
-async def test_the_time_is_kept_until_the_dish_is_named_and_now_clears_it(chat, owner_engine):
+async def test_the_review_goes_back_to_now_when_the_time_is_taken_off(chat, owner_engine):
     dish = await cheap(owner_engine)
     async with chat() as c:
         c.app.state.commerce.scheduling = True
-        _, read = later(c, hours=1)
-        c.llm.then("Which dish?")
-        await c.send("order dinner in an hour", read=read)
-        c.llm.then(adds(dish.id), REVIEW)
-        (prompt,) = payloads(await c.send("this one", read=ORDER), "review_required")
-        assert prompt["order_at"]
+        prompt = await reviewed(c, dish.id)
+        at = c.app.state.commerce.clock() + timedelta(hours=1)
+        (booked,) = payloads(await c.send(action=at_time(prompt, at)), "review_required")
 
-        refreshed = await c.send(
-            action={"kind": "refresh_review", "cart_id": prompt["cart"]["cart_id"]}
-        )
-        assert payloads(refreshed, "review_required")[0]["order_at"] == prompt["order_at"]
-
-        c.llm.then(REVIEW)
-        events = await c.send("order it now instead", read=ORDER | {"timing": "now"})
-        assert payloads(events, "review_required")[0]["order_at"] is None
+        (now,) = payloads(await c.send(action=at_time(booked, None)), "review_required")
+        assert now["order_at"] is None
 
 
-async def test_with_scheduling_off_a_later_order_is_refused_and_nothing_is_reviewed(
+async def test_with_scheduling_off_a_chosen_time_is_refused_and_nothing_is_reviewed(
     chat, owner_engine
 ):
     dish = await cheap(owner_engine)
     async with chat() as c:
-        _, read = later(c, hours=1)
-        c.llm.then(adds(dish.id), REVIEW, "Scheduling is not available.")
-        events = await c.send("order this in an hour", read=read)
+        prompt = await reviewed(c, dish.id)
+        at = c.app.state.commerce.clock() + timedelta(hours=1)
+        events = await c.send(action=at_time(prompt, at))
 
         assert payloads(events, "review_required") == []
-        assert told(c.llm.seen[-1])[-1]["error"]["details"]["reason"] == "scheduling_unavailable"
-        assert len((await c.cart())["items"]) == 1
+        (error,) = payloads(events, "error")
+        assert error["error"]["details"]["reason"] == "scheduling_unavailable"
+
+
+async def test_a_chosen_time_when_the_restaurant_is_closed_says_so(chat, owner_engine):
+    dish = await cheap(owner_engine)
+    async with chat() as c:
+        c.app.state.commerce.scheduling = True
+        prompt = await reviewed(c, dish.id)
+        at = c.app.state.commerce.clock() + timedelta(hours=14)  # 03:00 in India.
+        events = await c.send(action=at_time(prompt, at))
+
+        assert payloads(events, "review_required") == []
+        assert payloads(events, "error")[0]["error"]["code"] == "RESTAURANT_CLOSED"
+
+
+async def test_genie_sets_no_time_from_words_and_is_told_where_the_person_sets_it(
+    chat, owner_engine
+):
+    dish = await cheap(owner_engine)
+    async with chat() as c:
+        c.app.state.commerce.scheduling = True
+        c.llm.then(adds(dish.id), REVIEW)
+        events = await c.send("order this tomorrow at 8 pm", read=ORDER)
+
+        assert payloads(events, "review_required")[0]["order_at"] is None
+        assert "Order time" in c.llm.seen[0][0]["content"]
+        assert not any(m["content"].startswith("Now: ") for m in c.llm.read[0])
 
 
 async def test_the_answer_to_a_question_asked_by_code_is_read_with_what_came_before(chat):
     async with chat() as c:
-        c.app.state.commerce.scheduling = True
-        await c.send("kal 8 baje order karo", read=ORDER | {"timing": "unclear"})
-        _, read = later(c, hours=20)
-        c.llm.then("Which dish?")
-        events = await c.send("raat ko", read=read)
+        await c.send("no kiwi in my food", read={"unlisted_allergy": "kiwi"})
+        c.llm.then("Okay.")
+        await c.send("leave it", read={})
 
-        assert [m["content"] for m in c.llm.read[1][2:]] == [
-            "kal 8 baje order karo",
-            say("ask_time"),
-            "raat ko",
+        assert [m["content"] for m in c.llm.read[1][1:]] == [
+            "no kiwi in my food",
+            say("unknown_allergy", food="kiwi"),
+            "leave it",
         ]
-        assert payloads(events, "text_delta")[0]["text"].startswith("Noted: order time")
-
-
-async def test_a_time_when_the_restaurant_is_closed_asks_for_another_time(chat, owner_engine):
-    dish = await cheap(owner_engine)
-    async with chat() as c:
-        c.app.state.commerce.scheduling = True
-        _, read = later(c, hours=14)  # 03:00 in India.
-        c.llm.then(adds(dish.id), REVIEW, "It is closed then. Which other time?")
-        events = await c.send("order this at 3 am", read=read)
-
-        refused = told(c.llm.seen[-1])[-1]["error"]
-        assert refused["code"] == "RESTAURANT_CLOSED"
-        assert (
-            "another time" in refused["message"] and "Do not change the cart" in refused["message"]
-        )
-        assert payloads(events, "review_required") == []
 
 
 HINGLISH = ORDER | {"language": "hinglish"}
@@ -735,21 +728,6 @@ async def test_an_order_that_also_asks_the_address_is_still_an_order(chat, owner
         events = await c.send("order this to my address", read=ORDER | {"asks_address": True})
 
         assert len(payloads(events, "review_required")) == 1
-
-
-async def test_a_time_already_set_is_given_to_the_reader_and_to_the_model(chat):
-    async with chat() as c:
-        c.app.state.commerce.scheduling = True
-        at, read = later(c, hours=20)
-        c.llm.then("Which dish?", "Which dish?")
-        await c.send("kal raat 8 baje", read=read)
-        await c.send("order add karo schedule mein", read=ORDER)
-
-        line = f"Order time already set: {said_time(at)}."
-        assert line in [m["content"] for m in c.llm.read[1]]
-        assert line not in [m["content"] for m in c.llm.read[0]]
-        state = json.loads(c.llm.seen[1][1]["content"].removeprefix("Current state: "))
-        assert state["order_time"] == said_time(at)
 
 
 async def test_asking_for_no_cap_is_answered_with_the_cap_and_the_turn_goes_on(chat):

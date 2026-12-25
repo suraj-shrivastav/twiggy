@@ -4,7 +4,7 @@ from typing import Any
 
 from app.core.contracts import SEARCH_DESCRIPTION, TOOL_SCHEMAS
 
-PROMPT_REVISION = "genie-13"
+PROMPT_REVISION = "genie-14"
 
 SYSTEM = """You are Genie, the food ordering assistant of Twiggy. Delivery is simulated.
 
@@ -24,10 +24,9 @@ SYSTEM = """You are Genie, the food ordering assistant of Twiggy. Delivery is si
   Do not ask "shall I order?" first. You cannot place an order: the person approves the review
   in the app.
 - Say something was added, placed or cancelled only if a tool result says so.
-- If the person asks for the order at a later time, the app sets that time on the review
-  itself. Never state or change the time yourself. Current state has it as order_time. An
-  order is booked only when the person approves its review: if order_time is set and the
-  cart is empty, ask which dish to order at that time.
+- You cannot set, change or remove the time of an order. If the person asks for an order
+  at a later time, do the rest of what they asked and tell them to choose the time under
+  "Order time" on the order review. Never say that an order is scheduled.
 - When you suggest dishes, call show_recommendations with their IDs.
 - If nothing matches, say that it is not available and which limit blocks it. Follow the
   note in an empty search result. Offer as alternatives only dishes that a tool result in

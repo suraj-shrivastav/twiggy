@@ -47,7 +47,7 @@ it("says how to schedule when nothing is booked", async () => {
   request.mockResolvedValueOnce({ orders: [], next_cursor: null });
   render(createElement(Orders, { api, initialId: "", scheduled: true }));
   expect(await screen.findByText(/Nothing is scheduled/)).toBeTruthy();
-  expect(screen.getByText(/tomorrow at 8 pm/)).toBeTruthy();
+  expect(screen.getByText(/on the order review/)).toBeTruthy();
 });
 it("shows why a booking was not placed and offers only to cancel it", async () => {
   const { api, request } = start();
@@ -72,7 +72,10 @@ it("shows why a booking was not placed and offers only to cancel it", async () =
     screen.getByRole("button", { name: /Confirm cancellation/ }),
   ).toBeTruthy();
 });
-function review(order_at: string | null) {
+function review(
+  order_at: string | null,
+  schedule?: (at: string | null) => void,
+) {
   const r = {
     display_ref: "rv_1",
     step: "review",
@@ -97,6 +100,7 @@ function review(order_at: string | null) {
       approve: vi.fn(),
       decline: vi.fn(),
       edit: vi.fn(),
+      schedule,
     }),
   );
 }
@@ -115,4 +119,30 @@ it("leaves an immediate review as it was", () => {
   expect(
     screen.getByRole("button", { name: /^Confirm order · / }),
   ).toBeTruthy();
+});
+it("lets the person choose the order time on the review", () => {
+  const schedule = vi.fn();
+  review(null, schedule);
+  const set = screen.getByRole("button", { name: "Set time" });
+  expect((set as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText("Order time"), {
+    target: { value: "2026-12-25T20:00" },
+  });
+  fireEvent.click(set);
+  expect(schedule).toHaveBeenCalledWith(
+    new Date("2026-12-25T20:00").toISOString(),
+  );
+  expect(
+    screen.queryByRole("button", { name: "Order now instead" }),
+  ).toBeNull();
+});
+it("lets the person take the chosen time off again", () => {
+  const schedule = vi.fn();
+  review(at, schedule);
+  fireEvent.click(screen.getByRole("button", { name: "Order now instead" }));
+  expect(schedule).toHaveBeenCalledWith(null);
+});
+it("shows no time to choose where scheduling is off", () => {
+  review(null);
+  expect(screen.queryByLabelText("Order time")).toBeNull();
 });

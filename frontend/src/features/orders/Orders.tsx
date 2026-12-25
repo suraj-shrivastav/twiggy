@@ -145,8 +145,8 @@ function History({
         page?.orders.length === 0 &&
         (scheduled ? (
           <p>
-            Nothing is scheduled. Ask Genie, for example: “order masala dosa
-            tomorrow at 8 pm”.
+            Nothing is scheduled. To schedule an order, choose its time under
+            “Order time” on the order review.
           </p>
         ) : (
           <p>No orders yet.</p>
