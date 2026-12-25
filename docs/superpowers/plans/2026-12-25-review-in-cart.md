@@ -140,10 +140,10 @@ It does not list the dishes or the requirements: the cart panel shows both direc
 
 ### Task 7: Check the whole flow and record
 
-- [ ] Backend and frontend checks, all of them, and `npm run build`.
-- [ ] The 40-case eval is not needed: no prompt, tool or model path changes. Say so in `PROGRESS.md`.
-- [ ] In Chromium on the local app with the test account, at desktop and phone width: review from the cart; quantity up and down with the review open; schedule a time; decline; review asked through Genie ("order it"); approve by the button (one simulated order is placed, with the owner's leave); the chat shows the "Order placed" card and never a review card; no console errors.
-- [ ] `PROGRESS.md`: what was done, what is open.
+- [x] Backend and frontend checks, all of them, and `npm run build`.
+- [x] The 40-case eval was run after all: the owner asked for the prompt's pointer to the order time to be corrected (`genie-15`). See `PROGRESS.md`.
+- [x] In Chromium on the local app with the test account, at desktop and phone width: review from the cart; quantity up and down with the review open; schedule a time; decline; review asked through Genie ("order it"); approve by the button (one simulated order is placed, with the owner's leave); the chat shows the "Order placed" card and never a review card; no console errors.
+- [x] `PROGRESS.md`: what was done, what is open.
 
 ## Risks and how the plan meets them
 

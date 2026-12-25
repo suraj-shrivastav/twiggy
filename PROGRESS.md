@@ -1072,9 +1072,22 @@ Found in the browser and fixed:
 
 Checks after these: frontend lint, typecheck, 174 unit tests, build. The 40-case eval was not run and is not needed: no prompt, tool or model path changed.
 
+Owner's leave given; open items checked against the code and fixed at their source:
+- Footer jumping during a reading: real. The checkout collapsed to the small footer and came back. `Conversation` now also reports `previous`, the review being replaced, from the cart change until the reading ends. The cart panel keeps the checkout in place with it, locked: "Updating your review…" where the expiry was, every button off, and the amounts taken from the cart on screen. Nothing can be approved then: `review` is still set only while valid, and `send` still refuses an approval without it. This changes one constraint of the plan: the checkout is now also drawn, locked, while its review is read again. Measured in Chromium: 407 px before, during and after a reading; the section never left the page.
+- Review lines filling the model's history: real. The history holds 12 messages and each reading added one. A review read again by a button now takes the place of the line of the review it replaces, when that line is the last thing said (`review_said` in `genie/controller.py`).
+- Prompt pointing to "Order time": real. It now says to press "Schedule" on the order review in the cart; revision `genie-15`. The empty Schedules hint and the PRD row on the review say the same.
+- Playwright: the mobile chat spec pressed "Decline" in the chat and failed. It now opens the cart from the bar first. All 8 specs pass with `WEB_ORIGIN=http://localhost:3000`. Against a dev server started without `--hostname 127.0.0.1` the default origin fails every spec: Next blocks its dev resources from that host. Not a fault of the code.
+- The one-render delay between the chat's judgement and the cart panel: no fault for ordering (the guard in `send`), and the amounts no longer lag since they come from the cart.
+
+Checks: backend 582 tests (genie 142), ruff, ruff format, mypy; frontend lint, typecheck, 174 unit tests, build, 8 Playwright specs. Each new test watched failing first.
+
+Eval `20261225T072025-review-in-cart` (`genie-15`, DeepSeek V4.1 Flash on Fireworks): 36/40 strict, 36/38 feasible, 0 violations, failed 4, 5, 6, 34, mean turn 8.3 s, p95 14.4 s, 161 model calls. Case 4 ("something nice", must ask a question) is not among the usual three; run again alone three times it passed three times, so it is the model's variance. The report prices this model at 0, so the cost is unknown; earlier runs of this size were about US$0.10.
+
+Order: one simulated order placed on the test account from the cart panel in Chromium at 1440×900. Sent: `review`, then `approve` with the review's reference. The chat showed "Order placed · 2 × Kadai Paneer (Special) · Arriving 1:56 pm – 2:06 pm · ₹456 · Track order" and no review card; the cart emptied to "Review order"; the Orders mark lit; no console errors.
+
 Open:
-- Approval by the button with one simulated order is not done yet: it waits for the owner's leave.
-- The footer still changes size between "Review order", "Updating your review…" and the checkout.
-- Playwright end-to-end specs (`npm run e2e`) were not run.
-- The test cart holds 2 Kadai Paneer (Special), as found.
-- The prompt (`genie-14`, `app/genie/prompts.py`) still tells the model to point the person to "Order time" on the order review. The button is "Schedule" on the review in the cart. Not changed: the plan allows no prompt change, and one would need the eval.
+- Approval above ₹2,000 (the second confirmation) was checked in unit tests only: the test account's cap is ₹500.
+- Approval on the phone width was not repeated with a real order; the same button was exercised there up to "Decline".
+- The footer is small without a review and tall with one. That step is the design; only the flicker during a reading is gone.
+- The "Order placed" card shows no restaurant name for this order (known from before: the cart is empty by then).
+- The test cart is now empty; the test account has one more simulated order.
