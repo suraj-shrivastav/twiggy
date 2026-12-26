@@ -5,13 +5,7 @@ import { useOrderFeed } from "./orders/useOrderFeed";
 import { Conversation } from "./chat/Conversation";
 import { Composer } from "./chat/Composer";
 import { useCallback, useMemo, useState } from "react";
-import {
-  BookOpen,
-  CalendarClock,
-  MapPin,
-  RefreshCw,
-  ShoppingBag,
-} from "lucide-react";
+import { BookOpen, CalendarClock, RefreshCw, ShoppingBag } from "lucide-react";
 import { Api } from "@/lib/api";
 import type {
   Cart,
@@ -185,15 +179,6 @@ export function Workspace({
           <div className="tabs">
             <Button
               variant="outline"
-              className="pill city"
-              disabled={locked}
-              onClick={() => setEdit(true)}
-            >
-              <MapPin />
-              {profile.city}
-            </Button>
-            <Button
-              variant="outline"
               className="pill"
               disabled={locked}
               onClick={() => setBrowse(true)}
@@ -303,6 +288,7 @@ export function Workspace({
         <Sheet
           open={browse || !!outgoing}
           title={outgoing ? "Swap a dish" : "Browse menus"}
+          size="large"
           close={() => {
             setBrowse(false);
             setTarget(undefined);
@@ -326,48 +312,64 @@ export function Workspace({
         </Sheet>
       )}
       {orders !== null && (
-        <Sheet title="Your orders" close={closeOrders}>
+        <Sheet title="Your orders" size="large" close={closeOrders}>
           <Orders api={api} initialId={orders} />
         </Sheet>
       )}
       {schedule && (
         <Sheet
           title="Your schedules"
+          size="large"
           close={() => {
             closeOrders();
             setSchedule(false);
           }}
         >
-          <Button
-            disabled={disabled}
-            onClick={() => {
-              closeOrders();
-              setSchedule(false);
-              // With dishes in the cart the next step is its review in the cart, where
-              // the time is set. With none, it is telling Genie what to order.
-              if (cart?.items.length) actions.open();
-              else
-                setTimeout(() =>
-                  document
-                    .querySelector<HTMLElement>('[aria-label="Message Genie"]')
-                    ?.focus(),
-                );
-            }}
-          >
-            <CalendarClock />
-            {cart?.items.length ? "Schedule this cart" : "Schedule an order"}
-          </Button>
-          <Orders api={api} initialId="" scheduled />
+          <Orders
+            api={api}
+            initialId=""
+            scheduled
+            action={
+              <Button
+                disabled={disabled}
+                onClick={() => {
+                  closeOrders();
+                  setSchedule(false);
+                  // With dishes in the cart the next step is its review in the cart, where
+                  // the time is set. With none, it is telling Genie what to order.
+                  if (cart?.items.length) actions.open();
+                  else
+                    setTimeout(() =>
+                      document
+                        .querySelector<HTMLElement>(
+                          '[aria-label="Message Genie"]',
+                        )
+                        ?.focus(),
+                    );
+                }}
+              >
+                <CalendarClock />
+                {cart?.items.length
+                  ? "Schedule this cart"
+                  : "Schedule an order"}
+              </Button>
+            }
+          />
         </Sheet>
       )}
       {edit && (
-        <Sheet title="Your preferences" close={() => setEdit(false)}>
+        <Sheet
+          title="Your preferences"
+          size="medium"
+          close={() => setEdit(false)}
+        >
           {preferences}
         </Sheet>
       )}
       {side && (
         <Sheet
           title={side === "habits" ? "Your food habits" : "MCP access"}
+          size="medium"
           close={() => setSide(undefined)}
         >
           {side === "habits" ? habits : access}

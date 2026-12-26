@@ -1847,3 +1847,65 @@ On branch `fix/landing-no-voice`.
 - Voice is behind a switch, so the landing page no longer mentions it: the "Say it" step says "Type what you want", and the Voice feature tile is gone. The last two feature tiles are wider so the grid has no gap; on phones the last one spans the row.
 - Checks: unit 228 of 228, lint, typecheck, features section viewed at 1280 and 390 wide. Browser tests not run.
 - Seen, not changed: at 390 wide the header's Menu button runs off the right of the header.
+
+## Phone header fixed · 26 December 2026
+
+On branch `fix/mobile-header`, not committed.
+
+- The header overflowed below about 430 wide: logo, theme button, "Start ordering" and Menu did not fit. Up to 480 wide the button now reads "Start" with tighter spacing; below 360 the logo shows the bowl only.
+- Checks: header measured at 320 to 1100 wide with every item inside it, Menu opened at 390, docs header viewed at 320; unit 228 of 228, lint, typecheck. Browser tests not run.
+
+## Broader dialogs, no scrollbars, city button removed · 26 December 2026
+
+On branch `fix/wide-dialogs`, which also holds the uncommitted phone header fix. Not committed.
+
+- Menus, Orders and Schedules open in a broad dialog (up to 68rem) with dishes and orders in columns. Preferences, Food habits and MCP access use a middle size. Confirmations, sign-in and the date picker are unchanged, and so is the phone sheet.
+- Dialogs, the chat scroll area and the cart rail still scroll but show no scrollbar.
+- The city button is gone from the header; the city is changed under Profile, Preferences.
+- Checks: unit 228 of 228, lint, typecheck, browser tests 18 of 18. Dialogs viewed with fixture data at 1280 and 390 wide, not against the real backend.
+
+## Order and schedule lists redesigned · 26 December 2026
+
+On branch `fix/wide-dialogs`, not committed.
+
+- Refresh is a small button at the top right; "Schedule an order" sits in the same place in Schedules.
+- Each order is a card: restaurant and total, a status label, the time, a short order number and a "View order" text link. Empty lists show a centred note.
+- Checks: unit 228 of 228 (one test updated for the short number), lint, typecheck, browser tests 18 of 18. Viewed with fixture data in the dark theme.
+
+## Steady broad dialogs with the chat's line art · 26 December 2026
+
+On branch `fix/wide-dialogs`, not committed.
+
+- "Checking orders…" and "Checking order…" are read to screen readers but no longer shown, and the broad dialogs keep a minimum height, so they do not resize when the list arrives.
+- Menus, Orders and Schedules have the chat panel's background and line art.
+- Checks: unit 228 of 228, lint, typecheck, browser tests 18 of 18; dialog height measured the same while loading and loaded.
+
+## Softer dialog art, cards no longer stretch · 26 December 2026
+
+On branch `fix/wide-dialogs`, not committed.
+
+- The line art in the broad dialogs is blurred and fainter than in the chat.
+- Opening a dish's details no longer stretches the card beside it, in the chat or in Menus.
+- Checks: unit 228 of 228, browser tests 18 of 18.
+
+## Dish details float over the card · 26 December 2026
+
+On branch `fix/wide-dialogs`, not committed.
+
+- Opening a dish's details no longer changes any card's size or leaves a gap: the details float over the card. The info button or Escape closes them. This replaces the earlier no-stretch change.
+- Checks: card positions measured unchanged in Menus, unit 228 of 228, lint, typecheck, browser tests 18 of 18. Not viewed in the chat.
+
+## Dish details open on hover · 26 December 2026
+
+- With a mouse, the details show while the pointer is on the info button and close when it leaves. Touch and keyboard still press the button.
+- Checks: hover, click and tap behaviour measured in Menus; unit 228 of 228, lint, typecheck, browser tests 18 of 18.
+
+## Swap dialog: reasons and menu button · 26 December 2026
+
+- "restricted" was the raw availability word: the server marks a dish so when it breaks the diet or an avoided allergen. The card now says why, and the dish being swapped says "In your cart now".
+- "See this restaurant's menu" is a small button at the top right. The dark focus ring around dialogs is gone.
+- Checks: unit 228 of 228, lint, typecheck, browser tests 18 of 18; swap dialog viewed with fixture data.
+
+## Cart warnings say what is wrong · 26 December 2026
+
+- A dish in the cart that cannot be ordered now says why (an avoided allergen, not vegetarian, unavailable) in place of the raw status word. Cart-wide blockers read as sentences.

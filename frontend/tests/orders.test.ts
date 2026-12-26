@@ -49,7 +49,7 @@ it("paginates and tracks only the explicitly selected order", async () => {
     .mockResolvedValueOnce(detail);
   show();
   await click(/Older orders/);
-  await screen.findByText("other");
+  await screen.findByText("#other");
   expect(request).toHaveBeenCalledWith("/orders?cursor=a%2Bb");
   await click(/View order order-1/);
   expect(await screen.findByText(/Sample Dosa/)).toBeTruthy();
