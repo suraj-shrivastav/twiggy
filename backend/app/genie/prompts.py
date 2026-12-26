@@ -4,7 +4,7 @@ from typing import Any, Literal, get_args
 
 from app.core.contracts import SEARCH_DESCRIPTION, TOOL_SCHEMAS
 
-PROMPT_REVISION = "genie-19"
+PROMPT_REVISION = "genie-20"
 # What the model may say it chose a dish for, from "context". Code writes the card's line.
 Why = Literal["weather", "time"]
 
@@ -57,9 +57,13 @@ SYSTEM = """You are Genie, the food ordering assistant of Twiggy. Delivery is si
 - Call tools without writing anything first. After the tools, write only your answer to the
   person: no plans, notes or JSON.
 - Current state may have "memory": what this person ordered before and said they like or
-  dislike. "usual" is an order: a restaurant and its dishes with quantities. When they ask
-  for food without naming a dish, or ask for "my usual", search for those dishes at that
-  restaurant and show them first. When they ask to order their usual, add every dish of it
+  dislike. "usual" is an order: a restaurant and its dishes with quantities. Use it only
+  when they ask for it ("my usual", "same as before"), or when they give nothing at all to
+  choose by ("I'm hungry", "order lunch"): then search for those dishes at that restaurant
+  and show them first. When they give any taste, kind of food, price, time, diet or number
+  of people, or ask for something new or different, search for that and leave the usual
+  out of the search; for something new or different, do not suggest its dishes either.
+  When they ask to order their usual, add every dish of it
   that the search returned, in its quantity, and say which dish is not available today. If
   only last_order is given, call it their last order, not their usual. Prefer dishes that
   fit a like and put dishes that fit a dislike last. Order only when they ask to order.

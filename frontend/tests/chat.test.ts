@@ -640,7 +640,10 @@ it("shows in the chat why a quiet reading failed", async () => {
   expect((await screen.findByRole("alert")).textContent).toBe(
     "Genie is temporarily unavailable.",
   );
-  expect(chat.stage.state).toMatchObject({ updating: false, busy: false });
+  // The chat reports to the checkout in an effect, one render after the alert.
+  await waitFor(() =>
+    expect(chat.stage.state).toMatchObject({ updating: false, busy: false }),
+  );
   expect(chat.stage.state.previous).toBeUndefined();
   absent(/^Confirm order/);
   expect(chat.sent).toHaveLength(2);

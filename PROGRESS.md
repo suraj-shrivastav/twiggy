@@ -1829,3 +1829,13 @@ On branch `feat/client-logos`, not committed.
 - The landing page's grid is also behind the account and loading screens.
 - Sign-up and sign-in open in a dialog over the blurred landing page. Email links and expired sessions keep the full page.
 - `feat/client-logos` is now on `origin/main` (d94ebf9), still uncommitted. 227 of 228 unit tests pass in the full run; `shows in the chat why a quiet reading failed` fails intermittently on this branch and passed alone. The order history browser test fails here and on `main`: its button is renamed once an order is arriving.
+
+## Two tests fixed, usual-order behaviour traced · 26 December 2026
+
+On branch `fix/tests-and-usual`.
+
+- `quiet reading` chat test: it read the checkout state one render before the effect that reports it. It now waits. Order history browser test: the button's name grows once an order is arriving; it now matches the start of the name. Unit suite 228 of 228 five times; order history 6 of 6.
+- Why Genie brings up the usual order: the rule in `backend/app/genie/prompts.py` says to search the usual first "when they ask for food without naming a dish". With a probe of about 60 live calls and a made-up usual order, broad requests ("something different today", "suggest something new", "what should I eat") went to the usual; requests naming a cuisine, dessert or price did not. Nothing changed; the owner asked for the cause only.
+- The local `.env` has preference memory off, and the local server received no chat turn, so the owner's own sessions were not inspected.
+- Then the owner asked for the fix. The usual order is now used only when asked for, or when the request gives nothing to choose by (`genie-20`). Probe, 3 runs each: "something different today", "suggest something new", "something spicy", "veg food for two" and "something sweet under 300" left the usual out; "something quick" used it once in 3; "my usual", "same as before", "I am hungry", "order lunch" and "what should I eat" used it.
+- Backend: ruff clean, 105 chat tests that need no database passed. The database tests were not run: the owner asked not to use the test database, and they create and drop databases, so they were not pointed at the deployed one.

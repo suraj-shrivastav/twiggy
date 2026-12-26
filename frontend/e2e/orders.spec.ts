@@ -53,7 +53,8 @@ test("order history, reload, explicit cancellation and keyboard dismissal with f
     return route.abort();
   });
   await page.goto("/");
-  const trigger = page.getByRole("button", { name: "Orders", exact: true });
+  const trigger = // Its name grows to "Orders 1 order arriving" once the orders are read.
+    page.getByRole("button", { name: /^Orders/ });
   await trigger.click();
   const dialog = page.getByRole("dialog", { name: "Your orders" });
   await dialog.getByRole("button", { name: "View order order-1" }).click();
