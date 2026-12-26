@@ -1715,3 +1715,12 @@ Full report: [docs/latency-fixes.md](docs/latency-fixes.md). 17 code commits, lo
 **Waiting for the owner.** The word to push `perf/latency-fixes` and open a pull request. Setting `LLM_REASONING_EFFORT=none` on Render and in `.env.render` if it is missing. Deleting `MCP_SERVER_URL` on Render and in `.env.render`. A choice on each item not built.
 
 **Model spend so far:** about US$1.60 of the US$10 allowed.
+
+## External MCP token lifetime: 30 days (`feat/mcp-token-30-days`) · 26 December 2026
+
+Owner's decision: a token a user issues for an outside agent lasts 30 days, not 24 hours.
+
+- **Changed:** default and limit of `mcp_external_token_ttl_seconds` are 2592000. No migration. `.env.example` and the master plan's H07 decision say the same. The evaluator token stays at 24 hours and Genie's own token at 10 minutes or less.
+- **Test first:** a new API test failed with 86400 and passes with the change.
+- **For each environment:** a set `MCP_EXTERNAL_TOKEN_TTL_SECONDS` overrides the default. Remove it or set 2592000, only after this code is in place: the old code refuses to start with a larger value. Tokens already issued keep their 24 hours.
+- **Open, owner's choice:** the token list shows the 50 newest unexpired tokens and issuing has no limit, so an older token can drop out of the list and can then not be revoked there.

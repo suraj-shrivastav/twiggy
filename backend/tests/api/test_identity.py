@@ -297,6 +297,22 @@ async def test_owner_issues_lists_and_revokes_external_tokens_others_cannot(app_
         await resolve_bearer(app.state.db, app.state.secrets, issued["token"])
 
 
+async def test_an_external_token_lasts_thirty_days_by_default(app_client, owner_engine):
+    app, client = app_client
+    csrf = await register(app, client, "month@example.test")
+    await client.put("/api/profile", json=PROFILE, headers=csrf)
+    issued = (await client.post("/api/mcp-tokens", headers=csrf, json={})).json()
+
+    lifetime = await scalar(
+        owner_engine,
+        "SELECT extract(epoch FROM expires_at - created_at)::int "
+        "FROM twiggy.mcp_tokens WHERE id = :t",
+        t=issued["id"],
+    )
+
+    assert lifetime == 30 * 24 * 60 * 60
+
+
 async def test_expired_or_garbage_bearers_are_rejected(app_client, owner_engine):
     app, client = app_client
     token = (await client.post("/api/eval/token", json=EVAL_BODY)).json()["token"]

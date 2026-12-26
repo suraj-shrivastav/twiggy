@@ -42,7 +42,7 @@ class Settings(BaseSettings):
 
     mcp_server_url: str = "http://localhost:8000/mcp"
     mcp_allowed_origins: str = "http://localhost:3000,http://localhost:8000"
-    mcp_external_token_ttl_seconds: int = Field(default=86400, gt=0, le=86400)
+    mcp_external_token_ttl_seconds: int = Field(default=2592000, gt=0, le=2592000)  # 30 days
     mcp_delegated_token_ttl_seconds: int = Field(default=600, gt=0, le=600)
     eval_token_ttl_seconds: int = Field(default=86400, gt=0, le=86400)
     eval_token_limit_per_minute: int = Field(default=30, gt=0)
