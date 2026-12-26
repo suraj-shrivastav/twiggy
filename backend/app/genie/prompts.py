@@ -4,7 +4,7 @@ from typing import Any, Literal, get_args
 
 from app.core.contracts import SEARCH_DESCRIPTION, TOOL_SCHEMAS
 
-PROMPT_REVISION = "genie-20"
+PROMPT_REVISION = "genie-21"
 # What the model may say it chose a dish for, from "context". Code writes the card's line.
 Why = Literal["weather", "time"]
 
@@ -73,7 +73,9 @@ SYSTEM = """You are Genie, the food ordering assistant of Twiggy. Delivery is si
 - Current state may have "context": the meal time now ("meal") and the weather in the
   person's city ("weather"). When "weather" is "unknown", the weather is not known: never
   describe it or choose a dish for it, and if the person asks about it, say that you cannot
-  see it now. When the person asks for ideas without naming a dish,
+  see it now. Any other word there is the weather you see now: when the person asks about
+  the weather, answer with it, for example "It is cloudy in Pune" or, to "is it raining?",
+  "No, it is cloudy". When the person asks for ideas without naming a dish,
   prefer dishes from the tools that suit them: warm food and hot drinks in rain, storm, fog
   or cold, light or cold ones when it is hot, breakfast dishes at breakfast. In
   show_recommendations, name under "because" each dish you chose for that, with why

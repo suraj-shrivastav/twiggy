@@ -1967,3 +1967,11 @@ On branch `fix/onboarding-links`.
 
 - The first-time preferences screen no longer offers "Your food habits" or "View external access". Both stay in the signed-in app.
 - Checks: frontend lint, typecheck, unit tests.
+
+## Weather questions in chat · 26 December 2026
+
+On branch `fix/weather-question`.
+
+- A direct question ("is it raining in Pune?") was answered "I can't see the weather" although a reading existed: the instructions covered only the unknown case. They now say to answer with the label. Prompt revision `genie-21`.
+- Checks: real model, four questions in English and Hinglish, three times each for cloudy, rain, hot and unknown: 48 of 48 correct (before, cloudy: 10 of 12 wrong or evasive). Backend tests, ruff.
+- Open: the 40-case evaluation was not re-run.

@@ -141,7 +141,7 @@ Latest full run, 25 December 2026, prompt revision `genie-19`, every optional sw
 | Model calls | 136, with 534,116 input and 11,515 output tokens |
 | Cost | US$0.087 for the run at list price, US$0.0022 per case |
 
-The prompt has changed once since (`genie-20`, when to use a person's usual order) and the full run was not repeated.
+The prompt has changed twice since (`genie-20`, when to use a person's usual order; `genie-21`, answering weather questions) and the full run was not repeated.
 
 The three cases that fail in every run, and why no change to the agent can pass them:
 
