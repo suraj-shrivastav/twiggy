@@ -1,5 +1,6 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useSyncExternalStore } from "react";
+import { Landing } from "@/features/landing/Landing";
 import { Api, message } from "@/lib/api";
 import { onComeback } from "@/lib/comeback";
 import type {
@@ -30,7 +31,22 @@ function ahead<T>(request: Promise<T>) {
   request.catch(() => {});
   return request;
 }
+// Set while this browser holds a session, so its owner does not see the landing page.
+const SEEN = "twiggy-signed-in";
+function watchHash(changed: () => void) {
+  addEventListener("hashchange", changed);
+  return () => removeEventListener("hashchange", changed);
+}
+// What the address and this browser say before the session check answers.
+function arrival() {
+  if (location.hash === "#signin") return "login";
+  if (location.hash === "#signup") return "signup";
+  if (new URL(location.href).searchParams.has("auth")) return "callback";
+  return globalThis.localStorage?.getItem(SEEN) ? "returning" : "visitor";
+}
 export default function Page() {
+  // The built page is the landing page: the server snapshot is a first-time visitor.
+  const arrived = useSyncExternalStore(watchHash, arrival, () => "visitor");
   const [unverified, setUnverified] = useState(false);
   const [epoch, setEpoch] = useState(0),
     [account, setAccount] = useState<Account>(),
@@ -80,6 +96,8 @@ export default function Page() {
         const cart = ready ? early.cart : undefined;
         const profile = ready ? await early.profile : undefined;
         if (api.signal.aborted) return;
+        if (session.authenticated) globalThis.localStorage?.setItem(SEEN, "1");
+        else globalThis.localStorage?.removeItem(SEEN);
         if (callback && callback !== "reset") {
           url.searchParams.delete("auth");
           history.replaceState(null, "", url);
@@ -130,16 +148,26 @@ export default function Page() {
       stop();
     };
   }, [epoch]);
-  function changed(info = "") {
+  // `at` is where a signed-out tab lands: the landing page, or the sign-in form.
+  function changed(info = "", at = "") {
     account?.api.close();
     const channel = new BroadcastChannel("twiggy-session");
     channel.postMessage("changed");
     channel.close();
     const url = new URL(location.href);
     url.searchParams.delete("auth");
+    url.hash = at;
     history.replaceState(null, "", url);
+    globalThis.localStorage?.removeItem(SEEN);
     reload(info);
   }
+  // A visitor reads the landing page without waiting for the session check.
+  const guest =
+    arrived === "visitor" &&
+    !notice &&
+    !account?.callback &&
+    !account?.session.authenticated;
+  if (guest) return <Landing />;
   if (!account)
     return (
       <main className="center">
@@ -182,7 +210,8 @@ export default function Page() {
       <>
         {warning}
         <AuthForm
-          key={epoch}
+          key={epoch + arrived}
+          start={arrived === "signup" ? "signup" : "login"}
           api={api}
           reset={callback === "reset" && session.authenticated}
           notice={notice || (callback ? "Please sign in to continue." : "")}
@@ -193,7 +222,7 @@ export default function Page() {
   async function logout() {
     try {
       await api.request("/auth/logout", "POST");
-      changed();
+      changed("", "signin");
     } catch (e) {
       if (!api.signal.aborted) setNotice(message(e));
     }
