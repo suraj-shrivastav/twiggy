@@ -352,7 +352,12 @@
       background: var(--accent);
       color: var(--accent-foreground);
     }
+    option::checkmark {
+      color: var(--action-text);
+    }
     option:checked {
+      background: var(--accent);
+      color: var(--accent-foreground);
       font-weight: 700;
     }
   }
@@ -1842,5 +1847,135 @@
   }
   header .theme-toggle {
     flex: none;
+  }
+}
+@layer components {
+  /* The profile menu. */
+  .me .chevron {
+    width: 0.9em;
+    height: 0.9em;
+    opacity: 0.7;
+  }
+  .usermenu-spot {
+    z-index: 40;
+  }
+  .usermenu {
+    width: min(18rem, calc(100vw - 2 * var(--md)));
+    padding: var(--xs);
+    display: grid;
+    gap: 2px;
+    background: var(--card);
+    color: var(--foreground);
+    border: var(--rule);
+    border-radius: var(--panel);
+    box-shadow: var(--shadow);
+    outline: none;
+    transform-origin: top right;
+    transition:
+      opacity var(--motion),
+      transform var(--motion);
+  }
+  .usermenu[data-starting-style],
+  .usermenu[data-ending-style] {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  .usermenu-head {
+    display: grid;
+    gap: var(--unit);
+    padding: var(--sm);
+    margin-bottom: var(--unit);
+    border-bottom: var(--rule);
+  }
+  .usermenu-item {
+    display: flex;
+    align-items: center;
+    gap: var(--sm);
+    min-height: var(--tap);
+    padding: 0 var(--sm);
+    border-radius: var(--control);
+    color: var(--foreground);
+    text-decoration: none;
+    cursor: pointer;
+    outline: none;
+  }
+  .usermenu-item[data-highlighted] {
+    background: var(--accent);
+    color: var(--accent-foreground);
+  }
+  .usermenu-item.out {
+    color: var(--destructive);
+  }
+  .usermenu-line {
+    border-top: var(--rule);
+    margin: var(--unit) 0;
+  }
+
+  /* Preferences: chips without boxes, and a save button that stays in reach. */
+  .prefs fieldset > legend {
+    margin-bottom: var(--xs);
+  }
+  .chips-pick .check {
+    position: relative;
+    cursor: pointer;
+  }
+  .chips-pick input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    margin: 0;
+    cursor: pointer;
+  }
+  .chips-pick .check:has(:checked)::before {
+    content: "✓";
+  }
+  .chips-pick .check:has(:focus-visible) {
+    outline: 3px solid var(--ring);
+    outline-offset: 3px;
+  }
+  .chips-pick .check {
+    text-transform: capitalize;
+  }
+  dialog .prefs .save {
+    position: sticky;
+    bottom: 0;
+  }
+
+  /* MCP access. */
+  .endpoint {
+    display: grid;
+    gap: var(--unit);
+    padding: var(--md);
+    border: var(--rule);
+    border-radius: var(--control);
+    background: var(--background);
+  }
+  .endpoint a {
+    color: var(--action-text);
+    font-size: var(--meta);
+  }
+}
+@layer components {
+  /* The landing page's squared paper, behind the account form too. */
+  .auth,
+  .center {
+    background-image:
+      linear-gradient(var(--hairline) 1px, transparent 1px),
+      linear-gradient(90deg, var(--hairline) 1px, transparent 1px);
+    background-size: 5rem 5rem;
+  }
+}
+@layer components {
+  /* The sign-up and sign-in dialog. */
+  .account-bare .row {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    font-size: var(--meta);
+  }
+}
+@layer components {
+  /* A dialog over the landing page blurs it. */
+  body:has(.landing) dialog::backdrop {
+    backdrop-filter: blur(10px);
   }
 }

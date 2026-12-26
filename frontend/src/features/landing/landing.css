@@ -671,8 +671,12 @@ html:has(.landing) {
   width: 2.5rem;
   height: 2.5rem;
   border-radius: var(--small);
-  background: var(--ink);
-  color: var(--bone-hi);
+  /* White behind every logo, so each keeps its own colours. */
+  background: var(--white);
+}
+.landing .orbit a img {
+  width: 1.625rem;
+  height: 1.625rem;
 }
 .landing .chips {
   display: flex;

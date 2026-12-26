@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Api, message } from "@/lib/api";
 import type { DishHabit, Memory } from "@/lib/generated/contracts";
 import { Button } from "@/components/ui/button";
@@ -24,7 +24,13 @@ export function habitLines(memory: Memory): string[] {
   );
 }
 
-export function MemoryPanel({ api }: { api: Api }) {
+export function MemoryPanel({
+  api,
+  auto = false,
+}: {
+  api: Api;
+  auto?: boolean; // In its own dialog it reads at once.
+}) {
   const [memory, setMemory] = useState<Memory>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -49,12 +55,20 @@ export function MemoryPanel({ api }: { api: Api }) {
     }
   }
 
+  useEffect(() => {
+    if (!auto) return;
+    api.request<Memory>("/memory").then(setMemory, (e) => setError(message(e)));
+  }, [api, auto]);
+
   const lines = memory ? habitLines(memory) : [];
   return (
     <section className="stack">
-      <Button variant="ghost" disabled={busy} onClick={() => load()}>
-        Your food habits
-      </Button>
+      {!auto && (
+        <Button variant="ghost" disabled={busy} onClick={() => load()}>
+          Your food habits
+        </Button>
+      )}
+      {auto && !memory && !error && <p role="status">Reading your habits…</p>}
       {lines.map((line) => (
         <p key={line}>{line}</p>
       ))}

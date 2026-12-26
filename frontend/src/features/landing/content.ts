@@ -7,14 +7,14 @@ const bearer = (value: string) => ({ Authorization: "Bearer " + value });
 
 export type Client = {
   name: string;
-  mark: string;
+  logo: string; // In public/logos.
   where: string;
   code: string;
 };
 export const clients: Client[] = [
   {
     name: "Claude Code",
-    mark: "CC",
+    logo: "/logos/claude-code.svg",
     where: "Add to .mcp.json in your project.",
     code: json({
       type: "http",
@@ -24,7 +24,7 @@ export const clients: Client[] = [
   },
   {
     name: "Claude app",
-    mark: "Cl",
+    logo: "/logos/claude.svg",
     where: "Settings, Connectors, Add custom connector.",
     code: `URL:            ${MCP_URL}
 Sign-in method: API key
@@ -33,7 +33,7 @@ Key:            your Twiggy token`,
   },
   {
     name: "Codex",
-    mark: "Cx",
+    logo: "/logos/codex.svg",
     where: "Add to ~/.codex/config.toml.",
     code: `[mcp_servers.twiggy]
 url = "${MCP_URL}"
@@ -41,13 +41,13 @@ bearer_token_env_var = "TWIGGY_TOKEN"`,
   },
   {
     name: "Cursor",
-    mark: "Cu",
+    logo: "/logos/cursor.svg",
     where: "Add to ~/.cursor/mcp.json.",
     code: json({ url: MCP_URL, headers: bearer("${env:TWIGGY_TOKEN}") }),
   },
   {
     name: "VS Code",
-    mark: "VS",
+    logo: "/logos/vscode.svg",
     where: "Add to .mcp.json in your workspace.",
     code: json({
       type: "http",
@@ -57,7 +57,7 @@ bearer_token_env_var = "TWIGGY_TOKEN"`,
   },
   {
     name: "Gemini CLI",
-    mark: "Ge",
+    logo: "/logos/gemini-cli.svg",
     where: "Add to ~/.gemini/settings.json.",
     code: json({ httpUrl: MCP_URL, headers: bearer("<your token>") }),
   },

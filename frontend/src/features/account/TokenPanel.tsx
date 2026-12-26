@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { MCP_URL } from "@/features/landing/content";
 import { Api, message } from "@/lib/api";
 import type { IssuedToken, TokenList } from "@/lib/generated/contracts";
 import { Button } from "@/components/ui/button";
@@ -37,7 +38,13 @@ function TokenReveal({
   );
 }
 
-export function TokenPanel({ api }: { api: Api }) {
+export function TokenPanel({
+  api,
+  auto = false,
+}: {
+  api: Api;
+  auto?: boolean; // In its own dialog it lists the tokens at once.
+}) {
   const [list, setList] = useState<TokenList>();
   const [issued, setIssued] = useState<IssuedToken>();
   const [error, setError] = useState("");
@@ -72,6 +79,13 @@ export function TokenPanel({ api }: { api: Api }) {
     }
   }
 
+  useEffect(() => {
+    if (!auto) return;
+    api
+      .request<TokenList>("/mcp-tokens")
+      .then(setList, (e) => setError(message(e)));
+  }, [api, auto]);
+
   if (issued)
     return (
       <TokenReveal
@@ -85,16 +99,36 @@ export function TokenPanel({ api }: { api: Api }) {
     );
   return (
     <section className="stack">
-      <Button variant="ghost" disabled={busy} onClick={() => load()}>
-        View external access
-      </Button>
+      {auto ? (
+        <div className="endpoint">
+          <small>Server URL</small>
+          <code>{MCP_URL}</code>
+          <a href="/docs" target="_blank" rel="noreferrer">
+            How to connect your client
+          </a>
+        </div>
+      ) : (
+        <Button variant="ghost" disabled={busy} onClick={() => load()}>
+          View external access
+        </Button>
+      )}
+      {auto && !list && !error && <p role="status">Reading your tokens…</p>}
+      {auto && !list && error && (
+        <Button variant="outline" disabled={busy} onClick={() => load()}>
+          Try again
+        </Button>
+      )}
       {list && (
         <>
           <p>
             Use an external MCP token to connect a trusted client to your
             account. Keep it private.
           </p>
-          <Button variant="outline" disabled={busy} onClick={issue}>
+          <Button
+            variant={auto ? "default" : "outline"}
+            disabled={busy}
+            onClick={issue}
+          >
             Issue MCP token
           </Button>
           {list.tokens.length === 0 && <small>No credentials issued.</small>}

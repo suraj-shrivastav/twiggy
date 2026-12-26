@@ -92,7 +92,7 @@ export default function Docs() {
           <h2>Get a token</h2>
           <ol className="list">
             <li>
-              Open your preferences and choose <b>View external access</b>.
+              Open <b>Profile</b> and choose <b>MCP access</b>.
             </li>
             <li>
               Choose <b>Issue MCP token</b> and copy it. It is shown once.

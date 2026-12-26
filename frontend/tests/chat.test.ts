@@ -970,6 +970,6 @@ it("closes the order stream when the person signs out", async () => {
   opened[0].open();
   fireEvent.click(await screen.findByText("Sign out"));
   await waitFor(() => expect(opened[0].closed).toBe(true));
-  expect(await screen.findByText(/sign in/i)).toBeTruthy();
+  expect(await screen.findByLabelText("Email")).toBeTruthy();
   expect(opened).toHaveLength(1);
 });

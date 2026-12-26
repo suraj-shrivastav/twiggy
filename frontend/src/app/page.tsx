@@ -149,6 +149,16 @@ export default function Page() {
       stop();
     };
   }, [epoch]);
+  // Keeps the landing page from flashing between sign-in and the workspace.
+  function signedIn(info?: string) {
+    globalThis.localStorage?.setItem(SEEN, "1");
+    changed(info);
+  }
+  function dismiss() {
+    history.replaceState(null, "", location.pathname + location.search);
+    // replaceState is silent, so say that the address changed.
+    dispatchEvent(new HashChangeEvent("hashchange"));
+  }
   // `at` is where a signed-out tab lands: the landing page, or the sign-in form.
   function changed(info = "", at = "") {
     account?.api.close();
@@ -159,16 +169,33 @@ export default function Page() {
     url.searchParams.delete("auth");
     url.hash = at;
     history.replaceState(null, "", url);
-    globalThis.localStorage?.removeItem(SEEN);
     reload(info);
   }
-  // A visitor reads the landing page without waiting for the session check.
+  // A visitor reads the landing page without waiting for the session check, and
+  // signs up or in over it. Email links and expired sessions get the full page.
+  const asking = arrived === "login" || arrived === "signup";
   const guest =
-    arrived === "visitor" &&
+    (arrived === "visitor" || (asking && !error)) &&
     !notice &&
     !account?.callback &&
     !account?.session.authenticated;
-  if (guest) return <Landing />;
+  if (guest)
+    return (
+      <>
+        <Landing />
+        {asking && account && (
+          <AuthForm
+            key={epoch + arrived}
+            api={account.api}
+            start={arrived}
+            reset={false}
+            notice=""
+            reload={signedIn}
+            close={dismiss}
+          />
+        )}
+      </>
+    );
   if (!account)
     return (
       <main className="center">
@@ -223,21 +250,14 @@ export default function Page() {
   async function logout() {
     try {
       await api.request("/auth/logout", "POST");
+      globalThis.localStorage?.removeItem(SEEN);
       changed("", "signin");
     } catch (e) {
       if (!api.signal.aborted) setNotice(message(e));
     }
   }
-  const settings = (
-    <>
-      <ProfileForm api={api} profile={profile} saved={saved} />
-      {session.features.memory === true && <MemoryPanel api={api} />}
-      <TokenPanel api={api} />
-      <Button variant="ghost" onClick={logout}>
-        Sign out
-      </Button>
-    </>
-  );
+  const preferences = <ProfileForm api={api} profile={profile} saved={saved} />;
+  const memory = session.features.memory === true;
   if (profile)
     return (
       <>
@@ -247,12 +267,15 @@ export default function Page() {
           api={api}
           profile={profile}
           initialCart={account.cart}
-          settings={settings}
+          preferences={preferences}
+          habits={memory ? <MemoryPanel api={api} auto /> : undefined}
+          access={<TokenPanel api={api} auto />}
+          signOut={logout}
           notice={notice}
           voice={session.features.voice === true}
           speech={session.features.speech === true}
           scheduling={session.features.scheduling === true}
-          memory={session.features.memory === true}
+          memory={memory}
           tracking={session.features.tracking === true}
         />
       </>
@@ -264,7 +287,12 @@ export default function Page() {
       <section className="account stack">
         <h2>Your preferences</h2>
         {notice && <p role="status">{notice}</p>}
-        {settings}
+        {preferences}
+        {memory && <MemoryPanel api={api} />}
+        <TokenPanel api={api} />
+        <Button variant="ghost" onClick={logout}>
+          Sign out
+        </Button>
       </section>
       <ThemeToggle />
     </main>
