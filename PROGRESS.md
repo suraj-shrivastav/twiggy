@@ -1733,3 +1733,12 @@ Owner's decision: a token a user issues for an outside agent lasts 30 days, not 
 - **Test first:** a new API test failed with 86400 and passes with the change.
 - **For each environment:** a set `MCP_EXTERNAL_TOKEN_TTL_SECONDS` overrides the default. Remove it or set 2592000, only after this code is in place: the old code refuses to start with a larger value. Tokens already issued keep their 24 hours.
 - **Open, owner's choice:** the token list shows the 50 newest unexpired tokens and issuing has no limit, so an older token can drop out of the list and can then not be revoked there.
+
+## Schedule dialog: a calendar and a list of times (`fix/schedule-picker`) · 26 December 2026
+
+The owner found the dialog cluttered: four rows of pills for day, hour, minute and AM/PM, with day names broken over three lines.
+
+- **Changed:** a calendar of the weeks that hold today and the next 7 days, and one themed list of times, every 15 minutes. Days and times the server would refuse cannot be chosen. A time that passes while the dialog is open is still refused with the same message. No server or contract change.
+- **Test first:** 3 new picker tests failed on the old dialog, then passed.
+- **Checks:** frontend unit tests 221, lint, typecheck, prettier, build and Playwright 16 pass. Looked at in Chromium on desktop and phone width with stubbed data.
+- **Not checked:** Safari and Firefox, where the list of times opens as the browser's own menu; the dialog against the real backend.
