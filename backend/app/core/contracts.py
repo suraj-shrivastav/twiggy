@@ -226,7 +226,8 @@ SEARCH_DESCRIPTION = (
     "'chicken biryani'. For a restaurant they named, set restaurant_name. cuisine is one of: "
     "South Indian, North Indian, Chinese, Street Food, Healthy, Seafood, Biryani, Desserts. "
     "Leave out every argument you do not need. Price, time, diet, allergen and spice "
-    "limits go inside filters."
+    "limits go inside filters. If similar_dish_names comes back, no dish has that name: ask "
+    "the person which they meant before searching again."
 )
 
 
@@ -244,6 +245,8 @@ class SearchRestaurantsInput(Strict):
 class SearchRestaurantsResult(Strict):
     restaurants: list[RestaurantMatch]
     next_cursor: str | None
+    # Only when no dish has the asked name: spellings the person may have meant.
+    similar_dish_names: list[str] = Field(default_factory=list)
 
 
 class GetMenuInput(Strict):

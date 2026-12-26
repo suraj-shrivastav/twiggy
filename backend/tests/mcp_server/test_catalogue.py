@@ -173,3 +173,40 @@ async def test_external_agents_and_genie_read_the_same_search_description(served
         t["function"] for t in TOOL_DEFINITIONS if t["function"]["name"] == "search_restaurants"
     )
     assert genie["description"] == published
+
+
+@pytest.mark.parametrize(
+    "asked, meant",
+    [
+        ("gulab jamoon", "Gulab Jamun"),
+        ("jamoon", "Gulab Jamun"),
+        ("panner butter masala", "Paneer Butter Masala"),
+    ],
+)
+async def test_a_misspelled_dish_gets_the_spelling_it_probably_meant(served, asked, meant):
+    async with served() as (app, http):
+        async with mcp_client(app, await evaluator(http)) as client:
+            found = await call(client, "search_restaurants", dish_name=asked)
+            again = await call(client, "search_restaurants", dish_name=meant)
+
+    # Nothing is swapped in: the person is asked, then the client searches again.
+    assert found["restaurants"] == []
+    assert meant in found["similar_dish_names"]
+    assert again["restaurants"] and again["similar_dish_names"] == []
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        {"dish_name": "zzqx wvbn"},
+        # Spelled right: the limit is what leaves nothing, so no other name is offered.
+        {"dish_name": "Gulab Jamun", "filters": {"max_price_paise": 1}},
+        {"cuisine": "Martian"},
+    ],
+)
+async def test_other_empty_searches_suggest_no_name(served, arguments):
+    async with served() as (app, http):
+        async with mcp_client(app, await evaluator(http)) as client:
+            found = await call(client, "search_restaurants", **arguments)
+
+    assert found["restaurants"] == [] and found["similar_dish_names"] == []

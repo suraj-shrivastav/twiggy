@@ -446,6 +446,7 @@ export type SearchRestaurantsInput = {
 export type SearchRestaurantsResult = {
   next_cursor: string | null;
   restaurants: Array<RestaurantMatch>;
+  similar_dish_names?: Array<string>;
 };
 export type SessionState = {
   actor_id: string | null;

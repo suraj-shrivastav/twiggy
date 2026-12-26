@@ -1935,3 +1935,11 @@ On branch `docs/submission`, not committed.
 On branch `feat/footer-credit`.
 
 - The very bottom of the footer has icon links to the author's portfolio, GitHub and LinkedIn; the repository link now reads "Project on GitHub".
+
+## Misspelled dish search over MCP · 26 December 2026
+
+On branch `fix/search-typo`.
+
+- `search_restaurants` returns `similar_dish_names` when no dish has the asked name, by correcting each word against the city's menus. Nothing is searched or added without the client asking. API contract and web types regenerated.
+- Checks: backend 806 tests on a local throwaway database, ruff, mypy; frontend typecheck and 228 unit tests.
+- Open: the tool description changed, so the chat model reads a new sentence; the 40-case evaluation was not re-run.
