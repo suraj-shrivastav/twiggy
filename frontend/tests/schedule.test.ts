@@ -186,24 +186,64 @@ it("keeps one name on the schedule button, with or without a time", () => {
   expect(screen.getByRole("button", { name: "Schedule" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Change time" })).toBeNull();
 });
-it("lets the person choose the order time in a dialog of the app", () => {
+const hidden = (name: string) =>
+  screen.getByRole("button", { name, hidden: true }) as HTMLButtonElement;
+const times = () =>
+  screen.getByRole("combobox", {
+    name: "Time",
+    hidden: true,
+  }) as HTMLSelectElement;
+// The label of a day of the calendar, as many days after NOW.
+function dayAfter(n: number) {
+  const d = new Date(NOW);
+  d.setDate(d.getDate() + n);
+  return d.toLocaleDateString("en-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+}
+function timeAfter(n: number, hour: number, minute: number) {
+  const d = new Date(NOW);
+  d.setDate(d.getDate() + n);
+  d.setHours(hour, minute, 0, 0);
+  return d.toISOString();
+}
+it("lets the person choose a day on a calendar and a time from a list", () => {
   vi.useFakeTimers({ now: NOW });
   const { schedule } = review(null, true);
   expect(screen.queryByRole("dialog", { hidden: true })).toBeNull();
   pick("Schedule");
-  const set = screen.getByRole("button", { name: "Set time", hidden: true });
-  expect((set as HTMLButtonElement).disabled).toBe(true);
+  expect(hidden("Set time").disabled).toBe(true);
   expect(document.querySelector("input[type=datetime-local]")).toBeNull();
-  for (const name of ["Tomorrow", "8", "30", "PM"])
-    fireEvent.click(screen.getByRole("button", { name, hidden: true }));
-  fireEvent.click(set);
-  const wanted = new Date(NOW);
-  wanted.setDate(wanted.getDate() + 1);
-  wanted.setHours(20, 30, 0, 0);
-  expect(schedule).toHaveBeenCalledWith(wanted.toISOString());
+  fireEvent.click(hidden(dayAfter(1)));
+  expect(hidden(dayAfter(1)).getAttribute("aria-pressed")).toBe("true");
+  fireEvent.change(times(), { target: { value: timeAfter(1, 20, 30) } });
+  fireEvent.click(hidden("Set time"));
+  expect(schedule).toHaveBeenCalledWith(timeAfter(1, 20, 30));
   expect(
     screen.queryByRole("button", { name: "Order now instead", hidden: true }),
   ).toBeNull();
+});
+it("offers only the days and times the server takes", () => {
+  vi.useFakeTimers({ now: NOW });
+  review(null, true);
+  pick("Schedule");
+  expect(hidden(dayAfter(0)).disabled).toBe(false);
+  expect(hidden(dayAfter(7)).disabled).toBe(false);
+  expect(hidden(dayAfter(-1)).disabled).toBe(true);
+  expect(hidden(dayAfter(8)).disabled).toBe(true);
+  const offered = () =>
+    [...times().options].map((o) => o.value).filter(Boolean);
+  for (const n of [0, 7]) {
+    fireEvent.click(hidden(dayAfter(n)));
+    expect(offered().length).toBeGreaterThan(0);
+    for (const value of offered()) {
+      const ahead = Date.parse(value) - NOW.getTime();
+      expect(ahead).toBeGreaterThanOrEqual(60_000);
+      expect(ahead).toBeLessThanOrEqual(7 * 86_400_000);
+    }
+  }
 });
 it("lets the person take the chosen time off again", () => {
   const { schedule } = review(at, true);
@@ -217,15 +257,15 @@ it("shows no schedule button where scheduling is off", () => {
   review(null);
   expect(screen.queryByRole("button", { name: "Schedule" })).toBeNull();
 });
-it("sends no time that is already past", () => {
+it("sends no time that passed while the dialog was open", () => {
   vi.useFakeTimers({ now: NOW });
   const { schedule } = review(null, true);
   pick("Schedule");
-  for (const name of ["Today", "12", "00", "AM"])
-    fireEvent.click(screen.getByRole("button", { name, hidden: true }));
-  fireEvent.click(
-    screen.getByRole("button", { name: "Set time", hidden: true }),
-  );
+  fireEvent.click(hidden(dayAfter(0)));
+  const first = times().options[1].value;
+  fireEvent.change(times(), { target: { value: first } });
+  vi.setSystemTime(Date.parse(first));
+  fireEvent.click(hidden("Set time"));
   expect(schedule).not.toHaveBeenCalled();
   expect(screen.getByRole("alert", { hidden: true }).textContent).toMatch(
     /within 7 days/,

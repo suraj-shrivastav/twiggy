@@ -1112,19 +1112,40 @@
   .receipt small {
     color: var(--muted-foreground);
   }
-  /* The schedule dialog: every choice is a pill of the app, so nothing of the browser shows. */
-  .schedule .cluster .button {
-    min-width: 3.25rem;
-  }
-  .schedule .button[aria-pressed="true"],
-  .schedule .button[aria-pressed="true"]:hover:not(:disabled) {
-    background: var(--primary);
-    color: var(--primary-foreground);
-    border-color: transparent;
+  /* The schedule dialog: a calendar of the app and its themed list of times. */
+  dialog:has(.schedule) {
+    max-width: 24rem;
   }
   .schedule h3 {
     font-size: var(--meta);
     color: var(--muted-foreground);
+  }
+  .calendar {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: var(--unit);
+    justify-items: center;
+  }
+  .calendar span {
+    font-size: var(--meta);
+    color: var(--muted-foreground);
+  }
+  .calendar .button {
+    width: 100%;
+    min-width: 0;
+    aspect-ratio: 1;
+    padding: 0;
+    border-radius: var(--round);
+    color: var(--foreground);
+    text-decoration: none;
+  }
+  .calendar .button[aria-pressed="true"],
+  .calendar .button[aria-pressed="true"]:hover:not(:disabled) {
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+  ::picker(select) {
+    max-height: 16rem;
   }
   /* The review at the foot of the cart: tight, so its buttons stay in reach. */
   .checkout {

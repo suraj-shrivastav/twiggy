@@ -1725,6 +1725,24 @@ Built on branch `feat/landing` from the design in [landingdesign.md](landingdesi
 - Not done: no trial on the live site or with a real backend.
 - The pages state 30-day tokens and name six MCP clients and the switched features as working, as the owner asked. Before deploy: ship the 30-day change, turn the features on, test each client. Only Claude Code has been tried; the Cursor setup is not checked against its documentation.
 
+## External MCP token lifetime: 30 days (`feat/mcp-token-30-days`) · 26 December 2026
+
+Owner's decision: a token a user issues for an outside agent lasts 30 days, not 24 hours.
+
+- **Changed:** default and limit of `mcp_external_token_ttl_seconds` are 2592000. No migration. `.env.example` and the master plan's H07 decision say the same. The evaluator token stays at 24 hours and Genie's own token at 10 minutes or less.
+- **Test first:** a new API test failed with 86400 and passes with the change.
+- **For each environment:** a set `MCP_EXTERNAL_TOKEN_TTL_SECONDS` overrides the default. Remove it or set 2592000, only after this code is in place: the old code refuses to start with a larger value. Tokens already issued keep their 24 hours.
+- **Open, owner's choice:** the token list shows the 50 newest unexpired tokens and issuing has no limit, so an older token can drop out of the list and can then not be revoked there.
+
+## Schedule dialog: a calendar and a list of times (`fix/schedule-picker`) · 26 December 2026
+
+The owner found the dialog cluttered: four rows of pills for day, hour, minute and AM/PM, with day names broken over three lines.
+
+- **Changed:** a calendar of the weeks that hold today and the next 7 days, and one themed list of times, every 15 minutes. Days and times the server would refuse cannot be chosen. A time that passes while the dialog is open is still refused with the same message. No server or contract change.
+- **Test first:** 3 new picker tests failed on the old dialog, then passed.
+- **Checks:** frontend unit tests 221, lint, typecheck, prettier, build and Playwright 16 pass. Looked at in Chromium on desktop and phone width with stubbed data.
+- **Not checked:** Safari and Firefox, where the list of times opens as the browser's own menu; the dialog against the real backend.
+
 ## Light and dark theme (`feat/theme-toggle`, cut from `main` at `572a5ca`) · 26 December 2026
 
 Plan: `docs/superpowers/plans/2026-12-26-theme-toggle.md`. A sun/moon switch is in the app header, the public pages' bar and the sign-in screens. The first visit follows the device; a choice is kept in this browser. Light uses the brand cream and ink, as one token block in `globals.css` plus the few places that assumed dark. No backend change.
