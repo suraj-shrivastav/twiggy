@@ -4,6 +4,7 @@ import { Component, Suspense, createElement, lazy } from "react";
 import type { ReactNode } from "react";
 import type { Order } from "@/lib/generated/contracts";
 import type { OrderStatus, Scene } from "./application/signals";
+import type { Mood } from "./domain/mascot";
 
 // Set at build time. This is the one place it is read.
 const flag = process.env.NEXT_PUBLIC_FEATURE_MASCOT;
@@ -28,6 +29,23 @@ export function MascotDock(scene: Scene) {
     Boundary,
     null,
     createElement(Suspense, { fallback: null }, createElement(Dock, scene)),
+  );
+}
+
+const Figure = lazy(() =>
+  import("./ui/Miso").then((m) => ({ default: m.Miso })),
+);
+// A still Miso for the public pages. It is part of their artwork, so the dock's flag
+// does not hide it.
+export function MisoPortrait({ mood }: { mood: Mood }) {
+  return createElement(
+    Boundary,
+    null,
+    createElement(
+      Suspense,
+      { fallback: null },
+      createElement(Figure, { mood }),
+    ),
   );
 }
 

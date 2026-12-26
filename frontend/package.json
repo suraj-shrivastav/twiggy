@@ -4,6 +4,7 @@
   "scripts": {
     "dev": "next dev -p 3000",
     "build": "next build --webpack",
+    "postbuild": "node scripts/docs-index.mjs",
     "lint": "eslint src tests e2e scripts",
     "generate": "node scripts/generate.mjs",
     "typecheck": "tsc --noEmit",
