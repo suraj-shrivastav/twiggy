@@ -790,9 +790,30 @@ html:has(.landing) {
 .landing .final .miso {
   width: 11rem;
 }
+.landing .foot {
+  font-size: 0.875rem;
+}
 .landing .foot ul {
   display: flex;
   gap: var(--lg);
+}
+.landing .foot small {
+  font-size: 0.75rem;
+}
+.landing .foot .author {
+  gap: var(--sm);
+}
+.landing .author a {
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border: var(--rule);
+  border-radius: var(--round);
+}
+.landing .author svg {
+  width: 1.125rem;
+  height: 1.125rem;
 }
 
 /* Cards rise as they are scrolled to. Browsers without scroll timelines show them. */
