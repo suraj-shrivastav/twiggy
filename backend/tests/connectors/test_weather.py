@@ -8,6 +8,7 @@ import pytest
 
 from app.connectors.weather import COORDINATES, Weather, WeatherService
 from app.core.contracts import City
+from app.core.telemetry import configure_logging
 from tests.support.app import logged
 from tests.support.commerce import Clock
 
@@ -245,3 +246,91 @@ async def test_a_turned_away_request_is_reported_with_its_status(caplog):
         assert await service(Provider(busy)).current(City.PUNE) is None
     [line] = [x for x in lines if x.getMessage() == "weather_unavailable"]
     assert line.fields == {"city": "Pune", "reason": "unreachable", "status": 429}
+
+
+BUSY = httpx.Response(429, json={"error": True})
+
+
+def open_weather(sky: int = 500, temperature: float = 22.4, at: datetime = NOW) -> object:
+    return httpx.Response(
+        200,
+        json={"weather": [{"id": sky}], "main": {"temp": temperature}, "dt": int(at.timestamp())},
+    )
+
+
+def with_fallback(first: Provider, second: Provider, key: str = "secret-key") -> WeatherService:
+    def route(request: httpx.Request) -> httpx.Response:
+        return (second if request.url.host == "api.openweathermap.org" else first)(request)
+
+    http = httpx.AsyncClient(transport=httpx.MockTransport(route))
+    return WeatherService(URL, http, Clock(NOW), fallback_key=key)
+
+
+async def test_a_refused_first_provider_is_answered_by_the_second():
+    first, second = Provider(BUSY), Provider(open_weather())
+    reading = await with_fallback(first, second).current(City.PUNE)
+
+    assert reading == Weather(condition="rain", temperature_c=22.4, observed_at=NOW)
+    sent = dict(second.seen[0].url.params)
+    assert sent == {"lat": "18.5204", "lon": "73.8567", "units": "metric", "appid": "secret-key"}
+
+
+async def test_the_second_provider_is_not_asked_while_the_first_answers():
+    first, second = Provider(httpx.Response(200, json=answer())), Provider(open_weather())
+    assert await with_fallback(first, second).current(City.PUNE)
+    assert not second.seen
+
+
+async def test_without_a_key_there_is_no_second_provider():
+    first, second = Provider(BUSY), Provider(open_weather())
+    assert await with_fallback(first, second, key="").current(City.PUNE) is None
+    assert not second.seen
+
+
+@pytest.mark.parametrize(
+    ("sky", "temperature", "condition"),
+    [
+        (211, 25.0, "storm"),
+        (300, 25.0, "rain"),
+        (502, 25.0, "rain"),
+        (601, 1.0, "cold"),
+        (701, 25.0, "fog"),
+        (741, 25.0, "fog"),
+        (721, 25.0, "cloudy"),  # Haze, common in Indian cities.
+        (800, 25.0, "clear"),
+        (803, 25.0, "cloudy"),
+        (800, 35.0, "hot"),
+        (804, 15.0, "cold"),
+    ],
+)
+async def test_the_second_providers_codes_give_the_same_conditions(sky, temperature, condition):
+    second = Provider(open_weather(sky, temperature))
+    reading = await with_fallback(Provider(BUSY), second).current(City.PUNE)
+    assert reading and reading.condition == condition
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        httpx.Response(401, json={"message": "secret provider words"}),
+        httpx.Response(200, json={"weather": []}),
+        open_weather(sky=999),
+    ],
+)
+async def test_both_failing_gives_none_and_the_key_is_never_logged(bad, caplog):
+    caplog.set_level(logging.DEBUG)
+    with logged() as lines:
+        assert await with_fallback(Provider(BUSY), Provider(bad)).current(City.PUNE) is None
+
+    assert [x.fields.get("provider") for x in lines if x.getMessage() == "weather_unavailable"] == [
+        None,
+        "openweather",
+    ]
+    assert "secret-key" not in str([x.fields for x in lines]) + caplog.text
+
+
+async def test_the_web_clients_own_request_log_does_not_carry_the_key(caplog):
+    configure_logging("DEBUG")
+    caplog.set_level(logging.NOTSET)  # Only the levels the app set decide what is logged.
+    await with_fallback(Provider(BUSY), Provider(open_weather())).current(City.PUNE)
+    assert "secret-key" not in caplog.text

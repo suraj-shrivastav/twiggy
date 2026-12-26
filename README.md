@@ -222,6 +222,7 @@ uv run python ../evals/memory.py
 With `ENABLE_CONTEXTUAL_SUGGESTIONS=true`, Genie is told the meal time (breakfast, lunch, snack or dinner) and the weather in the person's city as two labels, and a request for ideas ("suggest something for now") is answered with dishes that suit them. The model is given no temperature and no clock time. When it marks a card as chosen for the weather or the meal time, the app writes the reason on the card from the reading it verified, for example "Raining in Pune, 22°C." or "It is lunch time." Diet, allergens, budget and time limits stay hard filters. With no fresh reading the weather is told as "unknown" and suggestions are as usual.
 
 - The weather comes from [Open-Meteo](https://open-meteo.com/) (`OPEN_METEO_BASE_URL`), asked for the fixed centre of the city only, kept 15 minutes per city, and not used when older than 30 minutes.
+- Open-Meteo rate-limits shared hosting addresses. With `OPENWEATHER_API_KEY` set, [OpenWeather](https://openweathermap.org/) is asked when Open-Meteo gives nothing.
 - `GET /api/weather?city=Pune` (signed in) returns the same reading, or `"weather": null`.
 - **Before turning the switch on:** Open-Meteo's free API is for non-commercial use only, and its data must be credited with a link ("Weather data by Open-Meteo.com") wherever it is shown. The landing page shows that link; the chat does not yet.
 
