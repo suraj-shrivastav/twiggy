@@ -114,6 +114,8 @@ it.each(["before", "after"])(
         held.push(() => r(refused(401, "UNAUTHENTICATED"))),
       );
     });
+    HTMLDialogElement.prototype.showModal ??= () => {};
+    HTMLDialogElement.prototype.close ??= () => {};
     history.replaceState(null, "", "/#signin");
     render(createElement(Page));
     await waitFor(() => expect(held).toHaveLength(2));
@@ -194,6 +196,7 @@ it("asks for the restaurant's name once, also when the workspace starts again", 
     await panel().findByRole("heading", { name: "Sample Kitchen" }),
   ).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: /^Profile/ }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Preferences" }));
   await act(async () => {
     fireEvent.click(await screen.findByText("Save preferences"));
   });

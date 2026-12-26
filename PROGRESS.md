@@ -1750,3 +1750,82 @@ Plan: `docs/superpowers/plans/2026-12-26-theme-toggle.md`. A sun/moon switch is 
 - **Tests:** `frontend/tests/theme-toggle.test.ts` and `frontend/e2e/theme.spec.ts`. The older browser specs now ask for a dark device in `playwright.config.ts`, because they describe the dark theme.
 - **Failing before this work:** `e2e/orders.spec.ts` is unstable and fails on `main` too: it looks for a button named exactly "Orders", and the arriving-order badge is part of the name. Unit test "shows in the chat why a quiet reading failed" is still unstable.
 - **Not checked:** Safari and Firefox, a real phone, a formal contrast measurement, the real backend.
+
+## Performance audit 2 · 25 December 2026
+
+Done: a second, independent audit of the request-to-database flow on `main` at `4fc35c1`, in [performance-audit-2.md](performance-audit-2.md). No application code, schema or setting changed. It does not replace [performance-audit.md](performance-audit.md), written the same day by another session; its section 14 lists where the two agree and differ.
+
+- Measured: one database round trip costs about 2 ms from the deployed app and about 60 ms from this machine. Round trips per flow (cart read 9, cart add 23, chat "hello" 44, "order this" to review 117, approve 82), and their wall time with 60 ms held per round trip.
+- Measured: 49% of round trips are `BEGIN`, the role switch and `COMMIT`; 22% are domain reads and writes.
+- Measured: the idle-connection test costs 3 round trips, and recurs on every worker tick once three connections are open.
+
+Open:
+- `MCP_SERVER_URL` on Render: `.env.render` holds the public address. If the service does too, Genie's tool calls leave the instance and come back. Not verified.
+- No signed-in request was timed on the deployed app. Production flow times are estimates.
+- The optimisation plan for these findings is [2026-12-25-round-trip-reduction.md](docs/superpowers/plans/2026-12-25-round-trip-reduction.md), written at the owner's request (next section). Nothing of it is built.
+
+Obstacles: one measuring run hung and was stopped; the throwaway database it left in the local test container (`twiggy_t_c2c485cd`) was dropped. The measurements also sent 32 GET requests to the deployed health endpoints. Scripts and raw data are in a temporary folder that a reboot clears (path in the report, section 2).
+
+## Round-trip reduction plan · 25 December 2026
+
+Done: [the plan](docs/superpowers/plans/2026-12-25-round-trip-reduction.md), from [performance-audit-2.md](performance-audit-2.md). Plan only. No application code, schema, setting or hosted database row changed. Nothing committed.
+
+- Eight tasks. One is an owner check with no code (`MCP_SERVER_URL` on Render). Six change code: the pool hands out the connection used last and tests an idle one with one statement; a cart write reads the dish once and writes in two statements; a turn is admitted with one read; an approval plans its order in the transaction that answers the prompt; tastes are saved in one batch; the profile and its address are one statement. The last closes the plan with the counts and one eval run.
+- Expected counts (today to after): cart add 23 to 19, "hello" 44 to 42, "order this" to review 117 to 112, approve 82 to 73, session and profile 9 to 8 each, first read after 30 s idle 17 to 10, worker tick 7 to 4.
+- The plan says plainly that this is 5% to 17% per flow, and that by the rule of task H2 (half a second on the median turn) no task qualifies in production, where a round trip is about 2 ms. The gain is on a developer machine that uses the hosted database.
+- Measured for the plan on a throwaway local database: `GET /api/chat/turns/{id}` of a reply-only turn 17 round trips, saving four tastes 11. Tried on the local test database: the pool change (last connection first, `SELECT 1` with no `BEGIN`, a closed connection replaced) and the combined cart statement on temporary tables with the same foreign key.
+
+Open, the owner's decisions (section "Decisions for the owner" of the plan):
+- D1: check the credential with one statement through a database function. 3 round trips fewer per request and per tool call. Needs a migration and a role change on the hosted database.
+- D4 `restaurant_name` on the cart, D5 page start in one level, D6 a cart click shown at once.
+- Whether one person may run the plan across Agent 2's and Agent 3's files (tasks 1 and 5 touch `backend/app/genie` and `backend/tests/genie`).
+
+Obstacles: none. The plan's code for tasks 4 to 7 was written from the source and not run.
+
+## Traceability audit · 25 December 2026
+
+Done: [traceability-audit.md](traceability-audit.md), an audit of `main` at `4fc35c1`. Report only. No application code, schema or setting changed. Nothing committed.
+
+- Verdict: partly traced. Every HTTP request has a trace ID and one JSON log line, and a chat turn stores its trace ID in `chat_turns`.
+- Measured with a probe on the local test database: the tool calls of a turn are logged under other trace IDs, because Genie's MCP client sends no `x-trace-id`. A chat order cannot be followed end to end by its ID.
+- Measured: a refused REST request logs the status and not the error code. A route that crashes logs one INFO line with no exception, and its 500 response has no `x-trace-id`.
+- Measured: the prompt version in `model_call` is erased by the redaction rule, because the field is named `prompt`. The model name is not logged.
+- Read from the code: the commerce layer writes no log line and no table stores a trace ID except `chat_turns`. Cancel, discard, line removal, budget approval, profile and memory changes and the account events leave no record of their own. No log line names the actor.
+
+Open:
+- Seven suggested fixes, in order, in the report. None is built or tried.
+- Not checked: the logs on Render and how long they are kept.
+
+Obstacles: none. The probe script is in a temporary folder that a reboot clears (path in the report).
+
+## Traceability fix plan · 25 December 2026
+
+Done: [the plan](docs/superpowers/plans/2026-12-25-traceability-fix.md), from [traceability-audit.md](traceability-audit.md). Plan and a draft patch only. No application code, schema or setting changed in the repository. Nothing committed.
+
+- Design: OpenTelemetry as the tracing engine (`opentelemetry-sdk` 1.46.2, the one new dependency), each span written as one JSON log line, fields by allowlist. The MCP library already passes W3C trace context in `_meta`; a tracer provider switches it on.
+- Eleven tasks. Tasks 1 to 5 were built in a scratch copy of `b8c4ba5`; that code is [traceability-spike.patch](traceability-spike.patch). Last full run there: 801 passed, 3 failed (baseline 799 passed). The failures are named in the plan.
+- Tasks 6 to 11 are written from the source and not run. They lack step-by-step code. The owner set a time limit that cut the plan short.
+
+Open: four owner decisions in the plan (hosted migration, actor ID in logs, where traces are kept, one person across three owners' files). `main` moved from `4fc35c1` to `b8c4ba5` during the work; the audit's findings were not rechecked on the new commit.
+
+Obstacles: none. The scratch copy is in a temporary folder that a reboot clears; the patch file holds its changes.
+
+## Landing page design · 26 December 2026
+
+- Wrote [landingdesign.md](landingdesign.md): page structure, visual system from the current theme, MCP section, docs page, pre-launch checks. No code changed.
+- Open: owner approval and the four decisions at the end of that file. Only Claude Code has been tried against Twiggy; other MCP clients need a test before the page names them.
+- Obstacles: the Cursor MCP docs page redirected to another host, so its setup is unverified. Brand logo rules were not checked.
+- Owner decision (26 December): the 24-hour external MCP token is too short and will be increased; value not chosen, code not changed. It needs a change to `le=86400` in `backend/app/core/settings.py`, not only an environment variable.
+- Expiry and restart limits are listed in section 14 of [landingdesign.md](landingdesign.md).
+
+## Client logos, profile menu and dialogs · 26 December 2026
+
+On branch `feat/client-logos`, not committed.
+
+- The MCP tiles show client logos (`frontend/public/logos`, sources listed there).
+- The Profile button opens a menu: Preferences, Food habits, MCP access, Docs, Sign out. Each panel has its own dialog. Allergens are toggle chips. The selected dropdown option is highlighted in the theme.
+- Checks: 223 unit tests, lint, typecheck. All 16 browser tests passed across runs; the order history test failed once when the live dot loaded before its click, and passed on rerun.
+- Open: brand usage rules not read. Not tried against the real backend while signed in.
+- The landing page's grid is also behind the account and loading screens.
+- Sign-up and sign-in open in a dialog over the blurred landing page. Email links and expired sessions keep the full page.
+- `feat/client-logos` is now on `origin/main` (d94ebf9), still uncommitted. 227 of 228 unit tests pass in the full run; `shows in the chat why a quiet reading failed` fails intermittently on this branch and passed alone. The order history browser test fails here and on `main`: its button is renamed once an order is arriving.

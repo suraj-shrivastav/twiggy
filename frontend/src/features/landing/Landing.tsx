@@ -1,4 +1,5 @@
 import { ThemeToggle } from "@/components/ThemeToggle";
+import Image from "next/image";
 import { MisoPortrait } from "@/features/mascot";
 import { cravings, clients, REPO_URL } from "./content";
 import { Corners, Mark, Snippets, Spark } from "./parts";
@@ -229,7 +230,15 @@ function Connectors() {
           {clients.map((c) => (
             <li key={c.name}>
               <a href="/docs#connect">
-                <b aria-hidden="true">{c.mark}</b>
+                <b>
+                  <Image
+                    src={c.logo}
+                    alt=""
+                    width={24}
+                    height={24}
+                    unoptimized
+                  />
+                </b>
                 {c.name}
               </a>
             </li>
@@ -250,7 +259,9 @@ function Connectors() {
       <a className="act big" href="#connect">
         Connect in 3 steps →
       </a>
-      <small>Names belong to their owners. No endorsement implied.</small>
+      <small>
+        Names and logos belong to their owners. No endorsement implied.
+      </small>
     </section>
   );
 }
@@ -339,7 +350,8 @@ function QuickConnect() {
         <h2>Connect in three steps.</h2>
         <ol className="list">
           <li>
-            Sign in, open <b>External access</b> and issue an MCP token.
+            Sign in, open <b>Profile</b>, then <b>MCP access</b>, and issue a
+            token.
           </li>
           <li>Add Twiggy to your client.</li>
           <li>Ask: “Find me something sweet under ₹300.”</li>

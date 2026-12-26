@@ -11,7 +11,6 @@ import {
   MapPin,
   RefreshCw,
   ShoppingBag,
-  UserRound,
 } from "lucide-react";
 import { Api } from "@/lib/api";
 import type {
@@ -30,11 +29,15 @@ import { useCart } from "./cart/useCart";
 import { add, swap, update } from "./cart/state";
 import { Results } from "./catalogue/Results";
 import { note, useRestaurantName } from "./catalogue/restaurants";
+import { ProfileMenu, type Panel } from "./account/ProfileMenu";
 
 export function Workspace({
   api,
   profile,
-  settings,
+  preferences,
+  habits,
+  access,
+  signOut,
   notice,
   initialCart,
   voice,
@@ -45,7 +48,10 @@ export function Workspace({
 }: {
   api: Api;
   profile: ProfileView;
-  settings: React.ReactNode;
+  preferences: React.ReactNode;
+  habits?: React.ReactNode; // Set only when the server keeps taste memory.
+  access: React.ReactNode;
+  signOut: () => void;
   notice: string;
   initialCart?: Promise<Cart>;
   voice?: boolean;
@@ -97,6 +103,7 @@ export function Workspace({
   }
   const [schedule, setSchedule] = useState(false);
   const [edit, setEdit] = useState(false);
+  const [side, setSide] = useState<Panel>();
   const [target, setTarget] = useState<{ cart: Cart; id: string }>();
   const [choice, setChoice] = useState<{
     cart: Cart;
@@ -236,16 +243,15 @@ export function Workspace({
               )}
             </Button>
           </div>
-          <Button
+          <ProfileMenu
+            profile={profile}
             disabled={locked}
-            variant="outline"
-            className="pill me"
-            onClick={() => setEdit(true)}
-            aria-label={"Profile, " + profile.city}
-          >
-            <UserRound />
-            <span>Profile</span>
-          </Button>
+            habits={!!habits}
+            open={(next) =>
+              next === "preferences" ? setEdit(true) : setSide(next)
+            }
+            signOut={signOut}
+          />
           <ThemeToggle />
         </nav>
       }
@@ -356,7 +362,15 @@ export function Workspace({
       )}
       {edit && (
         <Sheet title="Your preferences" close={() => setEdit(false)}>
-          {settings}
+          {preferences}
+        </Sheet>
+      )}
+      {side && (
+        <Sheet
+          title={side === "habits" ? "Your food habits" : "MCP access"}
+          close={() => setSide(undefined)}
+        >
+          {side === "habits" ? habits : access}
         </Sheet>
       )}
       {choice && choice.cart === cart && (

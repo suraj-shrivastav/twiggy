@@ -607,6 +607,7 @@ it("saves preferences in place and reads only the cart again", async () => {
   const session = vi.mocked(Api.prototype.session);
   const request = vi.mocked(Api.prototype.request);
   fireEvent.click(await screen.findByRole("button", { name: /^Profile/ }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Preferences" }));
   await screen.findByText("Save preferences");
   session.mockClear();
   request.mockClear();

@@ -77,7 +77,7 @@ export function ProfileForm({
     }
   }
   return (
-    <form onSubmit={submit}>
+    <form className="prefs" onSubmit={submit}>
       <div className="fields">
         <label>
           City
@@ -111,7 +111,7 @@ export function ProfileForm({
       </div>
       <fieldset>
         <legend>Avoid allergens</legend>
-        <div className="cluster">
+        <div className="cluster chips-pick">
           {AllergenValues.map((a) => (
             <label className="check" key={a}>
               <input
@@ -150,15 +150,6 @@ export function ProfileForm({
         <fieldset key={selectedCity} className="stack">
           <legend>Delivery address in selected city</legend>
           <label>
-            Address label
-            <input
-              name="label"
-              maxLength={64}
-              required
-              defaultValue={savedAddress?.label}
-            />
-          </label>
-          <label>
             Street address
             <input
               name="street"
@@ -167,15 +158,26 @@ export function ProfileForm({
               defaultValue={savedAddress?.street}
             />
           </label>
-          <label>
-            Locality
-            <input
-              name="locality"
-              maxLength={100}
-              required
-              defaultValue={savedAddress?.locality}
-            />
-          </label>
+          <div className="fields">
+            <label>
+              Address label
+              <input
+                name="label"
+                maxLength={64}
+                required
+                defaultValue={savedAddress?.label}
+              />
+            </label>
+            <label>
+              Locality
+              <input
+                name="locality"
+                maxLength={100}
+                required
+                defaultValue={savedAddress?.locality}
+              />
+            </label>
+          </div>
           {savedAddress && !savedAddress.serviceable && (
             <p role="alert">
               Delivery unavailable. Update the address to review an order.
@@ -186,7 +188,7 @@ export function ProfileForm({
         <small>Browse by city now. Add an address before review.</small>
       )}
       {error && <p role="alert">{error}</p>}
-      <Button disabled={busy} type="submit">
+      <Button className="save" disabled={busy} type="submit">
         {busy ? "Saving…" : "Save preferences"}
       </Button>
     </form>

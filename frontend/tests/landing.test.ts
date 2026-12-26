@@ -47,6 +47,9 @@ it("shows the landing page to a visitor, before and after the session check", as
   expect(screen.queryByText("Welcome back")).toBeNull();
 });
 it("opens sign-up from a craving and keeps the phrase for the chat box", async () => {
+  // jsdom has no modal dialogs.
+  HTMLDialogElement.prototype.showModal ??= () => {};
+  HTMLDialogElement.prototype.close ??= () => {};
   serve();
   render(createElement(Page));
   fireEvent.click(
@@ -58,8 +61,16 @@ it("opens sign-up from a craving and keeps the phrase for the chat box", async (
   history.replaceState(null, "", "/#signup");
   fireEvent(window, new HashChangeEvent("hashchange"));
   expect(
-    await screen.findByRole("heading", { name: "Create account" }),
+    await screen.findByRole("heading", {
+      name: "Create account",
+      hidden: true,
+    }),
   ).toBeTruthy();
+  // The form sits over the landing page, and closing it leaves the page.
+  expect(screen.getByRole("heading", { level: 1, hidden: true })).toBeTruthy();
+  fireEvent.click(screen.getByLabelText("Close"));
+  expect(screen.queryByLabelText("Email")).toBeNull();
+  expect(location.hash).toBe("");
 });
 it("documents each client and the eleven tools", () => {
   render(createElement(Docs));
