@@ -134,7 +134,11 @@ it.each(["before", "after"])(
 it("opens the preferences for a signed-in person who has saved none", async () => {
   const asked = serve((path) =>
     path === "/session"
-      ? Response.json({ ...session, profile_complete: false })
+      ? Response.json({
+          ...session,
+          profile_complete: false,
+          features: { memory: true },
+        })
       : path === "/profile" || path === "/cart"
         ? refused(404, "NOT_FOUND")
         : undefined,
@@ -147,6 +151,10 @@ it("opens the preferences for a signed-in person who has saved none", async () =
   expect(screen.queryByRole("alert")).toBeNull();
   expect(screen.queryByText(/session expired/i)).toBeNull();
   expect(count(asked, "/session")).toBe(1);
+  // A first visit has no habits to show and no agent to connect yet.
+  expect(screen.queryByText("Your food habits")).toBeNull();
+  expect(screen.queryByText("View external access")).toBeNull();
+  expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
 });
 
 it("sends no early reads when a reset link opens the page", async () => {

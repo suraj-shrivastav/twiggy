@@ -1960,3 +1960,10 @@ On branch `feat/weather-fallback`.
 - The HTTP client logged full request addresses, which would have held the key; that log is silenced and tested.
 - Checks: backend tests, ruff, mypy; frontend lint, typecheck, unit tests.
 - Open: the key must be set on Render; not yet tried against the real OpenWeather API.
+
+## Shorter first-time setup · 26 December 2026
+
+On branch `fix/onboarding-links`.
+
+- The first-time preferences screen no longer offers "Your food habits" or "View external access". Both stay in the signed-in app.
+- Checks: frontend lint, typecheck, unit tests.
