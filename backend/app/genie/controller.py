@@ -18,6 +18,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 
 from app.commerce import data
+from app.commerce.eligibility import stricter_diet
 from app.commerce.habits import meal_at
 from app.commerce.profile import read_street
 from app.commerce.service import Commerce
@@ -51,6 +52,7 @@ from app.core.contracts import (
     Cart,
     City,
     Constraints,
+    Diet,
     Dish,
     DishFilters,
     ErrorBody,
@@ -1069,12 +1071,19 @@ class TurnRun:
         return await self._change(arguments["changes"])
 
     async def _browse(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
-        """Limits from the person's words always apply, whatever the model asked for."""
+        """Limits from the person's words always apply, whatever the model asked for. So do the
+        diet and allergies the cart keeps: they may come from an earlier conversation."""
         assert self.tools
         arguments = _tidy(arguments)
         arguments.pop("city", None)  # The search is always the person's own city.
         stated = self.limits.model_dump(mode="json", exclude_none=True)
         stated.pop("max_total_paise", None)
+        kept = (await self._known_cart()).constraints
+        if excluded := {*(kept.excluded_allergens or []), *stated.get("excluded_allergens", [])}:
+            stated["excluded_allergens"] = sorted(excluded)
+        if kept.diet and kept.diet is not Diet.NONVEG:  # Non-veg rules nothing out.
+            said = Diet(stated.get("diet", kept.diet))
+            stated["diet"] = stricter_diet(kept.diet, said).value
         if stated:
             arguments = arguments | {"filters": (arguments.get("filters") or {}) | stated}
         if name == "search_restaurants":

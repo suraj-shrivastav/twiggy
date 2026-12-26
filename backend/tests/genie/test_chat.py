@@ -855,3 +855,45 @@ async def test_what_a_button_did_is_in_the_history_of_the_next_message(chat, own
             "Added. Shall I clear it instead?",
             "I cleared the cart. Tell me what to add.",
         ]
+
+
+async def test_a_limit_kept_on_the_cart_holds_for_suggestions_in_a_new_conversation(
+    chat, owner_engine
+):
+    peanut = await cheap(owner_engine, has_allergen("peanut"))
+    async with chat() as c:
+        c.llm.then("Noted.")
+        await c.send("I am allergic to peanuts", read={"excluded_allergens": ["peanut"]})
+
+        c.conversation = None  # A new chat: the model sees nothing of the allergy.
+        menu = {"restaurant_id": peanut.restaurant_id, "limit": 50}
+        c.llm.then(
+            [("search_restaurants", {})],
+            [("get_menu", menu)],
+            [("show_recommendations", {"dish_ids": [peanut.id]})],
+            "Here are some ideas.",
+        )
+        events = await c.send("suggest a snack")
+
+        searched, listed, shown = told(c.llm.seen[-1])
+        found = [d for m in searched["restaurants"] for d in m["matching_dishes"]]
+        assert found and all("peanut" not in d["allergens"] for d in found)
+        (dish,) = [d for d in listed["dishes"] if d["dish_id"] == peanut.id]
+        assert dish["availability"] == "RESTRICTED"
+        assert shown == {"shown": []} and not payloads(events, "recommendations")
+
+
+async def test_a_diet_kept_on_the_cart_is_not_widened_by_a_later_search(chat, owner_engine):
+    veg = await cheap(owner_engine, "d.veg_type = 'veg'")
+    async with chat() as c:
+        c.llm.then(adds(veg.id), "Added.")
+        await c.send("add this, veg only", read=ORDER | {"diet": "veg"})
+        assert (await c.cart())["constraints"]["diet"] == "veg"
+
+        c.conversation = None
+        c.llm.then([("search_restaurants", {"filters": {"diet": "nonveg"}})], "Here are some.")
+        await c.send("show me more", read={})
+
+        (searched,) = told(c.llm.seen[-1])
+        found = [d for m in searched["restaurants"] for d in m["matching_dishes"]]
+        assert found and {d["veg_type"] for d in found} == {"veg"}
