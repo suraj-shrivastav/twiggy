@@ -359,7 +359,7 @@ Note: `LLM_API_KEY` in the local `.env` is not empty. No live model call was mad
 
 `POST /api/chat/turns` streams C2 events and `GET /api/chat/turns/{turn_id}` returns the turn's state. The model searches, recommends, edits the cart and asks for a review through the same `/mcp`. Code reads the typed limits (allergies, diet, ETA, one-order cap, quantity), plans each write in the turn journal, and alone places the order after an approval of the visible review. Above ₹2,000 it needs a second approval.
 
-Verification: 441 backend tests, ruff and mypy. A real `openai/gpt-5-mini` conversation on the local app completed search, add, quantity edit, review, typed `yes` and one simulated order. All live model calls so far cost about US$0.04.
+Verification: 441 backend tests, ruff and mypy. A real `provider/first-model` conversation on the local app completed search, add, quantity edit, review, typed `yes` and one simulated order. All live model calls so far cost about US$0.04.
 
 Edits outside Agent 3 paths: `backend/app/main.py` (mounts the chat router above the web mount).
 
@@ -386,29 +386,29 @@ A two-case smoke run passed (`evals/reports/20261223T103619-smoke.md`).
 
 The two full runs of 40 cases (`…-initial.md`, `…-initial-2.md`) are **not results**: most model calls were refused, so the cases ended with `TEMPORARILY_UNAVAILABLE`. A direct probe returned HTTP 402 `in_flight_budget_exhausted`, and the provider reports 0 purchased credits with about US$0.12 used. No success rate can be quoted from these runs.
 
-Blocker for the owner: add credit on the OpenRouter account. The live app uses the same kind of key, so chat there fails in the same way once the allowance is used up or two calls run at once.
+Blocker for the owner: add credit on the inference provider account. The live app uses the same kind of key, so chat there fails in the same way once the allowance is used up or two calls run at once.
 
 Open after credit is added: the full run, one observed failure with a verified rerun, and the ranking comparison (still needs an embedding key).
 
-## Agent 3 · Nemotron trial · 23 December 2026
+## Agent 3 · second model trial · 23 December 2026
 
-- Done: `LLM_MODEL=nvidia/nemotron-3.5-super-vl:free` through OpenRouter with the existing key needs no code change. Smoke cases 1 and 4 passed (2/2), cost US$0, mean 26.4 s per case against about 16 s for `openai/gpt-5-mini`. Report: `evals/reports/20261223T104602-nemotron-smoke.md`.
-- Open: the full 40-case run needs about 200 model calls. OpenRouter limits free models to 50 requests a day without a US$10 purchase (figure from third-party sources, not checked against the official page). A direct NVIDIA key (build.nvidia.com) avoids that limit; `integrate.api.nvidia.com/v1` is OpenAI-compatible, also untested with our client.
+- Done: `LLM_MODEL=provider/trial-model` through inference provider with the existing key needs no code change. Smoke cases 1 and 4 passed (2/2), cost US$0, mean 26.4 s per case against about 16 s for `provider/first-model`. Report: `evals/reports/20261223T104602-trial-smoke.md`.
+- Open: the full 40-case run needs about 200 model calls. The inference provider limits free models to 50 requests a day without a US$10 purchase (figure from third-party sources, not checked against the official page). A direct inference provider key (the vendor's site) avoids that limit; its endpoint is OpenAI-compatible, also untested with our client.
 - Open: the live app keeps its current model until the owner changes `LLM_MODEL` on Render.
 
 ## Agent 3 · I6, first valid full run · 23 December 2026
 
-- Run `20261223T105738-nemotron-full`, NVIDIA endpoint, `nvidia/nemotron-3.5-super-vl-120b-a12b`, revision `b285197`: strict 33/40 (82.5%), feasible 33/38, zero safety violations. Target is 85%.
+- Run `20261223T105738-trial-full`, inference provider endpoint, `provider/trial-model`, revision `b285197`: strict 33/40 (82.5%), feasible 33/38, zero safety violations. Target is 85%.
 - Latency: mean 22.2 s, p50 19.3 s, p95 45.2 s; first event mean 3.5 s. Mean 5.6 tool calls. 159 model calls, 900,202 input and 45,101 output tokens. The provider reports no price, so cost is unknown, not zero.
 - Failed: 5 and 6 (expected outcome not possible in the seed data), 15, 20 and 33 (45 s turn limit), 34 (tool-call limit), 9 (dishes named in text without recommendation cards).
 - Trace rerun of cases 9 and 20 (`20261223T105926-trace`): 9 passed, so that failure does not reproduce every time. 20 failed again. Model calls took 1.7 to 28 s. No tool finds a dish by name or kind, so the model repeats restaurant searches.
 - Cause to repair: the named-dish menu scan from the master plan (H05) is not built.
-- Open: with no reported price the in-process spend guard counts US$0.01 a call, so live chat on NVIDIA would stop after about 500 model calls per process.
+- Open: with no reported price the in-process spend guard counts US$0.01 a call, so live chat on inference provider would stop after about 500 model calls per process.
 
 ## Agent 3 · I6, dish search tried and reverted · 23 December 2026
 
-- Tried: a `find_dishes` tool that read every restaurant menu in the city (`5c90d3e`). The five-case rerun `nemotron-repair` passed 2 of 5.
-- Result: the full run `20261223T111204-nemotron-final` scored 27/40 against 33/40 before, zero safety violations in both. On the live app "suggest a biryani under 300" returned `TEMPORARILY_UNAVAILABLE` after 52 s. Reverted in `a07d248`, so prompt and tools are `genie-3` again.
+- Tried: a `find_dishes` tool that read every restaurant menu in the city (`5c90d3e`). The five-case rerun `trial-repair` passed 2 of 5.
+- Result: the full run `20261223T111204-trial-final` scored 27/40 against 33/40 before, zero safety violations in both. On the live app "suggest a biryani under 300" returned `TEMPORARILY_UNAVAILABLE` after 52 s. Reverted in `a07d248`, so prompt and tools are `genie-3` again.
 - Fixed after the revert, test first: a reply written beside its recommendation cards was written a second time. Not covered by a full eval run.
 - Live check with the owner's test account: "suggest dinner under 300" returned five suggestions, with no cart or order change. Whole turn about 52 s as measured from the client.
 - Open: named dishes can still hit the 45 s turn limit. Request to Agent 2: search dishes by name in one query.
@@ -723,12 +723,12 @@ Search fix, built on branch `feat/dish-search` (two local commits, not pushed): 
 
 Eval fixes, built on branch `fix/eval-failures` (three local commits, not pushed). An empty search now returns a note and up to five other dishes within the same limits; "for two" and item counts tell the model the price per portion that fits the budget; the search description is one text in `core/contracts.py` for Genie and for external MCP clients; prompt revision `genie-5`. Backend 458 tests pass. Full eval `20261224T061032-eval-fixes`: 36/40, no violation (baseline 33/40). Model calls 159 to 111, input tokens 900,202 to 501,249. Failed: 5, 6, 34, 36. Cases 5, 6 and 34 cannot pass with the supplied data: case 34 needs a vegetarian tree-nut-safe dish under ₹150 in Hyderabad and there is none, so the real maximum is 37/40. Case 36 failed on a slow model call and passed when run again.
 
-## Cloudflare Workers AI trial · 24 December 2026
+## inference provider trial · 24 December 2026
 
-On branch `feat/cloudflare-llm` (worktree `../twiggy-cloudflare`), not committed or deployed.
+On branch `feat/provider-trial` (worktree `../twiggy-provider-trial`), not committed or deployed.
 
 Done:
-- With `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` set, they replace the `LLM_*` endpoint; the default model is `@cf/zai-org/glm-4.7-flash`. Optional `LLM_REASONING_EFFORT`. GLM ignored `none` in a test.
+- With the provider account variables set, they replace the `LLM_*` endpoint; the default model is `provider/trial-model`. Optional `LLM_REASONING_EFFORT`. trial model ignored `none` in a test.
 - Search filters sent as text are now read instead of dropped.
 - Eval reports no longer contain the account ID.
 - 471 backend tests, 16 eval tests, ruff and mypy passed.
@@ -736,27 +736,27 @@ Done:
 
 Open:
 - Score is below the baseline. Seen in failed cases: dishes listed in text without `show_recommendations`, and questions asked instead of searching.
-- DeepSeek V4.1 Flash needs the Workers Paid plan (HTTP 403, code 5035).
+- the chat model needs the Workers Paid plan (HTTP 403, code 5035).
 - Free plan: 10,000 Neurons a day.
 
 Later on 24 December, same branch, not committed:
-- `genie-6` added dish cards for dishes named only in text, a fallback for empty replies and two prompt lines. GLM scored 34/40 (from 27/40), no violation, report `glm-genie6`. Still below the 36/40 baseline.
+- `genie-6` added dish cards for dishes named only in text, a fallback for empty replies and two prompt lines. trial model scored 34/40 (from 27/40), no violation, report `glm-genie6`. Still below the 36/40 baseline.
 - `genie-7` added worked examples, descriptions on every tool input and a flat tool schema for Genie. 495 backend and 105 frontend tests passed. **Not evaluated.**
 - The owner stopped further eval runs on 24 December to avoid model usage beyond free limits. The current model was not re-evaluated after `genie-6`, so the effect of the shared changes on it is unknown.
 
 ## Voice input and spoken replies · 24 December 2026
 
-Built on branch `feat/voice` in the worktree `../twiggy-voice`, from `main` (194c71b). Nothing is committed. The Cloudflare and `genie-7` work is not included, so the model is the current NVIDIA Nemotron.
+Built on branch `feat/voice` in the worktree `../twiggy-voice`, from `main` (194c71b). Nothing is committed. The inference provider and `genie-7` work is not included, so the model is the current inference provider trial model.
 
 **Done**
 
 - Plan Task 1: Hinglish allergy, budget, quantity, change and approval words in Roman script.
-- Plan Task 5: `POST /api/voice/transcriptions`, the Deepgram adapter, `ENABLE_VOICE`, `STT_LANGUAGE`, 20 calls a minute, 10 MiB limit.
+- Plan Task 5: `POST /api/voice/transcriptions`, the speech provider adapter, `ENABLE_VOICE`, `STT_LANGUAGE`, 20 calls a minute, 10 MiB limit.
 - Plan Task 6: microphone, text goes to the box before Send, spoken reply to a spoken turn, mute.
 - Checks: 507 backend tests, ruff, mypy, 116 frontend tests, lint, typecheck, build, 8 browser tests. A throwaway browser test recorded with Chromium's fake microphone.
 - Local `.env`: filled the empty `STT_BASE_URL` and `STT_MODEL`.
 
-**Deepgram check (nova-3, synthetic macOS voices, not a real person)**
+**speech provider check (speech model, synthetic macOS voices, not a real person)**
 
 | Said | `language=multi` | `language=en-IN` |
 | --- | --- | --- |
@@ -783,19 +783,19 @@ Built on branch `feat/voice` in the worktree `../twiggy-voice`, from `main` (194
 - `.mcp.json` has a second server, `supabase-sg`, for the new project. It waits for the owner's approval and sign-in.
 - Open: Render still uses the old database. The switch needs the new `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `SUPABASE_JWKS_URL` and `SUPABASE_PROJECT_REF` on Render, plus the auth redirect URL in the new project. All accounts and MCP tokens start again.
 
-### Model moved to DeepSeek on Fireworks · 24 December 2026
+### Model moved to a new inference provider · 24 December 2026
 
 - The live app now reads the Singapore database: the new database shows the app's connection, the old one shows none, and `/api/health/ready` answers 200. Sign-up on the new project works and asks for email confirmation; a signed-in flow on the live app is still not tested.
-- Eval `20261224T160829-fireworks-deepseek` with `accounts/fireworks/models/deepseek-v4p1-flash-1214` through `https://api.fireworks.ai/inference/v1`: 36/40 strict, 36/38 feasible, no violation. Mean turn 4.5 s (17.8 s before), p95 8.7 s (36.0 s), first event 1.2 s, 127 model calls, 543,352 input and 23,426 output tokens, about US$0.10 at list price. Failed: 5 and 6 (infeasible), 34 (no such dish in the data), 18 (answered "make it two" without asking; passed on two reruns).
-- No code changed. `.env` now holds the Fireworks values in `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`; the NVIDIA key is kept as `NVIDIA_API_KEY`.
-- Open: Render still has the NVIDIA values. The eval reports cost as unknown for this model, so cost tracking has no price for it.
+- Eval `20261224T160829-provider-switch` with `provider/chat-model` through `https://api.example.com/v1`: 36/40 strict, 36/38 feasible, no violation. Mean turn 4.5 s (17.8 s before), p95 8.7 s (36.0 s), first event 1.2 s, 127 model calls, 543,352 input and 23,426 output tokens, about US$0.10 at list price. Failed: 5 and 6 (infeasible), 34 (no such dish in the data), 18 (answered "make it two" without asking; passed on two reruns).
+- No code changed. `.env` now holds the inference provider values in `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`; the inference provider key is kept as a spare key variable.
+- Open: Render still has the inference provider values. The eval reports cost as unknown for this model, so cost tracking has no price for it.
 
 ### Voice input and dropdown colour · 24 December 2026
 
-- Voice input is merged from `feat/voice`: `POST /api/voice/transcriptions` (Deepgram speech to text through `STT_BASE_URL`, `STT_API_KEY`, `STT_MODEL`, `STT_LANGUAGE`), a microphone button in the composer, replies read by the browser voice, and Hinglish reading of budgets, counts, delivery time, diet, allergens and spoken approval in `genie/intent.py`. Voice shows only when `ENABLE_VOICE=true` and the STT values are set.
+- Voice input is merged from `feat/voice`: `POST /api/voice/transcriptions` (speech provider speech to text through `STT_BASE_URL`, `STT_API_KEY`, `STT_MODEL`, `STT_LANGUAGE`), a microphone button in the composer, replies read by the browser voice, and Hinglish reading of budgets, counts, delivery time, diet, allergens and spoken approval in `genie/intent.py`. Voice shows only when `ENABLE_VOICE=true` and the STT values are set.
 - The open list of a dropdown now uses the popover text colour; it was dark text on the dark list.
-- Checks: backend 507 tests, ruff, mypy; frontend lint, typecheck, 116 unit tests, build. Eval `20261224T164614-voice-branch` on DeepSeek V4.1 Flash 1214: 37/40 strict, 37/38 feasible, no violation, mean turn 4.2 s, p95 8.2 s. Failed: 5 and 6 (infeasible), 34 (no such dish in the data).
-- Not done: Playwright end-to-end tests were not run. Transcription with real speech was checked by the owner in a browser, not by an automated test against Deepgram.
+- Checks: backend 507 tests, ruff, mypy; frontend lint, typecheck, 116 unit tests, build. Eval `20261224T164614-voice-branch` on the chat model: 37/40 strict, 37/38 feasible, no violation, mean turn 4.2 s, p95 8.2 s. Failed: 5 and 6 (infeasible), 34 (no such dish in the data).
+- Not done: Playwright end-to-end tests were not run. Transcription with real speech was checked by the owner in a browser, not by an automated test against speech provider.
 - Open: Render needs `ENABLE_VOICE=true`, `STT_BASE_URL`, `STT_API_KEY`, `STT_MODEL` for voice on the live app. Next is a plan for hands-free listening and a natural reply voice.
 
 ## Dish embeddings · 24 December 2026
@@ -805,8 +805,8 @@ Built on branch `feat/dish-search` in the worktree `../twiggy-search`, from `mai
 **Done**
 
 - `app/connectors/embeddings.py` (OpenAI-compatible `/embeddings`) and `python -m app.db.embed_dishes [--dry-run]`. 514 backend tests, ruff and mypy pass.
-- Local `.env`: filled `EMBEDDING_*` with Fireworks `fireworks/qwen3-embedding-8b`, 1024 dimensions, revision `qwen3-8b-1024-name-v1`.
-- Wrote 3,000 rows (46 distinct vectors, 17 MB) to `twiggy.dish_embeddings` in the Singapore database. No migration. Undo: `DELETE FROM twiggy.dish_embeddings WHERE model_revision = 'qwen3-8b-1024-name-v1';`
+- Local `.env`: filled `EMBEDDING_*` with inference provider `provider/embedding-model`, 1024 dimensions, revision embedding model.
+- Wrote 3,000 rows (46 distinct vectors, 17 MB) to `twiggy.dish_embeddings` in the Singapore database. No migration. Undo: `DELETE FROM twiggy.dish_embeddings WHERE model_revision = 'embedding model';`
 
 **What the trial on seed names showed**
 
@@ -842,7 +842,7 @@ On `feat/dish-search` (`../twiggy-search`), not committed.
 
 Branch `feat/dish-search`. Not merged.
 
-- **Close dish names (issues 3 and 4).** When a named dish is not found in the person's city, the asked words are embedded (Fireworks `qwen3-embedding-8b`, 1,024 dimensions) and compared with the stored dish-name vectors: 3,000 rows in the Singapore database, 46 distinct names. Names above the cut-off 0.56 come back as alternatives and Genie must ask before adding one. A trial of 30 phrases on the hosted database: 13 of 15 real or misspelled dishes matched ("dal makhni" at 0.56 and "panrtik" at 0.49 did not); all 9 off-menu foods (pizza 0.54, burger 0.54) were refused; but "something spicy" (0.61) and "cheap food" (0.58) matched a dish. The scores of right and wrong names are close, so the cut-off is weak. With 46 names, plain spelling distance would catch misspellings more surely; it is not built.
+- **Close dish names (issues 3 and 4).** When a named dish is not found in the person's city, the asked words are embedded (inference provider embedding model, 1,024 dimensions) and compared with the stored dish-name vectors: 3,000 rows in the Singapore database, 46 distinct names. Names above the cut-off 0.56 come back as alternatives and Genie must ask before adding one. A trial of 30 phrases on the hosted database: 13 of 15 real or misspelled dishes matched ("dal makhni" at 0.56 and "panrtik" at 0.49 did not); all 9 off-menu foods (pizza 0.54, burger 0.54) were refused; but "something spicy" (0.61) and "cheap food" (0.58) matched a dish. The scores of right and wrong names are close, so the cut-off is weak. With 46 names, plain spelling distance would catch misspellings more surely; it is not built.
 - **City (issue 5).** Genie's search no longer takes a city from the model, and a menu from another city is refused. External MCP clients may still name a city.
 - **Dish IDs (issue 6).** The cart is changed only with dish IDs that the database returned in the conversation, the cart or an order. The list lives in memory and a restart forgets it, after which Genie must search again. Nothing checks that the chosen ID is the dish the person named.
 - **Quantity (issue 7).** First built as word rules (`intent.stated_step`); replaced the same day, see the next section.
@@ -850,7 +850,7 @@ Branch `feat/dish-search`. Not merged.
 - **Hindi script (issue 1).** First built as a hand-written word list (`genie/hindi.py`, about 80 words); replaced the same day, see the next section.
 - Checks: backend 563 tests, ruff, mypy; frontend lint, typecheck, 117 unit tests. Eval `20261224T172231-reliability-fixes`: 37/40 strict, 37/38 feasible, no violation, mean turn 4.5 s.
 - Not done: no trial with real speech; no eval case in Hindi script; the embedding search was tried against the hosted database by a script, not through a chat turn on the live app. Sizes (issue 8) are a prompt rule only. Reply language (issue 10) is unchanged; the review line is English.
-- Open: Render needs `EMBEDDING_PROVIDER`, `EMBEDDING_BASE_URL`, `EMBEDDING_API_KEY`, `EMBEDDING_MODEL`, `EMBEDDING_MODEL_REVISION`, `EMBEDDING_DIMENSIONS`, `EMBEDDING_SEND_DIMENSIONS` for close-name search on the live app. The plan `docs/superpowers/plans/2026-12-24-twiggy-voice-handsfree.md` (hands-free listening and Deepgram reply voice) is written and not started; its Task 5 must be rebased on this branch's prompt, now revision `genie-8`.
+- Open: Render needs `EMBEDDING_PROVIDER`, `EMBEDDING_BASE_URL`, `EMBEDDING_API_KEY`, `EMBEDDING_MODEL`, `EMBEDDING_MODEL_REVISION`, `EMBEDDING_DIMENSIONS`, `EMBEDDING_SEND_DIMENSIONS` for close-name search on the live app. The plan `docs/superpowers/plans/2026-12-24-twiggy-voice-handsfree.md` (hands-free listening and speech provider reply voice) is written and not started; its Task 5 must be rebased on this branch's prompt, now revision `genie-8`.
 
 ### Schema reading replaces the word rules · 24 December 2026
 
@@ -863,7 +863,7 @@ The word rules (`genie/intent.py`, `genie/hindi.py`) understood only the phrases
 - **Cart operations.** `change_cart` takes `changes`, each with `dish_id`, `action` (`set`, `add`, `subtract`, `remove`) and `quantity`. The model names the action and the number the person said; the app does the sum. A quantity below one removes the line. Prompt revision `genie-9`.
 - **Approval.** Not read by the model. `genie/approval.py` holds the short list of whole phrases that approve by words (English, Hinglish, Hindi script). Anything else needs the Approve button.
 - `LlmClient.complete` accepts `tool_choice`.
-- Live trial of the reader on Fireworks DeepSeek, 24 phrases in English, Hinglish and Hindi script: 22 correct; 2 failed on the output limit of 300 tokens, which is now 1,000.
+- Live trial of the reader on the chat model, 24 phrases in English, Hinglish and Hindi script: 22 correct; 2 failed on the output limit of 300 tokens, which is now 1,000.
 - Checks: backend 468 tests, ruff, mypy. Eval `20261224T173751-schema-reading`: 37/40 strict, 37/38 feasible, no violation. The eval ran before the two rule files were deleted; after that only the approval phrases moved, and the unit tests cover them.
 - Cost: one more model call per chat turn. Mean turn time rose from 4.5 s to 6.0 s, p95 from 8.0 s to 11.0 s.
 - Not done: the read-back and the review line are English only; no eval case in Hindi script; no trial with real speech; the browser keeps its own copy of the approval phrases. A reading the model gets wrong is caught only by the read-back and the review, not by code.
@@ -903,7 +903,7 @@ Branch `feat/hinglish-replies` in the worktree `../twiggy-hinglish`, from `main`
 
 Branch `feat/reply-voice` in the worktree `../twiggy-tts`, from `main` (d3be5fb). Asked for by the owner because the browser's voice sounds robotic.
 
-- **Voice.** Genie's spoken reply now comes from Deepgram text to speech (`Speaker` in `connectors/speech.py`, `POST {TTS_BASE_URL}/speak`, mp3). The model names the voice, for example `aura-2-thalia-en`. Deepgram has no Hindi and no Indian English voice (its documentation, 25 December 2026), so English and Hinglish replies are read in an English accent, by the owner's choice, and replies in Hindi script stay with the browser's voice.
+- **Voice.** Genie's spoken reply now comes from speech provider text to speech (`Speaker` in `connectors/speech.py`, `POST {TTS_BASE_URL}/speak`, mp3). The model names the voice, for example `provider-voice`. speech provider has no Hindi and no Indian English voice (its documentation, 25 December 2026), so English and Hinglish replies are read in an English accent, by the owner's choice, and replies in Hindi script stay with the browser's voice.
 - **Two steps, streamed.** `POST /api/voice/speech` takes the words in a body (session and CSRF token, at most 2,000 characters, counted in the same 20 calls a minute as transcription) and returns `speech_id`. `GET /api/voice/speech/{speech_id}` sends the sound on as the provider makes it. The words wait in memory for at most 60 seconds, play once, and only for the person who sent them. They are never in an address and never logged. Nothing is bought from the provider until the page plays it.
 - **Why streamed.** A trial showed the whole sound of one review line takes 3 to 5 seconds, and its first part 0.4 seconds. Through the real app on a local database the first sound arrived after 0.4 to 1.2 seconds.
 - **Browser.** `voice/speak.ts` plays the address in one audio element, which the microphone tap unlocks for phones. Any failure falls back to the browser's voice. Mute, a new message and a new recording stop the sound and the download. A reply is still read aloud only after a spoken turn.
@@ -912,7 +912,7 @@ Branch `feat/reply-voice` in the worktree `../twiggy-tts`, from `main` (d3be5fb)
 - Checks: backend 541 tests, ruff, mypy; frontend lint, typecheck, 131 unit tests, build. No eval run: nothing Genie reads or decides changed.
 - Trial with the real voice: one English and one Hinglish review line through the real app over HTTP, both returned as mp3, a second request for the same address refused.
 - Not done: nobody has listened to the sound yet, so the Hinglish accent is unjudged; no trial in a browser, on a phone or in Safari, where sound that starts after a wait may be refused (the fallback then speaks); no check on the live app. The tests for the two-step route were written together with it, not before. If the provider fails after the first sound, the reply ends early with no fallback. The provider's price per character is not known.
-- Open: Render needs `TTS_BASE_URL=https://api.deepgram.com/v1`, `TTS_API_KEY` (the STT key works) and `TTS_MODEL`.
+- Open: Render needs `TTS_BASE_URL=https://api.example.com/v1`, `TTS_API_KEY` (the STT key works) and `TTS_MODEL`.
 
 ## Preference memory · 25 December 2026
 
@@ -948,13 +948,13 @@ Known limits:
 
 Branch `fix/reply-voice-hindi` in the worktree `../twiggy-voicefix`, from `main` (5092b4c).
 
-- Fault: the reply voice was set to a Deepgram Aura voice, which reads English only. Hindi-script replies came out as noise and Hinglish in an American accent. A language switch sent Hindi script to the browser's voice instead, and picked an Indian-English browser voice that cannot read Hindi script either.
-- Fix: one voice reads every reply. Deepgram's Flux voices read Hindi, Hinglish and English; they are served at `/v2/speak`, so this is a settings change: `TTS_BASE_URL=https://api.deepgram.com/v2`, `TTS_MODEL=flux-anjali-hi`. The connector is unchanged.
+- Fault: the reply voice was set to a speech provider, which reads English only. Hindi-script replies came out as noise and Hinglish in an American accent. A language switch sent Hindi script to the browser's voice instead, and picked an Indian-English browser voice that cannot read Hindi script either.
+- Fix: one voice reads every reply. speech provider's Flux voices read Hindi, Hinglish and English; they are served at `/v2/speak`, so this is a settings change: `TTS_BASE_URL=https://api.example.com/v1`, `TTS_MODEL=provider-voice`. The connector is unchanged.
 - Removed: the language switch, the browser's own voice and the rewriting of "₹" in [speak.ts](frontend/src/features/voice/speak.ts). The reply goes to the voice as written, less Markdown marks, and with the Hindi full stop "।" sent as "." because the voice spells a number digit by digit when "।" follows it.
 - Changed behaviour: without the three `TTS_*` settings, or when the voice fails, a spoken turn is answered on screen only. There is no browser-voice fallback.
 - Checks: backend 543 tests, ruff, mypy; frontend lint, typecheck, 131 unit tests, build. No eval run: nothing Genie reads or decides changed. Trial with the real voice: review lines in English, Hinglish and Hindi script were turned into sound and transcribed back; dishes, counts and totals came back right. Prices are spoken in Hindi words in every language.
 - Not done: no trial in a browser or on a phone by the agent; how natural the voice sounds is the owner's judgement.
-- Open: Render needs `TTS_BASE_URL=https://api.deepgram.com/v2` and `TTS_MODEL=flux-anjali-hi`. Flux costs US$0.045 per 1,000 characters (pricing page, 25 December 2026).
+- Open: Render needs `TTS_BASE_URL=https://api.example.com/v1` and `TTS_MODEL=provider-voice`. Flux costs US$0.045 per 1,000 characters (pricing page, 25 December 2026).
 - Home page: the empty chat is always English again. The greeting that followed the person's last language is removed ([greeting.ts](frontend/src/features/chat/greeting.ts) and its test deleted) because one Hindi message turned the page half Hindi with no way back. Genie still replies in the person's language. Frontend checks after this: lint, typecheck, 127 unit tests, build.
 
 ## Genie chat: root fixes after the owner's voice trial · 25 December 2026
@@ -965,12 +965,12 @@ What the owner saw: a spoken Hindi conversation that tried to book a dish for to
 
 - Suggestions: the prompt told the model to "offer alternatives" and it named pulao, which no city's menu has. It now offers only dishes a tool result of the turn lists (`genie-13`).
 - Search size: a search brought up to 20 restaurants. Genie's searches now bring 5 (`SEARCH_RESULTS`); the model is no longer offered `limit` and pages with the cursor. The MCP tool is unchanged.
-- Thinking: new setting `LLM_REASONING_EFFORT`, sent as `reasoning_effort`. With "none" on Fireworks the reader answers in 1.2 to 1.7 s with 58 to 125 output tokens; before it spent 400 to 900 tokens of hidden thinking against a 1,000-token limit, which cut the answer and failed the turn.
+- Thinking: new setting `LLM_REASONING_EFFORT`, sent as `reasoning_effort`. With "none" on inference provider the reader answers in 1.2 to 1.7 s with 58 to 125 output tokens; before it spent 400 to 900 tokens of hidden thinking against a 1,000-token limit, which cut the answer and failed the turn.
 - Booking time: the reader is told the time already set for the order, so "add it to the schedule" is not read as a new, unclear time. The time rule now names what counts as morning or evening and forbids choosing it. The time question says what is needed in every case.
 - "Noted" line: a noted time is said as a fact ("order time …"), not as a promise to order. The model gets the time as `order_time` and is told an order is booked only on approval, and to ask for the dish when the cart is empty.
 - Order cap: new reading `lifts_budget`. Chat cannot drop the cap, so code says the cap and the two ways to change it, and the turn goes on.
 - Language: Genie answers in English or Roman Hinglish only. Hindi in any script is answered in Hinglish. The Devanagari lines and the Hindi allergen names are removed. The language goes to the model as the last message of the request, so it wins over the language of earlier turns.
-- Speech to text: the dish names of the person's city (21 to 35 per city, sizes left out, at most 50) go with each recording as Deepgram `keyterm` hints. In a trial with synthetic recordings the hints corrected "chutinard" to "chettinad", "perotha" to "parotta" and "खिजड़ी" to "khichdi"; `language_hint` changed nothing and is not sent.
+- Speech to text: the dish names of the person's city (21 to 35 per city, sizes left out, at most 50) go with each recording as speech provider `keyterm` hints. In a trial with synthetic recordings the hints corrected "chutinard" to "chettinad", "perotha" to "parotta" and "खिजड़ी" to "khichdi"; `language_hint` changed nothing and is not sent.
 - Browser: "Try again" replaces the bubble of the attempt it repeats; a refused or failed message was shown twice. The Hindi full-stop edit in `speak.ts` is removed because no reply is in Devanagari.
 - Rebase: `main` gained preference memory (PR #15), which used the greeting language. `greeting.ts` now holds only the English "My usual …" starter.
 
@@ -990,7 +990,7 @@ Not done or still open:
 ### Second trial: a Telugu transcript and a cart Genie thought was full
 
 Found in the owner's next trial, both traced in the server log before any change:
-- A short recording came back in Telugu script. `STT_LANGUAGE=multi` lets Deepgram Nova-3 write any of 55 languages and has no option to limit them (`language_hint` only biases). `language=hi` writes Hindi, English and a mix of both and no other language: six synthetic clips (English, Hindi, Hinglish) were transcribed as well as or better than with `multi`. The default and `.env.example` are now `hi`.
+- A short recording came back in Telugu script. `STT_LANGUAGE=multi` lets speech provider write any of 55 languages and has no option to limit them (`language_hint` only biases). `language=hi` writes Hindi, English and a mix of both and no other language: six synthetic clips (English, Hindi, Hinglish) were transcribed as well as or better than with `multi`. The default and `.env.example` are now `hi`.
 - After the person pressed "clear cart", Genie still said the cart held the old dish. A turn done by a button (clear, review, approve, decline) ran no model and was not put in the conversation history, so the next message saw Genie's old question and nothing after it. Every such turn now adds what was said to the history. Test `test_what_a_button_did_is_in_the_history_of_the_next_message` was watched failing first.
 
 Checks: backend genie 150, api 93, connectors 32, core 156 tests, ruff, ruff format, mypy.
@@ -1121,7 +1121,7 @@ Owner's leave given; open items checked against the code and fixed at their sour
 
 Checks: backend 582 tests (genie 142), ruff, ruff format, mypy; frontend lint, typecheck, 174 unit tests, build, 8 Playwright specs. Each new test watched failing first.
 
-Eval `20261225T072025-review-in-cart` (`genie-15`, DeepSeek V4.1 Flash on Fireworks): 36/40 strict, 36/38 feasible, 0 violations, failed 4, 5, 6, 34, mean turn 8.3 s, p95 14.4 s, 161 model calls. Case 4 ("something nice", must ask a question) is not among the usual three; run again alone three times it passed three times, so it is the model's variance. The report prices this model at 0, so the cost is unknown; earlier runs of this size were about US$0.10.
+Eval `20261225T072025-review-in-cart` (`genie-15`, the chat model on inference provider): 36/40 strict, 36/38 feasible, 0 violations, failed 4, 5, 6, 34, mean turn 8.3 s, p95 14.4 s, 161 model calls. Case 4 ("something nice", must ask a question) is not among the usual three; run again alone three times it passed three times, so it is the model's variance. The report prices this model at 0, so the cost is unknown; earlier runs of this size were about US$0.10.
 
 Order: one simulated order placed on the test account from the cart panel in Chromium at 1440×900. Sent: `review`, then `approve` with the review's reference. The chat showed "Order placed · 2 × Kadai Paneer (Special) · Arriving 1:56 pm – 2:06 pm · ₹456 · Track order" and no review card; the cart emptied to "Review order"; the Orders mark lit; no console errors.
 
@@ -1169,7 +1169,7 @@ Planning only. No code changed, nothing committed.
 ## 25 December 2026: review of plan revision 2
 
 - Done: reviewed revision 2 of [the quality and extras plan](docs/superpowers/plans/2026-12-25-genie-quality-and-extras.md) against the code. Verdict: ready with changes. No code or plan text changed.
-- Fix before build: Phase B rule 2 (no "named dish" field exists), Phase C's case 34 acceptance, Phase E's failure example (37/40 is a different model; no GLM report files), Phase H's measure.
+- Fix before build: Phase B rule 2 (no "named dish" field exists), Phase C's case 34 acceptance, Phase E's failure example (37/40 is a different model; no trial model report files), Phase H's measure.
 - Open: the owner to confirm the commit authorization that the plan quotes as "committed on time".
 - Not verified: no tests, live model calls, hosted database or deployed app were used.
 
@@ -1215,7 +1215,7 @@ Branch `fix/spend-guard` in the worktree `../twiggy-spend-guard`, from `origin/m
 - **Fault, shown before the fix.** A test made 1,200 model calls that report tokens and no cost (4,300 input and 180 output each). The guard counted US$12.00, US$0.01 for each, so the cap of US$5 was passed after 500 calls and the next turn would fail. Priced from the tokens the same calls count US$1.20 at the test's prices.
 - **Fix.** `backend/app/connectors/pricing.py` holds `cost_usd`, the one place a call is priced: the provider's own cost, else tokens times the list price, else unknown. The controller charges US$0.01 only for unknown. New settings `LLM_INPUT_USD_PER_MTOK`, `LLM_OUTPUT_USD_PER_MTOK` and `LLM_SPEND_CAP_USD` (default 5). The `model_call` event carries `cost_basis`. At the cap a turn fails as before, and `spend_cap_reached` is written once per process. With a model and without both prices the app logs the warning `llm_prices_missing` at startup.
 - **Eval.** `evals/run.py` prices each call with the same function. A report gives `cost_usd_total`, `cost_usd_per_case`, `cost_basis` and the list prices used; with no known cost it says "unknown", not 0.
-- **Prices.** Fireworks Standard list price of DeepSeek V4.1 Flash 1214, read on fireworks.ai/pricing on 25 December 2026: US$0.15 input and US$0.60 output per million tokens. Cached input is US$0.003, so the counted cost is an upper bound. The figures agree with the eval of 24 December (543,352 input and 23,426 output tokens, about US$0.10). They are in the local `.env` of the main workspace and of the worktree, and as empty keys in `.env.example`.
+- **Prices.** inference provider Standard list price of the chat model, read on the provider's pricing page on 25 December 2026: US$0.15 input and US$0.60 output per million tokens. Cached input is US$0.003, so the counted cost is an upper bound. The figures agree with the eval of 24 December (543,352 input and 23,426 output tokens, about US$0.10). They are in the local `.env` of the main workspace and of the worktree, and as empty keys in `.env.example`.
 - Checks: backend 597 tests, eval tests 20, ruff, ruff format, mypy. Each new test was watched failing first.
 - Tried in the real app over HTTP on a throwaway local database with the real model, three turns each: with the prices, 8 calls cost US$0.0042 in all, basis "list price"; without them the warning is logged and each call counts US$0.01, basis "unknown"; with a cap of US$0.0002 the first turn answers, the next two fail with `TEMPORARILY_UNAVAILABLE` and `spend_cap_reached` is logged once; a negative price and a cap of 0 stop the app at startup.
 
@@ -1229,7 +1229,7 @@ Open:
 
 Branch `docs/eval-record` in the worktree `../twiggy-eval-record`, from `fix/spend-guard`.
 
-- Full eval `20261225T090849-spend-guard` on revision `e3ef88f` (Phase 0, not on `main`: nothing is merged), `genie-15`, DeepSeek V4.1 Flash 1214 on Fireworks, `LLM_REASONING_EFFORT=none`: 37/40 strict, 37/38 feasible, 0 violations, failed 5, 6 and 34 as in every run. Mean 4.45 tool calls, 6.6 s mean, 6.5 s median, 11.1 s p95, 159 model calls, 556,018 input and 12,845 output tokens. Cost US$0.0911 at list price, the first report with a real cost.
+- Full eval `20261225T090849-spend-guard` on revision `e3ef88f` (Phase 0, not on `main`: nothing is merged), `genie-15`, the chat model on inference provider, `LLM_REASONING_EFFORT=none`: 37/40 strict, 37/38 feasible, 0 violations, failed 5, 6 and 34 as in every run. Mean 4.45 tool calls, 6.6 s mean, 6.5 s median, 11.1 s p95, 159 model calls, 556,018 input and 12,845 output tokens. Cost US$0.0911 at list price, the first report with a real cost.
 - `README.md` has a new section "Evaluation": the command, the table of that run, the three standing failures with their reasons, and "One failure and what changed" (the cancel request refused on 24 December, commit `0fa9aeb`, its two tests, and the eval before and after).
 - Checked against the data before writing: Pune has no paneer biryani and its cheapest veg dish is ₹92; Hyderabad has no Desserts restaurant and its cheapest veg dish without tree nut is ₹184.
 - Seen in this run and left for its phase: case 4 ("something nice") passed without a real clarifying question (it listed dishes and ended with a question), which is what Phase B changes; case 34 blamed the price limit alone, which is what Phase C changes.
@@ -1723,7 +1723,7 @@ Built on branch `feat/landing` from the design in [landingdesign.md](landingdesi
 - Landing page at `/` for signed-out visitors, docs page at `/docs`, share image, craving phrases that fill the chat box after sign-up. Signing out now goes to the sign-in form at `#signin`.
 - Checks: 223 unit tests, 16 browser tests with fixtures, lint, typecheck, static build. Screenshots at 390, 768 and 1366 px show no horizontal overflow. `/docs` resolves with the same static file handler the API uses.
 - Not done: no trial on the live site or with a real backend.
-- The pages state 30-day tokens and name six MCP clients and the switched features as working, as the owner asked. Before deploy: ship the 30-day change, turn the features on, test each client. Only Claude Code has been tried; the Cursor setup is not checked against its documentation.
+- The pages state 30-day tokens and name six MCP clients and the switched features as working, as the owner asked. Before deploy: ship the 30-day change, turn the features on, test each client. Only AI client has been tried; the Cursor setup is not checked against its documentation.
 
 ## External MCP token lifetime: 30 days (`feat/mcp-token-30-days`) · 26 December 2026
 
@@ -1813,7 +1813,7 @@ Obstacles: none. The scratch copy is in a temporary folder that a reboot clears;
 ## Landing page design · 26 December 2026
 
 - Wrote [landingdesign.md](landingdesign.md): page structure, visual system from the current theme, MCP section, docs page, pre-launch checks. No code changed.
-- Open: owner approval and the four decisions at the end of that file. Only Claude Code has been tried against Twiggy; other MCP clients need a test before the page names them.
+- Open: owner approval and the four decisions at the end of that file. Only AI client has been tried against Twiggy; other MCP clients need a test before the page names them.
 - Obstacles: the Cursor MCP docs page redirected to another host, so its setup is unverified. Brand logo rules were not checked.
 - Owner decision (26 December): the 24-hour external MCP token is too short and will be increased; value not chosen, code not changed. It needs a change to `le=86400` in `backend/app/core/settings.py`, not only an environment variable.
 - Expiry and restart limits are listed in section 14 of [landingdesign.md](landingdesign.md).
@@ -1918,3 +1918,14 @@ On branch `fix/wide-dialogs`, not committed.
 ## Cart warnings say what is wrong · 26 December 2026
 
 - A dish in the cart that cannot be ordered now says why (an avoided allergen, not vegetarian, unavailable) in place of the raw status word. Cart-wide blockers read as sentences.
+
+## Submission documents · 26 December 2026
+
+On branch `docs/submission`, not committed.
+
+- README: live and MCP links, test logins, tools, feature status, setup, evaluation, AI usage log. ARCHITECTURE rewritten from the code: system, trust and checkout diagrams, data model, trade-offs. Both name no model provider, as the owner asked.
+- Live checks on https://twiggy-8ja9.onrender.com: 15 of 15 guardrail tasks, all cart and order tools including one order then cancelled, preview for a later time. Secret scan of all branches: no keys or passwords.
+- Demo account `test@twiggy.food` created in the deployed Supabase project; login on the live site works. It has no profile yet, so the first sign-in shows profile setup.
+- Live switches checked through that login: preference memory, scheduled orders, live tracking and suggestions on; voice off.
+- README blanks filled. Open: dataset redistribution; commit and merge.
+- Before publishing: provider and model names replaced by neutral wording in docs, eval reports (some renamed) and test comments; `CLAUDE.md` no longer tracked. Frontend lint, typecheck and 228 unit tests passed; secret scan of files and history clean. Git history still holds the old names.

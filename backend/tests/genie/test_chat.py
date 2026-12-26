@@ -381,7 +381,7 @@ async def test_a_provider_failure_keeps_what_was_committed(chat, owner_engine):
 
 
 class Unpriced:
-    """A provider that counts tokens and names no cost, as Fireworks does."""
+    """A provider that counts tokens and names no cost, as some inference providers do."""
 
     async def complete(self, *args, **kwargs):
         return Completion("", [], Usage(4300, 180))

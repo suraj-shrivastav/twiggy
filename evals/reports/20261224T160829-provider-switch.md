@@ -1,13 +1,13 @@
-# Eval 20261224T160829-fireworks-deepseek
+# Eval 20261224T160829-provider-switch
 
 ## Configuration
 
 - run_at: 2026-12-24T16:08:29+00:00
-- label: fireworks-deepseek
+- label: provider-switch
 - revision: 194c71b
 - uncommitted_changes: False
-- model: accounts/fireworks/models/deepseek-v4p1-flash-1214
-- endpoint: https://api.fireworks.ai/inference/v1
+- model: provider/chat-model
+- endpoint: https://api.example.com/v1
 - prompt_revision: genie-5
 - max_output_tokens: 2000
 - sampling: provider defaults

@@ -6,7 +6,7 @@
 
 **Architecture** — The MCP server authenticates and validates transport inputs before dispatch to A2's services. Genie uses a real authenticated MCP client and a bounded controller. Only verified user actions in the active approval state authorize the controller to call placement.
 
-**Tech stack** — Official Python MCP SDK v2, Pydantic, FastAPI streaming, independent OpenAI-compatible chat, embedding, transcription and speech clients, optional Open-Meteo, pytest, Inspector and the SDK client. OpenRouter with `openai/gpt-5-mini` is the initial chat example.
+**Tech stack** — Official Python MCP SDK v2, Pydantic, FastAPI streaming, independent OpenAI-compatible chat, embedding, transcription and speech clients, optional Open-Meteo, pytest, Inspector and the SDK client. inference provider with `provider/first-model` is the initial chat example.
 
 **Spec** — [PRD](../../../prd.md) · [DevSTD](../../../DevSTD.md) · [Architecture](../../../ARCHITECTURE.md) · [Flows](../../../FLOW_DIAGRAMS.md)
 
@@ -92,7 +92,7 @@ For each task, define the failing example first, validate the resulting schema a
 - [ ] Test adversarial user/model/result injection, unknown safety phrase, negation/conflicting restrictions, quote/assistant-proposed cap, unrelated yes, ambiguous referent and fabricated success. Fail closed/clarify without unauthorized mutation; preserve verified draft restrictions if native add fails. Bind restaurant replacement to explicit target and cart ID/version, retire on intervening edits. Reconcile conflict using fresh state, not stale inferred writes.
 - [ ] Prepare embedding adapter and synthetic tests in parallel; live batch only after baseline integration, data use approvals and protected eval reserve. Fallback rechecks eligibility then preserves eligible relative baseline order; auth/policy failure is error, not fallback.
 
-**Evidence, 23 December** — `tests/connectors/test_llm.py`, `tests/genie/{test_intent,test_chat}.py`, and a real `openai/gpt-5-mini` conversation on the local app (search, add, edit, review, typed yes, one order). Open: durable spend reservation, named restaurant and dish scan, embeddings and ranking, adversarial fixtures.
+**Evidence, 23 December** — `tests/connectors/test_llm.py`, `tests/genie/{test_intent,test_chat}.py`, and a real `provider/first-model` conversation on the local app (search, add, edit, review, typed yes, one order). Open: durable spend reservation, named restaurant and dish scan, embeddings and ranking, adversarial fixtures.
 
 **Exit** — Verify via controller and MCP tests, then show A1 a factual recommendation, a follow-up edit and an actionable rejection. Reproduce prompt-injection and ambiguous-turn fixtures with zero unauthorized writes. A provider failure leaves direct commerce and MCP working.
 

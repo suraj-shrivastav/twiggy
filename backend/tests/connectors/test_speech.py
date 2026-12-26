@@ -1,4 +1,4 @@
-"""The Deepgram adapter, against a fake transport. No live call."""
+"""The speech provider adapter, against a fake transport. No live call."""
 
 import json
 
@@ -12,7 +12,7 @@ BASE = "https://speech.test/v1"
 
 def transcriber(handler) -> Transcriber:
     client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
-    return Transcriber(BASE, "test-key", "nova-3", "multi", client)
+    return Transcriber(BASE, "test-key", "speech model", "multi", client)
 
 
 def answer(text: str) -> dict[str, object]:
@@ -30,7 +30,7 @@ async def test_the_audio_is_posted_as_it_is_and_the_transcript_returned():
     [request] = seen
     assert request.method == "POST" and request.url.path == "/v1/listen"
     assert dict(request.url.params) == {
-        "model": "nova-3",
+        "model": "speech model",
         "language": "multi",
         "smart_format": "true",
     }
@@ -48,7 +48,7 @@ async def test_food_words_are_sent_as_hints_one_parameter_each():
 
     await transcriber(handler).transcribe(b"sound", "audio/webm", ["Misal Pav", "Dal Makhani"])
     assert seen[0].url.params.get_list("keyterm") == ["Misal Pav", "Dal Makhani"]
-    assert seen[0].url.params["model"] == "nova-3"
+    assert seen[0].url.params["model"] == "speech model"
 
 
 @pytest.mark.parametrize(
@@ -77,7 +77,7 @@ async def test_a_timeout_raises_the_same_error():
 
 def speaker(handler) -> Speaker:
     client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
-    return Speaker(BASE, "test-key", "flux-anjali-hi", client)
+    return Speaker(BASE, "test-key", "provider-voice", client)
 
 
 async def heard(voice: Speaker, text: str) -> bytes:
@@ -94,7 +94,7 @@ async def test_the_words_are_posted_and_the_sound_comes_back_as_it_arrives():
     assert await heard(speaker(handler), "Your order is placed.") == b"mp3-bytes"
     [request] = seen
     assert request.method == "POST" and request.url.path == "/v1/speak"
-    assert dict(request.url.params) == {"model": "flux-anjali-hi", "encoding": "mp3"}
+    assert dict(request.url.params) == {"model": "provider-voice", "encoding": "mp3"}
     assert request.headers["authorization"] == "Token test-key"
     assert json.loads(request.content) == {"text": "Your order is placed."}
 

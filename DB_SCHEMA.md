@@ -1,6 +1,6 @@
 # Twiggy Genie database schema and access policies
 
-**Proposed design · PRD v1.4 · Planning only.** This defines the application data for one Supabase PostgreSQL environment. It describes future tables and permissions. It makes no claim about the contents or settings of a live project.
+**Design document · PRD v1.4.** Written before the build; the migrations in `backend/migrations/versions/` are the source of truth for the deployed schema.
 
 [ER diagrams](ER_DIAGRAM.md) · [Glossary](GLOSSARY.md) · [PRD](prd.md) · [Architecture](ARCHITECTURE.md#database-access-and-identity) · [Flows](FLOW_DIAGRAMS.md) · [Foundation gate](docs/superpowers/plans/2026-12-22-twiggy-master.md#foundation-handoff)
 

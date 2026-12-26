@@ -6,8 +6,8 @@
 - label: reliability-fixes
 - revision: e6c4eeb
 - uncommitted_changes: False
-- model: accounts/fireworks/models/deepseek-v4p1-flash-1214
-- endpoint: https://api.fireworks.ai/inference/v1
+- model: provider/chat-model
+- endpoint: https://api.example.com/v1
 - prompt_revision: genie-8
 - max_output_tokens: 2000
 - sampling: provider defaults

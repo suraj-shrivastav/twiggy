@@ -1,4 +1,4 @@
-"""Speech to text and text to speech. Deepgram is not OpenAI-compatible, so it has its own
+"""Speech to text and text to speech. The speech API is not OpenAI-compatible, so it has its own
 small adapter."""
 
 from collections.abc import AsyncIterator, Sequence
@@ -49,7 +49,7 @@ class Transcriber:
 
 
 class Speaker:
-    """Reads a reply aloud. The model names the voice, for example flux-anjali-hi."""
+    """Reads a reply aloud. The model names the voice, for example provider-voice."""
 
     def __init__(
         self, base_url: str, api_key: str, model: str, http: httpx.AsyncClient | None = None

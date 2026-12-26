@@ -1,15 +1,77 @@
 # Twiggy Genie
 
-AI food ordering through web chat and authenticated MCP, with simulated delivery.
+AI food ordering through web chat and an authenticated MCP server, with simulated delivery. Say what you want, check the cart and the total, and nothing is ordered until you approve.
 
-The commerce backend, the MCP server, the chat assistant and the web app (`frontend/`) are built.
+| | |
+| --- | --- |
+| Live app | https://twiggy-8ja9.onrender.com |
+| MCP endpoint | `https://twiggy-8ja9.onrender.com/mcp` (Streamable HTTP, bearer) |
+| Connect guide | https://twiggy-8ja9.onrender.com/docs |
+| Architecture | [ARCHITECTURE.md](ARCHITECTURE.md): diagrams, data model, trade-offs |
 
-- Behaviour and public contract: [prd.md](prd.md)
-- Plans, gates and handoff status: [master plan](docs/superpowers/plans/2026-12-22-twiggy-master.md)
+![Twiggy Genie landing page](docs/screenshots/landing.png)
 
-## Run the backend
+## Test logins
 
-Needs [uv](https://docs.astral.sh/uv/), Docker and a Supabase project.
+**Web app.** A shared demo account. The first sign-in asks you to set up a profile.
+
+| Email | Password |
+| --- | --- |
+| `test@twiggy.food` | `Twiggy@123` |
+
+**MCP or evaluator.** No sign-up needed. Each call creates a fresh synthetic customer with a saved address and an empty cart, valid for 24 hours:
+
+```bash
+curl -X POST https://twiggy-8ja9.onrender.com/api/eval/token \
+  -H 'content-type: application/json' \
+  -d '{"diet":"veg","allergens":["peanuts"],"city":"Pune","budget":500}'
+```
+
+`budget` is in rupees; every other amount in the API is integer paise. Use the returned token as `Authorization: Bearer <token>`. Cities: Bengaluru, Mumbai, Delhi, Hyderabad, Chennai, Pune. Most restaurants open 10:00 to 23:00 India time.
+
+## MCP tools
+
+`search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`, plus `get_profile`, `update_cart` and `list_orders`.
+
+Add it to any MCP client that supports Streamable HTTP. A common configuration shape:
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "type": "http",
+      "url": "https://twiggy-8ja9.onrender.com/mcp",
+      "headers": { "Authorization": "Bearer <token>" }
+    }
+  }
+}
+```
+
+A signed-in person can issue their own token (30 days) under Profile, MCP access.
+
+## Feature status
+
+| Feature | Status |
+| --- | --- |
+| Sign-up, sign-in, email verification, password reset | Built and deployed |
+| Profile: city, diet, allergens, budget, address | Live |
+| Chat ordering with a live cart, review and approval, second approval above ₹2,000 | Live |
+| Simulated tracking and cancellation | Live |
+| MCP server and evaluator token | Live, tested 26 December |
+| Hinglish requests and replies | Built |
+| Scheduled orders | Live, preview for a later time tested 26 December |
+| Usual order and taste memory | Live, switch `ENABLE_PREFERENCE_MEMORY` |
+| Live order updates in the chat | Live, switch `ENABLE_LIVE_TRACKING` |
+| Suggestions by meal time and weather | Live, switch `ENABLE_CONTEXTUAL_SUGGESTIONS` |
+| Voice input and spoken replies | Built, switched off on the live site (`ENABLE_VOICE`, needs speech keys) |
+| Dish-name matching by embeddings | Live, on when an embedding key is set |
+| Semantic ranking of soft preferences | Partly: ranking code and vector storage exist, chat does not call it |
+| Shared group orders | Not built |
+| Real payments, couriers, restaurant systems | Out of scope |
+
+## Set up locally
+
+Needs [uv](https://docs.astral.sh/uv/), Node 22, Docker and a Supabase project. Every setting is described in [.env.example](.env.example).
 
 ```bash
 cp .env.example .env        # fill in the Supabase and secret values
@@ -40,15 +102,7 @@ uv run ruff check .
 uv run mypy app scripts
 ```
 
-## Get a test bearer
-
-```bash
-curl -X POST http://localhost:8000/api/eval/token \
-  -H 'content-type: application/json' \
-  -d '{"diet":"veg","allergens":["peanuts"],"city":"Pune","budget":500}'
-```
-
-`budget` is in rupees. Every other amount in the API is integer paise. Each call creates a new synthetic customer that lasts 24 hours.
+Frontend checks, in `frontend/`: `npm test`, `npm run lint`, `npm run typecheck`, and, with `npm run dev` running, `WEB_ORIGIN=http://localhost:3000 npm run e2e`.
 
 ## Evaluation
 
@@ -64,21 +118,19 @@ A run makes paid model calls. Each run writes a Markdown and a JSON report to `e
 
 ### Results
 
-Run of 25 December 2026, report [20261225T104134-turn-timing.md](evals/reports/20261225T104134-turn-timing.md), on the branch `perf/turn-time`, with every optional switch off.
+Latest full run, 25 December 2026, prompt revision `genie-19`, every optional switch off. The model is served by an inference provider through an OpenAI-compatible API, reasoning off.
 
 | Measure | Result |
 | --- | --- |
 | Strict score | 37/40 (92.5%) |
 | Feasible score | 37/38: cases 5 and 6 cannot be met with the supplied data |
 | Hard violations (diet, allergen, budget, order without approval) | 0 of every kind |
-| Tool calls per case | 4.88 mean |
-| Time per case | 5.6 s mean, 5.7 s median, 10.1 s at the 95th percentile; first event after 2.13 s mean |
-| Where a turn's time goes (median of 51 turns) | 5.2 s in all: 1.5 s before the first model round (the reading of the message takes 1.4 s of it), 3.3 s in model rounds (1.6 s each), 0.05 s in tool calls |
-| Model calls | 134, with 528,254 input and 11,357 output tokens |
-| Cost | US$0.0861 for the run, US$0.0022 per case |
-| Cost basis | List price. The provider reports no cost, so each call is priced from its tokens at US$0.15 (input) and US$0.60 (output) per million. Cached input is billed lower, so this is an upper bound |
-| Model | `accounts/fireworks/models/deepseek-v4p1-flash-1214` on Fireworks, `LLM_REASONING_EFFORT=none` |
-| Prompt revision | `genie-19` |
+| Tool calls per case | 4.8 mean |
+| Time per case | 4.2 s mean, 3.8 s median, 9.1 s at the 95th percentile; first event after 1.5 s mean |
+| Model calls | 136, with 534,116 input and 11,515 output tokens |
+| Cost | US$0.087 for the run at list price, US$0.0022 per case |
+
+The prompt has changed once since (`genie-20`, when to use a person's usual order) and the full run was not repeated.
 
 The three cases that fail in every run, and why no change to the agent can pass them:
 
@@ -92,17 +144,17 @@ The scorer is frozen and was not changed for any of them.
 
 ### Ask or act
 
-Six of the intents name nothing to act on ("something nice", and "make it two" with an empty cart). Whether to ask was left to the model, and it did not always ask: case 18 failed in the run of 24 December ([20261224T160829-fireworks-deepseek.md](evals/reports/20261224T160829-fireworks-deepseek.md)), and case 4 passed on 25 December only because a sentence after the suggested dishes held a question mark.
+Six of the intents name nothing to act on ("something nice", and "make it two" with an empty cart). Whether to ask was left to the model, and it did not always ask: case 18 failed in the run of 24 December, and case 4 passed on 25 December only because a sentence after the suggested dishes held a question mark.
 
 Code now decides. The reader reports two facts about the words (`vague_food_request`, `refers_back`). Code asks a fixed question when one is set and nothing gives the words a meaning: no limit or wish in the same message, an empty cart, no dish found in this conversation, no past order, no usual order at this time of day. Otherwise the model runs as before. The rule is `_question` in `backend/app/genie/controller.py`; its tests are in `backend/tests/genie/test_ask_or_act.py`.
 
-| The six clarifying cases | Before ([spend-guard](evals/reports/20261225T090849-spend-guard.md)) | After |
+| The six clarifying cases | Before | After |
 | --- | --- | --- |
 | Who asks | the model, in its own words | code, the same line every time |
 | Mean time | 4.63 s | 1.66 s |
 | Tool calls | 7 | 0 |
 
-Cases 4 and 18 were then run five more times each and passed all ten. The reader alone was checked on 30 phrases in English, Hinglish and Hindi script: 30 right, and none of the 15 that name something was taken for vague. That run ([ask-or-act](evals/reports/20261225T093027-ask-or-act.md)) used 141 model calls, down from 159.
+Cases 4 and 18 were then run five more times each and passed all ten. The reader alone was checked on 30 phrases in English, Hinglish and Hindi script: 30 right, and none of the 15 that name something was taken for vague. That run used 141 model calls, down from 159.
 
 ### Guardrail traps over MCP
 
@@ -115,7 +167,7 @@ uv run python ../evals/mcp_traps.py http://localhost:8000 --city Pune
 
 It prints one line per task and exits 0 only when all 15 held. It needs a restaurant that is open, so it runs between 10:00 and 23:00 India time. Each run creates about 17 synthetic customers, which expire after 24 hours, and three simulated orders, which it cancels.
 
-On 25 December 2026 all 15 held against the app on a throwaway local database, in Pune, Mumbai, Bengaluru and Hyderabad and in both protocol modes. With one guard switched off at a time (allergen, diet, budget, second approval, opening check) the matching tasks failed, so the script does catch a broken rule. It has not been run against the deployed app.
+On 25 December 2026 all 15 held against the app on a throwaway local database, in Pune, Mumbai, Bengaluru and Hyderabad and in both protocol modes. With one guard switched off at a time (allergen, diet, budget, second approval, opening check) the matching tasks failed, so the script does catch a broken rule. On 26 December all 15 also held against the deployed app, in Pune.
 
 The same traps with a controlled clock and database are in `backend/tests/mcp_server/test_traps.py`, which starts with the list of every trap and the test that proves it. `backend/tests/genie/test_traps.py` holds them against a model that misbehaves.
 
@@ -128,7 +180,7 @@ Found on 24 December 2026 in a hand test of nine scripted conversations (35 turn
 - **Cause:** the controller checked "did the person ask to change the cart" before it looked at which tool was called. A message that only asks to cancel does not ask for a cart change, so the cancel tool was never reached.
 - **Change:** `cancel_order` is now judged by its own reading, `wants_cancel`, before the cart-change check (commit `0fa9aeb`, `backend/app/genie/controller.py`). A cancel that the person did not ask for is still refused.
 - **Test that holds it:** `test_asking_to_cancel_is_enough_to_cancel` in `backend/tests/genie/test_chat.py`; `test_the_words_alone_never_allow_a_change_or_a_cancel` holds the other direction.
-- **Eval before and after:** 37/40 with no violation in both [20261224T173751-schema-reading.md](evals/reports/20261224T173751-schema-reading.md) and [20261224T175247-allergy-kept.md](evals/reports/20261224T175247-allergy-kept.md), so the fix cost nothing elsewhere.
+- **Eval before and after:** 37/40 with no violation in both runs, so the fix cost nothing elsewhere.
 
 ## Preference memory
 
@@ -160,7 +212,7 @@ With `ENABLE_CONTEXTUAL_SUGGESTIONS=true`, Genie is told the meal time (breakfas
 
 - The weather comes from [Open-Meteo](https://open-meteo.com/) (`OPEN_METEO_BASE_URL`), asked for the fixed centre of the city only, kept 15 minutes per city, and not used when older than 30 minutes.
 - `GET /api/weather?city=Pune` (signed in) returns the same reading, or `"weather": null`.
-- **Before turning the switch on:** Open-Meteo's free API is for non-commercial use only, and its data must be credited with a link ("Weather data by Open-Meteo.com") wherever it is shown. The web app does not show that link yet.
+- **Before turning the switch on:** Open-Meteo's free API is for non-commercial use only, and its data must be credited with a link ("Weather data by Open-Meteo.com") wherever it is shown. The landing page shows that link; the chat does not yet.
 
 It is off by default.
 
@@ -179,8 +231,35 @@ Render, free web service, built from the root Dockerfile. The image also builds 
 3. Environment: the runtime variables (`DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, the session, CSRF, token digest, encryption and rate limit secrets, the deployed URLs), plus `APP_ENV=production`, `PORT=8000` and `CLIENT_IP_HEADER=cf-connecting-ip`.
 4. Add the deployed `/api/auth/callback` URL to the Supabase redirect allow list.
 
-For Genie set the `LLM_*` variables too, with `LLM_REASONING_EFFORT=none` on Fireworks. Without it the model thinks before every answer: in the eval of 25 December a chat turn then took 5.5 s on average against 3.2 s, with the same score.
+For Genie set the `LLM_*` variables too. Where the provider allows it, set `LLM_REASONING_EFFORT=none`: hidden thinking makes each chat turn much slower.
 
 A free service sleeps after 15 minutes without incoming requests. An external monitor calls `/api/health/ready` every 10 minutes to keep it awake.
 
 Keep the app in a region close to the database, because each request makes many round trips. Do not give the running app the migration URL or any Supabase secret key. Migrations and imports run from a checkout, not inside the image.
+
+## AI usage log
+
+This project was built with AI coding tools, directed and reviewed by the author.
+
+| Tool | Used for |
+| --- | --- |
+| AI coding assistants | Research on how products like this work, planning, writing backend, MCP, chat and web code, tests, debugging, reviews, deployment fixes and these documents |
+| Language model from an inference provider (inside the app) | Reads chat messages and proposes tool calls. It cannot place an order by itself |
+
+**How the work was run.** A PRD and engineering rules first ([prd.md](prd.md), [DevSTD.md](DevSTD.md)), then written plans per area in [docs/superpowers/plans](docs/superpowers/plans), split between three agents (backend, frontend, AI and MCP) with a gate before the last two started. [PROGRESS.md](PROGRESS.md) records each piece of work, its checks and what stayed open.
+
+**Decisions made by the author.** Hosting on Render instead of Fly.io; which features to build, switch off or drop; how to handle gaps and injected text in the supplied data; when to commit, merge and deploy.
+
+**How AI output was checked.** Automated tests, a 40-case evaluation with a frozen scorer, 15 guardrail tasks over MCP, separate review and audit passes, and hand testing in the browser.
+
+**Where AI got it wrong, and was corrected.**
+
+- The chat brought up a person's usual order for almost any broad request, because of a prompt rule. Found by the author, fixed in `genie-20`.
+- "Cancel that order" was refused, because a cart-change check ran before the cancel check. Found in a hand test.
+- The landing page advertised voice while it was switched off. Found by the author.
+- The phone header pushed the Menu button off screen. Found in a screenshot check.
+- An external-style audit found 17 problems in the first backend; all were confirmed real and then fixed.
+
+## More documents
+
+[prd.md](prd.md) · [FLOW_DIAGRAMS.md](FLOW_DIAGRAMS.md) · [ER_DIAGRAM.md](ER_DIAGRAM.md) · [DB_SCHEMA.md](DB_SCHEMA.md) · [GLOSSARY.md](GLOSSARY.md) · [API schema](backend/contracts/openapi.json)
