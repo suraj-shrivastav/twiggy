@@ -1716,6 +1716,15 @@ Full report: [docs/latency-fixes.md](docs/latency-fixes.md). 17 code commits, lo
 
 **Model spend so far:** about US$1.60 of the US$10 allowed.
 
+## Landing and docs pages · 26 December 2026
+
+Built on branch `feat/landing` from the design in [landingdesign.md](landingdesign.md). Frontend only.
+
+- Landing page at `/` for signed-out visitors, docs page at `/docs`, share image, craving phrases that fill the chat box after sign-up. Signing out now goes to the sign-in form at `#signin`.
+- Checks: 223 unit tests, 16 browser tests with fixtures, lint, typecheck, static build. Screenshots at 390, 768 and 1366 px show no horizontal overflow. `/docs` resolves with the same static file handler the API uses.
+- Not done: no trial on the live site or with a real backend.
+- The pages state 30-day tokens and name six MCP clients and the switched features as working, as the owner asked. Before deploy: ship the 30-day change, turn the features on, test each client. Only Claude Code has been tried; the Cursor setup is not checked against its documentation.
+
 ## External MCP token lifetime: 30 days (`feat/mcp-token-30-days`) · 26 December 2026
 
 Owner's decision: a token a user issues for an outside agent lasts 30 days, not 24 hours.

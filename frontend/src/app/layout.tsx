@@ -30,8 +30,10 @@ const body = localFont({
   fallback: ["system-ui", "sans-serif"],
 });
 export const metadata = {
+  metadataBase: new URL("https://twiggy-8ja9.onrender.com"),
   title: "Twiggy Genie",
-  description: "Find a meal, build your cart and review a simulated order.",
+  description:
+    "Order food in your own words, by chat or from your own AI assistant. Simulated delivery.",
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (

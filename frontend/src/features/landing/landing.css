@@ -1,0 +1,994 @@
+/* The public pages. Colours are the app's tokens; a band remaps them, as the top
+   match card does. */
+.landing {
+  --wide: 75rem;
+  --band: clamp(4rem, 8vw, 7rem);
+  --side: max(var(--edge), (100% - var(--wide)) / 2);
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}
+html:has(.landing) {
+  scroll-behavior: smooth;
+  scroll-padding-top: 6rem;
+}
+.landing a {
+  color: inherit;
+}
+.landing ul,
+.landing ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.landing p,
+.landing figure,
+.landing dl,
+.landing dd {
+  margin: 0;
+}
+.landing .skip {
+  position: absolute;
+  left: var(--md);
+  top: -10rem;
+  z-index: 30;
+}
+.landing .skip:focus {
+  top: var(--md);
+}
+
+/* Bands */
+.landing .ink,
+.landing .bone,
+.landing .chilli,
+.landing .card.dark {
+  background-color: var(--background);
+  color: var(--foreground);
+}
+.landing .ink,
+.landing .card.dark {
+  --background: var(--ink);
+  --foreground: var(--bone);
+  --card: var(--coal);
+  --muted-foreground: var(--ash);
+  --action-text: var(--ember);
+  --rule: 1px solid var(--hairline);
+  --ring: var(--bone-hi);
+  --act: var(--bone-hi);
+  --act-text: var(--ink);
+}
+.landing .bone {
+  --background: var(--bone);
+  --foreground: var(--ink);
+  --card: var(--bone-hi);
+  --muted-foreground: var(--smoke);
+  --action-text: var(--rust);
+  --rule: 1px solid var(--bone-lo);
+  --ring: var(--ink);
+  --act: var(--chilli);
+  --act-text: var(--white);
+}
+.landing .chilli {
+  --background: var(--chilli);
+  --foreground: var(--white);
+  --muted-foreground: var(--white);
+  --action-text: var(--white);
+  --ring: var(--white);
+  --act: var(--ink);
+  --act-text: var(--bone-hi);
+}
+.landing .card.dark {
+  --card: var(--coal);
+  background-color: var(--card);
+}
+.landing .band {
+  position: relative;
+  padding: var(--band) var(--side);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: var(--lg);
+  text-align: center;
+}
+.landing .band.tight {
+  padding-top: 0;
+}
+.landing .bone.tight#faq {
+  padding-top: var(--xl);
+}
+/* A faint squared-paper grid. */
+.landing .grid {
+  background-image:
+    linear-gradient(var(--hairline) 1px, transparent 1px),
+    linear-gradient(90deg, var(--hairline) 1px, transparent 1px);
+  background-size: 5rem 5rem;
+}
+.landing h1,
+.landing h2,
+.landing h3 {
+  margin: 0;
+  color: var(--foreground);
+  text-wrap: balance;
+}
+.landing h1,
+.landing .shout {
+  text-transform: uppercase;
+  letter-spacing: -0.025em;
+  line-height: 0.95;
+}
+.landing h1 {
+  font-size: clamp(2.75rem, 6vw, 4.5rem);
+  max-width: 22ch;
+}
+.landing h2 {
+  font-size: clamp(1.875rem, 4vw, 2.75rem);
+}
+.landing .shout {
+  font-size: clamp(2.5rem, 7vw, 5rem);
+}
+.landing h3 {
+  font: 600 1.3125rem/1.2 var(--display);
+}
+.landing em {
+  display: block;
+  font-style: normal;
+  color: var(--action-text);
+}
+.landing small {
+  color: var(--muted-foreground);
+}
+.landing .lede {
+  max-width: 46ch;
+  color: var(--muted-foreground);
+}
+.landing .kicker {
+  color: var(--action-text);
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  margin-bottom: calc(-1 * var(--xs));
+}
+.landing .badge {
+  display: flex;
+  align-items: center;
+  gap: var(--xs);
+  border: 1px solid var(--foreground);
+  border-radius: var(--pill);
+  padding: var(--xs) var(--md);
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  font-size: 0.75rem;
+}
+.landing .badge b {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: var(--round);
+  background: var(--chilli);
+}
+
+/* Buttons and links */
+.landing .act,
+.landing .ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap);
+  padding: 0 var(--lg);
+  border-radius: var(--pill);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: transform var(--motion);
+}
+.landing a.act {
+  background: var(--act);
+  color: var(--act-text);
+}
+.landing .ghost {
+  border: 1px solid var(--foreground);
+}
+.landing .act:hover,
+.landing .ghost:hover {
+  transform: translateY(-2px);
+}
+.landing .big {
+  min-height: 3.5rem;
+  padding: 0 var(--xl);
+}
+.landing .actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sm);
+}
+
+/* The floating bar */
+.landing .bar {
+  position: fixed;
+  z-index: 20;
+  top: var(--md);
+  left: 50%;
+  translate: -50% 0;
+  width: min(var(--wide), 100% - 2 * var(--sm));
+  display: flex;
+  align-items: center;
+  gap: var(--md);
+  padding: var(--xs) var(--xs) var(--xs) var(--lg);
+  background: var(--coal);
+  color: var(--bone);
+  border: 1px solid var(--hairline);
+  border-radius: var(--pill);
+  font-size: 0.9375rem;
+  --act: var(--bone-hi);
+  --act-text: var(--ink);
+}
+.landing .logo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--xs);
+  font: 600 1.125rem var(--display);
+  white-space: nowrap;
+}
+.landing .logo .bowl {
+  width: 1.625rem;
+  height: auto;
+}
+.landing .bar-links {
+  display: flex;
+  gap: var(--lg);
+  margin-inline: auto;
+}
+.landing .bar a {
+  text-decoration: none;
+}
+.landing .bar > a:first-child {
+  display: flex;
+}
+.landing .bar .signin {
+  margin-left: auto;
+}
+.landing .bar-links ~ .signin {
+  margin-left: 0;
+}
+.landing .menu {
+  display: none;
+}
+.landing .menu summary {
+  cursor: pointer;
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  padding-inline: var(--xs);
+}
+.landing .menu ul {
+  position: absolute;
+  right: 0;
+  top: calc(100% + var(--xs));
+  display: grid;
+  gap: var(--md);
+  padding: var(--lg);
+  background: var(--coal);
+  border: 1px solid var(--hairline);
+  border-radius: var(--panel);
+}
+
+/* Hero */
+.landing .lp-hero {
+  padding-top: 6.5rem;
+  gap: var(--md);
+  overflow: hidden;
+}
+.landing .lp-hero .lede {
+  font-size: 1.1875rem;
+}
+.landing .spark {
+  color: var(--action-text);
+}
+.landing .lp-hero > .spark {
+  position: absolute;
+  width: 2rem;
+  height: 2rem;
+}
+.landing .lp-hero > .s1 {
+  left: 9%;
+  top: 28%;
+}
+.landing .lp-hero > .s2 {
+  right: 10%;
+  top: 18%;
+  width: 1.25rem;
+}
+.landing .corners i {
+  position: absolute;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 0 solid var(--muted-foreground);
+}
+.landing .corners i:nth-child(1) {
+  top: var(--md);
+  left: var(--md);
+  border-width: 1px 0 0 1px;
+}
+.landing .corners i:nth-child(2) {
+  top: var(--md);
+  right: var(--md);
+  border-width: 1px 1px 0 0;
+}
+.landing .corners i:nth-child(3) {
+  bottom: var(--md);
+  left: var(--md);
+  border-width: 0 0 1px 1px;
+}
+.landing .corners i:nth-child(4) {
+  bottom: var(--md);
+  right: var(--md);
+  border-width: 0 1px 1px 0;
+}
+.landing .stage {
+  position: relative;
+  width: min(58rem, 100%);
+  margin-top: 6rem;
+}
+.landing .peek .miso {
+  width: 5.5rem;
+}
+.landing .peek {
+  position: absolute;
+  bottom: calc(100% - 1.25rem);
+  left: 50%;
+  translate: -50% 0;
+}
+.landing .demo {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: var(--lg);
+  padding: var(--lg);
+  text-align: left;
+  background: var(--coal);
+  border: 1px solid var(--hairline);
+  border-radius: var(--frame);
+}
+.landing .talk {
+  display: grid;
+  gap: var(--md);
+  align-content: start;
+}
+.landing .talk p {
+  padding: var(--sm) var(--md);
+  border-radius: var(--panel);
+  width: fit-content;
+}
+.landing .said {
+  justify-self: end;
+  background: var(--bone-hi);
+  color: var(--ink);
+}
+.landing .answer {
+  border: 1px solid var(--hairline);
+}
+.landing .chip {
+  font-size: 0.8125rem;
+  color: var(--leaf);
+}
+.landing .basket {
+  display: grid;
+  gap: var(--sm);
+  align-content: start;
+  padding: var(--lg);
+  background: var(--bone);
+  color: var(--ink);
+  border-radius: var(--panel);
+}
+.landing .basket h2 {
+  color: var(--ink);
+  font-size: 1.25rem;
+}
+.landing .item {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--md);
+}
+.landing .sum {
+  border-top: 1px solid var(--bone-lo);
+  padding-top: var(--sm);
+  font-weight: 600;
+}
+.landing .review {
+  text-align: center;
+  padding: var(--sm);
+  border-radius: var(--pill);
+  background: var(--chilli);
+  color: var(--white);
+  font-weight: 600;
+}
+.landing figcaption {
+  position: absolute;
+  left: var(--lg);
+  bottom: var(--xs);
+  font-size: 0.75rem;
+  color: var(--ash);
+}
+.landing .tag {
+  position: absolute;
+  z-index: 1;
+  padding: var(--unit) var(--md);
+  border-radius: var(--pill);
+  background: var(--chilli);
+  color: var(--white);
+  font-weight: 600;
+  font-size: 0.875rem;
+  animation: float 5s ease-in-out infinite alternate;
+}
+.landing .t1 {
+  left: -3rem;
+  top: 2rem;
+}
+.landing .t2 {
+  right: -4rem;
+  top: -1rem;
+  background: var(--bone-hi);
+  color: var(--ink);
+}
+.landing .t3 {
+  left: -2rem;
+  bottom: 3rem;
+  background: var(--bone-hi);
+  color: var(--ink);
+}
+.landing .t4 {
+  right: -2rem;
+  bottom: 2rem;
+}
+
+/* The one orchestrated moment. Without motion the final frame simply stands. */
+.landing .step1 {
+  animation: arrive 0.5s 0.3s both;
+}
+.landing .step2 {
+  animation: arrive 0.5s 1.4s both;
+}
+.landing .step3 {
+  animation: arrive 0.5s 2.6s both;
+}
+.landing .step4 {
+  animation: arrive 0.5s 3.5s both;
+}
+.landing .step5 {
+  animation: arrive 0.5s 4.6s both;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+}
+@keyframes float {
+  to {
+    transform: translateY(-0.6rem);
+  }
+}
+
+/* Craving ribbon */
+.landing .band.ribbon {
+  display: block;
+  padding: var(--md) 0;
+  overflow: hidden;
+}
+.landing .track {
+  display: flex;
+  width: max-content;
+  animation: slide 40s linear infinite;
+}
+.landing .ribbon:hover .track,
+.landing .ribbon:focus-within .track {
+  animation-play-state: paused;
+}
+.landing .ribbon ul,
+.landing .ribbon li {
+  display: flex;
+  align-items: center;
+}
+.landing .ribbon li {
+  gap: var(--xl);
+  padding-right: var(--xl);
+  white-space: nowrap;
+  font: 600 1.375rem var(--display);
+}
+.landing .ribbon a {
+  text-decoration: none;
+  padding-block: var(--xs);
+}
+.landing .ribbon a:hover {
+  text-decoration: underline;
+}
+.landing .ribbon .spark {
+  color: var(--white);
+}
+@keyframes slide {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* Cards */
+.landing .cards {
+  display: grid;
+  gap: var(--md);
+  width: 100%;
+  text-align: left;
+}
+.landing .four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.landing .three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.landing .two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.landing .bento {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.landing .bento .card {
+  grid-column: span 2;
+}
+.landing .bento .wide {
+  grid-column: span 3;
+  min-height: 14rem;
+}
+.landing .card {
+  display: grid;
+  gap: var(--sm);
+  align-content: start;
+  padding: var(--xl);
+  background: var(--card);
+  border: var(--rule);
+  border-radius: var(--frame);
+}
+.landing .card p {
+  color: var(--muted-foreground);
+}
+.landing .number {
+  font: 600 3.5rem/1 var(--display);
+  color: var(--action-text);
+}
+.landing .sample {
+  width: fit-content;
+  margin-top: var(--sm);
+  padding: var(--unit) var(--md);
+  border: var(--rule);
+  border-radius: var(--pill);
+  font-size: 0.875rem;
+  color: var(--action-text);
+  font-weight: 600;
+}
+.landing .door {
+  min-height: 16rem;
+}
+.landing .door a {
+  width: fit-content;
+  align-self: end;
+}
+.landing .stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--xl) 4rem;
+}
+.landing .stats div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.landing .stats dt {
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}
+.landing .stats dd {
+  font: 600 3rem/1.1 var(--display);
+}
+
+/* MCP: Miso holds Twiggy, the clients stand around. */
+.landing .orbit {
+  position: relative;
+  width: min(62rem, 100%);
+  height: 30rem;
+}
+.landing .holder {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  translate: -50% 0;
+}
+.landing .holder .miso {
+  width: 19rem;
+}
+.landing .held {
+  position: absolute;
+  left: 50%;
+  bottom: 4%;
+  translate: -50% 0;
+  rotate: -4deg;
+  display: grid;
+  place-items: center;
+  width: 11rem;
+  height: 6rem;
+  border-radius: var(--frame);
+  background: var(--chilli);
+  color: var(--white);
+}
+.landing .held .logo {
+  flex-direction: column;
+}
+.landing .held .bowl {
+  width: 2.75rem;
+}
+.landing .held .bowl .text-brand-accent {
+  color: var(--white);
+}
+.landing .orbit li {
+  position: absolute;
+}
+.landing .orbit li:nth-child(odd) {
+  left: 0;
+}
+.landing .orbit li:nth-child(even) {
+  right: 0;
+}
+.landing .orbit li:nth-child(-n + 2) {
+  top: 2rem;
+  margin-inline: 6rem;
+}
+.landing .orbit li:nth-child(3),
+.landing .orbit li:nth-child(4) {
+  top: 12rem;
+}
+.landing .orbit li:nth-child(n + 5) {
+  top: 22rem;
+  margin-inline: 4rem;
+}
+.landing .orbit a {
+  display: flex;
+  align-items: center;
+  gap: var(--sm);
+  min-width: 12rem;
+  padding: var(--sm) var(--lg) var(--sm) var(--sm);
+  text-decoration: none;
+  font-weight: 600;
+  text-align: left;
+  background: var(--bone-hi);
+  color: var(--ink);
+  border-radius: var(--panel);
+  transition: transform var(--motion);
+}
+.landing .orbit a:hover,
+.landing .orbit a:focus-visible {
+  transform: translateY(-4px);
+}
+.landing .orbit a b {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--small);
+  background: var(--ink);
+  color: var(--bone-hi);
+}
+.landing .chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--xs);
+}
+.landing .chips li {
+  padding: var(--unit) var(--sm);
+  border: var(--rule);
+  border-radius: var(--pill);
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+}
+
+/* Setup */
+.landing .split {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 4rem;
+  align-items: start;
+  justify-items: stretch;
+  text-align: left;
+}
+.landing .split > div:first-child {
+  display: grid;
+  gap: var(--lg);
+  justify-items: start;
+}
+.landing .split .kicker {
+  margin: 0;
+}
+.landing ol.list {
+  counter-reset: step;
+}
+.landing .list {
+  display: grid;
+  gap: var(--sm);
+}
+.landing ol.list li {
+  counter-increment: step;
+}
+.landing ol.list li::before {
+  content: counter(step) ". ";
+  color: var(--action-text);
+  font-weight: 700;
+}
+.landing .snippets {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--md);
+  min-width: 0;
+  padding: var(--lg);
+  text-align: left;
+  background: var(--ink);
+  color: var(--bone);
+  border: 1px solid var(--hairline);
+  border-radius: var(--frame);
+  --foreground: var(--bone);
+  --primary: var(--bone-hi);
+  --primary-foreground: var(--ink);
+  --accent: var(--hairline);
+  --accent-foreground: var(--bone-hi);
+  --stroke: 1px solid var(--smoke);
+}
+.landing .clients {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--xs);
+}
+.landing .snippets pre {
+  margin: 0;
+  padding: var(--md);
+  min-height: 14rem;
+  overflow-x: auto;
+  overflow-wrap: normal;
+  background: var(--coal);
+  border-radius: var(--control);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+.landing .copy {
+  display: flex;
+  align-items: center;
+  gap: var(--md);
+}
+
+/* Questions */
+.landing .faq {
+  width: min(48rem, 100%);
+  text-align: left;
+}
+.landing .faq details {
+  border-bottom: var(--rule);
+}
+.landing .faq summary {
+  cursor: pointer;
+  padding: var(--md) 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: var(--foreground);
+  text-decoration: none;
+}
+.landing .faq p {
+  padding-bottom: var(--md);
+  color: var(--muted-foreground);
+}
+
+.landing .final .miso {
+  width: 11rem;
+}
+.landing .foot ul {
+  display: flex;
+  gap: var(--lg);
+}
+
+/* Cards rise as they are scrolled to. Browsers without scroll timelines show them. */
+@supports (animation-timeline: view()) {
+  .landing .rise {
+    animation: arrive both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 45%;
+  }
+}
+
+/* The docs page */
+.landing.docs {
+  display: grid;
+  grid-template-columns: 14rem minmax(0, 48rem);
+  justify-content: center;
+  align-items: start;
+  gap: 4rem;
+  min-height: 100dvh;
+  padding: 7rem var(--edge) var(--band);
+}
+.landing.docs .toc {
+  position: sticky;
+  top: 7rem;
+}
+.landing.docs .toc ul {
+  display: grid;
+  gap: var(--sm);
+}
+.landing.docs .toc a {
+  text-decoration: none;
+  color: var(--muted-foreground);
+}
+.landing.docs main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--lg);
+}
+.landing.docs h1 {
+  font-size: clamp(2rem, 5vw, 3.25rem);
+}
+.landing.docs h2 {
+  font-size: 1.5rem;
+}
+.landing.docs section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--md);
+  padding-top: var(--xl);
+  border-top: var(--rule);
+}
+.landing.docs table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+.landing.docs th,
+.landing.docs td {
+  text-align: left;
+  vertical-align: top;
+  padding: var(--xs) var(--sm) var(--xs) 0;
+  border-bottom: var(--rule);
+}
+.landing code {
+  font-size: 0.9em;
+}
+
+@media (max-width: 68rem) {
+  .landing .bar-links,
+  .landing .bar .signin {
+    display: none;
+  }
+  .landing .menu {
+    display: block;
+  }
+  .landing .bar .act {
+    margin-left: auto;
+  }
+  .landing .four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .landing .tag.t1,
+  .landing .tag.t3 {
+    left: var(--unit);
+  }
+  .landing .tag.t2,
+  .landing .tag.t4 {
+    right: var(--unit);
+  }
+  .landing .tag.t1,
+  .landing .tag.t2 {
+    top: -1rem;
+  }
+  .landing .tag.t3,
+  .landing .tag.t4 {
+    bottom: -1rem;
+  }
+}
+@media (max-width: 48rem) {
+  .landing .bar {
+    padding-left: var(--md);
+    gap: var(--xs);
+  }
+  .landing .bar .act {
+    padding-inline: var(--md);
+  }
+  .landing .three,
+  .landing .two,
+  .landing .split,
+  .landing.docs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .landing .bento {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .landing .bento .card {
+    grid-column: span 1;
+    padding: var(--lg);
+  }
+  .landing .bento .wide {
+    grid-column: span 2;
+    min-height: 0;
+  }
+  .landing .stage {
+    margin-top: 5rem;
+  }
+  .landing .demo {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--md) var(--md) var(--xl);
+  }
+  .landing .orbit {
+    height: auto;
+    display: grid;
+    gap: var(--lg);
+    justify-items: center;
+  }
+  .landing .holder {
+    position: relative;
+    left: auto;
+    translate: none;
+  }
+  .landing .holder .miso {
+    width: 15rem;
+  }
+  .landing .orbit ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--xs);
+    width: 100%;
+  }
+  .landing .orbit li {
+    position: static;
+    margin: 0 !important;
+  }
+  .landing .orbit a {
+    min-width: 0;
+    padding-right: var(--sm);
+  }
+  .landing.docs {
+    gap: var(--lg);
+  }
+  .landing.docs .toc {
+    position: static;
+  }
+  .landing.docs .toc ul {
+    display: flex;
+    flex-wrap: wrap;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:has(.landing) {
+    scroll-behavior: auto;
+  }
+  .landing *,
+  .landing .rise {
+    animation: none !important;
+    transition: none !important;
+  }
+  .landing .track {
+    width: auto;
+  }
+  .landing .track ul {
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: var(--xs);
+  }
+  .landing .track ul[aria-hidden] {
+    display: none;
+  }
+}
+
+/* Small screens: keep the words clear of decoration. */
+.landing .menu summary {
+  min-height: var(--tap);
+  font-size: 0.9375rem;
+  color: var(--bone);
+  white-space: nowrap;
+}
+@media (max-width: 48rem) {
+  .landing .lp-hero > .spark {
+    display: none;
+  }
+  .landing .bar .logo {
+    font-size: 1rem;
+  }
+}
