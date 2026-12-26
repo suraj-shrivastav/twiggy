@@ -17,7 +17,7 @@ ON = {
     "enable_voice": True,
     "stt_api_key": "test-key",
     "stt_base_url": "https://speech.test/v1",
-    "stt_model": "nova-3",
+    "stt_model": "speech model",
 }
 
 
@@ -154,7 +154,7 @@ SPEAKS = {
     "enable_voice": True,
     "tts_api_key": "test-key",
     "tts_base_url": "https://speech.test/v1",
-    "tts_model": "flux-anjali-hi",
+    "tts_model": "provider-voice",
 }
 
 

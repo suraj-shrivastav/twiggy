@@ -87,7 +87,7 @@ class Settings(BaseSettings):
     open_meteo_base_url: str = "https://api.open-meteo.com/v1/forecast"
     tts_base_url: str | None = None
     tts_api_key: SecretStr | None = None
-    # The model names the voice too, for example flux-anjali-hi.
+    # The model names the voice too, for example provider-voice.
     tts_model: str | None = None
 
     def enabled_providers(self) -> set[str]:

@@ -1,11 +1,11 @@
 {
  "config": {
   "run_at": "2026-12-23T10:46:02+00:00",
-  "label": "nemotron-smoke",
+  "label": "trial-smoke",
   "revision": "b88544c",
   "uncommitted_changes": false,
-  "model": "nvidia/nemotron-3.5-super-vl:free",
-  "endpoint": "https://openrouter.ai/api/v1",
+  "model": "provider/trial-model",
+  "endpoint": "https://api.example.com/v1",
   "prompt_revision": "genie-3",
   "max_output_tokens": 2000,
   "sampling": "provider defaults",

@@ -1,112 +1,130 @@
 # Twiggy Genie architecture
 
-This is the proposed architecture for the [assignment build](prd.md). The [flow diagrams](FLOW_DIAGRAMS.md) show how the components coordinate during individual requests and orders.
+How the deployed app is built. Behaviour and public contract are in [prd.md](prd.md).
 
 ## System overview
 
-The Genie web app and external MCP clients use the same user-scoped commerce services. Genie turns a conversation into tool calls. Commerce validates and commits the resulting cart and order changes.
+One FastAPI process serves the web app, the app API and the MCP endpoint. The web chat (Genie) and outside assistants reach the same commerce code, so every rule is enforced in one place.
 
 ```mermaid
 flowchart LR
-    Browser["Customer browser<br/>Genie web UI"]
-    External["External assistant<br/>or MCP Inspector"]
-    Eval["Evaluation runner"]
-    Dataset["Supplied restaurant<br/>and dish data"]
+    Browser["Browser<br/>Next.js static app"]
+    External["Outside assistant<br/>any MCP client"]
 
-    subgraph App["One Docker runtime on Fly.io"]
+    subgraph App["One Docker service on Render"]
         direction TB
-        Web["FastAPI web surface<br/>Next.js assets, app API, SSE"]
-        Identity["Session and token service"]
-        Genie["Genie controller<br/>intent, tools, user approval"]
-        MCP["/mcp endpoint<br/>Streamable HTTP"]
-        Commerce["Shared commerce services<br/>catalogue, cart, checkout, orders"]
-        Worker["Order simulator<br/>scheduled dispatch when enabled"]
-        Adapters["Weather and speech adapters<br/>when enabled"]
-        Rank["Eligible dish ranking"]
-        Embeddings["Embedding adapter"]
-        Refresh["Agent 2 batch refresh"]
-        Import["Explicit seed import"]
+        API["App API<br/>sessions, CSRF, SSE"]
+        Genie["Genie controller<br/>reads intent, calls tools,<br/>holds approval"]
+        MCP["/mcp<br/>Streamable HTTP"]
+        Commerce["Commerce services<br/>catalogue, cart, checkout, orders"]
+        Jobs["Background loop<br/>order simulator, scheduled orders"]
     end
 
     Auth["Supabase Auth"]
-    DB[("Supabase PostgreSQL<br/>RLS and pgvector")]
-    Provider["Configured OpenAI-compatible embeddings"]
-    Model["Configured chat model"]
-    Weather["Open-Meteo"]
-    STT["Configured transcription model"]
-    TTS["Configured speech model"]
+    DB[("Supabase PostgreSQL<br/>row-level security, pgvector")]
+    LLM["Chat model<br/>OpenAI-compatible API"]
+    Other["Optional services<br/>embeddings, speech, Open-Meteo"]
 
-    Browser <-->|"HTTPS and app SSE"| Web
-    External <-->|"MCP bearer"| MCP
-    Eval -->|"Fresh test identity"| Identity
-    Eval -.->|"Genie journey and MCP checks"| Web
-    Eval -.->|"Contract checks"| MCP
-    Web --> Identity
-    Identity <--> Auth
-    Identity --> DB
-    Web -->|"Chat turns and approval events"| Genie
-    Web -->|"Profile and order reads"| Commerce
-    Genie <-->|"Model-safe context and tool proposals"| Model
-    Genie -->|"Per-user bearer and typed calls"| MCP
-    MCP -->|"Verified principal and typed inputs"| Commerce
+    Browser <-->|HTTPS| API
+    API --> Auth
+    API --> Genie
+    API --> Commerce
+    Genie <--> LLM
+    Genie -->|short-lived bearer| MCP
+    External -->|bearer| MCP
+    MCP --> Commerce
+    Jobs --> Commerce
     Commerce <--> DB
-    Genie -->|"Eligible IDs and sanitized preference"| Rank
-    Rank -->|"Recheck and rank under actor"| Commerce
-    Rank --> Embeddings
-    Embeddings <-->|"Allowlisted inputs only"| Provider
-    Import -.->|"Changed validated dishes after G1"| Refresh
-    Refresh <-->|"Dish inputs and vectors"| Embeddings
-    Refresh -.->|"Restricted batch writer"| DB
-    Worker -->|"Due transitions and dispatch"| Commerce
-    Genie -->|"Context when enabled"| Adapters
-    Web -->|"Voice when enabled"| Adapters
-    Adapters --> Weather
-    Adapters --> STT
-    Adapters --> TTS
-    Dataset --> Import
-    Import --> DB
+    Commerce -.-> Other
+    Genie -.-> Other
 ```
 
-## Component responsibilities
-
-| Component | Owns | Coordinates with |
+| Part | Code | Owns |
 | --- | --- | --- |
-| **Genie web UI** | Signup and login screens, chat composer, readable tool activity, live cart, preview and confirmation, and tracking. | The app API for profile and checkout data. App SSE for chat and, when enabled, order updates. |
-| **Identity service** | Validated web sessions, scoped MCP bearers, and fresh synthetic evaluator identities. | Supabase Auth for web identity. The application database for profile and token ownership. |
-| **Genie controller** | Conversation context, verified user constraints, clarifying questions, tool dispatch, and the first-party approval state machine. | The LLM for interpretation and explanations. MCP for validated commerce operations. |
-| **MCP endpoint** | Protocol compatibility, per-request authentication, typed inputs and outputs, and structured tool errors. | Commerce services for the same catalogue, cart, and order rules used by the app API. |
-| **Commerce services** | Catalogue eligibility and ETA, cart versions, payable totals, previews, atomic order placement, and order ownership. | PostgreSQL for durable state. The simulator uses the same order transition rules as tracking and cancellation. |
-| **Semantic ranking** | A3 orchestrates a soft preference and returns the same eligible IDs in ranked order. A2 owns the scoped query, current eligibility and vector storage. | A bounded shortlist from Twiggy MCP, a versioned embedding adapter and the normal structured fallback. |
-| **Feature adapters** | Weather by city and speech input/output behind feature switches. | Open-Meteo and independently configured OpenAI-compatible speech clients. |
-| **Import and evaluation** | Reproducible seed data, audited fields, supplied intent runs, and evidence for the grader. | The same deployed contracts used by customer flows. |
+| Web app | `frontend/` | Landing page, sign-in, chat, cart, review and approval, orders, profile |
+| App API | `backend/app/api/` | Web sessions, profile, catalogue, cart, orders, evaluator tokens |
+| Genie | `backend/app/genie/` | Turning a message into tool calls, asking one question when unclear, approval |
+| MCP server | `backend/app/mcp_server/` | Typed tools, per-request identity, typed errors |
+| Commerce | `backend/app/commerce/` | Eligibility rules, cart versions, totals, previews, order placement |
+| Background loop | `backend/app/core/jobs.py` | Moves simulated orders, places scheduled ones, drops expired tokens |
 
 ## OpenAI-compatible AI services
 
-Each client reads its own `*_BASE_URL`, `*_API_KEY` and `*_MODEL` from server configuration. Append the operation path once to the complete API root. Use the selected key only for that client. The UI, end user and LLM cannot override endpoints or credentials. No automatic cross-provider retry or key fallback.
+Chat, embeddings, speech-to-text and text-to-speech are configured separately, each with its own `*_BASE_URL`, `*_API_KEY` and `*_MODEL` (see [.env.example](.env.example)). A client uses only its own key, and nobody outside server configuration can change an endpoint. Only the chat model is required. When a provider fails, committed carts and orders are unaffected and MCP keeps working.
 
-| Client | Required operation | Result consumed by Twiggy |
-| --- | --- | --- |
-| LLM | `POST /chat/completions` with messages, streaming and tool definitions | Text deltas, assembled tool proposals and usage when provided. The controller validates complete tool arguments. |
-| Embeddings | `POST /embeddings` with `model` and `input` as one sanitized preference or an array of approved dish texts | Float vectors from `data`, mapped by each result's `index`. Validate count, indices, model, length and values before use. |
-| STT | `POST /audio/transcriptions` with multipart file and model | Editable transcript text. Nothing executes until the user submits it. |
-| TTS | `POST /audio/speech` with model, approved reply text, `TTS_VOICE` and `TTS_RESPONSE_FORMAT` | Audio bytes with the corresponding media type. Playback cannot initiate an order. |
+## Trust boundaries
 
-Use the same first-party chat and voice routes across providers. Bound timeouts, normalize errors and record model, duration and available usage without content or secrets. Verify streaming, tool calls, embedding batches, individual queries, supported recording formats and voice playback separately.
-
-The [embeddings client](https://developers.openai.com/api/reference/resources/embeddings/methods/create/) uses only `EMBEDDING_BASE_URL`, `EMBEDDING_API_KEY` and `EMBEDDING_MODEL` for routing, authentication and model selection. Preserve the API root's version prefix. Validate every vector against `EMBEDDING_DIMENSIONS`. Send that count as the optional `dimensions` parameter only with `EMBEDDING_SEND_DIMENSIONS=true` for a supporting model. Use the model's native length otherwise. Keep the provider label and revision local.
-
-## Identity and trust boundaries
-
-| Boundary | Verified by the application |
+| Boundary | What the application checks |
 | --- | --- |
-| **Browser → web API** | FastAPI mediates built-in Supabase Auth. The browser holds a secure first-party session and uses CSRF-protected app actions. Authenticated user actions control draft discard, budget approval, and first-party checkout approval. |
-| **Genie → MCP** | FastAPI derives a short-lived MCP bearer from the authenticated web session. The controller attaches it outside model arguments. |
-| **External client → MCP** | Each request gets its identity from the bearer. The client presents the checkout preview and collects human approval. Commerce verifies the preview, cart version, expiry, and high-value challenge. |
-| **LLM → controller** | The LLM proposes intent, tool arguments, and explanations. The controller validates them against the user turn and workflow state. Precise addresses, bearer credentials, confirmation IDs and challenges stay in trusted application code. |
-| **Catalogue → model and MCP** | Import preserves source IDs and validates display labels. Tool results carry structured facts. Narrative fields such as restaurant descriptions stay outside model context and MCP responses. |
-| **Commerce → PostgreSQL** | The transaction controls cart revisions, confirmation consumption and order creation. Safety policies enforce diet, declared allergens, order exclusions, budget and availability. |
+| Browser to API | Supabase Auth behind FastAPI. HttpOnly session cookie and CSRF token. The browser never holds database keys. |
+| Genie to MCP | The server issues a short-lived bearer for the signed-in person. The model never sees it. |
+| Outside client to MCP | Identity comes from the bearer on every request. No ID in a tool argument is trusted. |
+| Model to controller | The model only proposes. Code validates each tool call against what the person said. Addresses, tokens and confirmation IDs stay in code. |
+| Restaurant data to model | Descriptions and reviews, some of which carry injected instructions, never reach the model or any MCP result. |
+| Commerce to database | Diet, allergen, budget, availability and approval are checked inside the order transaction. |
 
-The [checkout flow](FLOW_DIAGRAMS.md#checkout-and-recovery) shows exactly where approval stops and the order transaction begins. [Search and cart flows](FLOW_DIAGRAMS.md#catalogue-search-and-cart-writes) show how the backend applies hard constraints before a write.
+## Checkout sequence
+
+```mermaid
+sequenceDiagram
+    actor Person
+    participant Client as Web app or MCP client
+    participant Commerce
+    participant DB as PostgreSQL
+
+    Client->>Commerce: preview_order
+    Commerce->>DB: check cart, prices, rules, store snapshot
+    Commerce-->>Client: total, address, ETA, confirmation_id (5 minutes)
+    Client->>Person: show the review
+    Person->>Client: approve
+    Client->>Commerce: place_order(confirmation_id)
+    Commerce->>DB: lock confirmation, recheck cart version and rules
+    alt total above ₹2,000
+        Commerce-->>Client: HIGH_VALUE_CONFIRMATION_REQUIRED + challenge
+        Client->>Person: show the exact total again
+        Person->>Client: approve again
+        Client->>Commerce: place_order(confirmation_id, challenge)
+    end
+    Commerce->>DB: create order, consume confirmation (one transaction)
+    Commerce-->>Client: order
+```
+
+- A confirmation works once. A cart change makes it stale.
+- In the web chat only the Confirm button, or a message that is exactly an approval phrase (`yes`, `confirm`, `haan`…), places an order. A model's reading of a sentence never does.
+- MCP enforces the two calls and the snapshot. Showing the review and collecting a real human yes is the outside client's job.
+
+## Data model
+
+27 tables in a private `twiggy` schema, created by the migrations in `backend/migrations/versions/`.
+
+```mermaid
+erDiagram
+    actors ||--o| profiles : has
+    actors ||--o{ addresses : saves
+    actors ||--o{ carts : owns
+    actors ||--o{ mcp_tokens : issues
+    restaurants ||--o{ dishes : offers
+    dishes ||--o{ dish_allergens : declares
+    carts ||--o{ cart_items : holds
+    dishes ||--o{ cart_items : chosen_as
+    carts ||--o{ order_confirmations : previews
+    order_confirmations ||--o| orders : places
+    orders ||--o{ order_items : prices
+    orders ||--o{ order_events : records
+    actors ||--o{ conversations : chats
+    conversations ||--o{ chat_turns : contains
+    actors ||--o{ preferences : states
+```
+
+| Group | Tables |
+| --- | --- |
+| Identity | `actors`, `web_sessions`, `mcp_tokens`, `eval_rate_hits`, `profiles`, `addresses` |
+| Catalogue | `cities`, `restaurants`, `dishes`, `dish_allergens`, `dish_embeddings` |
+| Cart and order | `carts`, `cart_memberships`, `cart_items`, `order_confirmations`, `orders`, `order_revisions`, `order_items`, `order_events`, `idempotency_results` |
+| Chat | `conversations`, `chat_turns`, `approval_prompts`, `recommendation_sets`, `recommendation_items` |
+| Learning and analytics | `preferences`, `analytics_events` |
+
+Money is integer paise. Column-level detail: [ER_DIAGRAM.md](ER_DIAGRAM.md) and [DB_SCHEMA.md](DB_SCHEMA.md), the design documents the migrations were built from.
 
 ## Database access and identity
 
@@ -124,36 +142,30 @@ For direct SQLAlchemy/asyncpg queries, use a non-owner database role without sup
 
 Every application table gets grants and policies in its first migration, including tables added for extras. Use a private schema outside the browser Data API. Deny direct anonymous and authenticated client writes. Keep migration privileges, privileged Supabase keys and administrative MCP access out of request handling. Test with the actual runtime roles. [PostgreSQL role and owner semantics](https://www.postgresql.org/docs/current/ddl-rowsecurity.html) and [Supabase RLS guidance](https://supabase.com/docs/guides/database/postgres/row-level-security) inform these boundaries.
 
-## Dish vectors and ranking
-
-- **G1 storage.** Install [pgvector](https://supabase.com/docs/guides/database/extensions/pgvector) as the `vector` extension in the commerce database. A private `dish_embeddings` table references the stable dish ID and records model revision, dimensions, input format version, input hash, vector and refresh timestamp. Use a unique dish/model-revision pair. Support the chosen dimension through validated metadata and vector length checks. A synthetic exact cosine test proves storage and retrieval before any provider is selected.
-- **G2–G3 batch.** A3's adapter accepts reviewed names, cuisine and known structured attributes. A2's explicit refresh command batches changed hashes, validates model, vector length and finite nonzero values, and upserts successful rows. Identify each vector space by provider label, model ID, pinned revision and length. If an endpoint changes the underlying model, bump the revision even when its public alias stays the same. Stage the new batch independently, verify coverage and relevance, then switch query settings to the matching revision. Key rotation alone requires no rebuild. Keep import and normal application startup independent of embedding generation.
-- **Query.** Genie obtains a shortlist through ordinary authenticated MCP tools. Only a sanitized food preference goes to the adapter. Commerce checks candidate IDs against current scope and rules and computes [exact cosine distance](https://github.com/pgvector/pgvector#querying) over compatible vectors. Use ascending distance, original position and dish ID. Return ranked IDs to the controller. Resolve cards from authoritative facts. The result is a permutation of the current eligible shortlist. No additional public endpoint, client vector access or approximate index is needed.
-- **Degradation.** `ENABLE_SEMANTIC_SEARCH` defaults off. Keep structured order for exact requests, missing coverage, stale or invalid vectors, disabled providers, timeout and credit exhaustion. Propagate permission or eligibility errors. Never pass raw chats, user profiles, addresses, allergy lists, credentials or untrusted narrative to the embedding provider. Never persist query embeddings. See the [ranking flow](FLOW_DIAGRAMS.md#semantic-dish-ranking).
-
 ## Deployment and state
 
 ```mermaid
 flowchart LR
-    Source["Application source<br/>and dependency lockfiles"]
-    Docker["Docker build<br/>FastAPI plus Next.js static export"]
-    Local["Local container check"]
-    Fly["Always-on Fly.io Machine"]
-    Smoke["Deployed smoke test<br/>SSE over five minutes"]
-    Seed["Explicit migration and import commands"]
-    Admin["Agent 2 via project-scoped Supabase MCP"]
-    DB[("Supabase PostgreSQL with RLS and pgvector")]
-    Admin -.->|"Inspect and verify development schema"| DB
-    Source --> Docker
-    Docker --> Local
-    Docker --> Fly
-    Fly --> Smoke
-    Seed --> DB
-    Fly <--> DB
+    Repo["GitHub main"] --> Build["Dockerfile<br/>builds the web app and the API"]
+    Build --> Render["Render web service<br/>one process"]
+    Render <--> DB[("Supabase")]
+    Admin["Migrations and seed import<br/>run from a checkout"] --> DB
 ```
 
-- **Day one** deploys the FastAPI skeleton from the Docker build and verifies the long-lived SSE connection. The Next.js static export is added to the runtime image as the web app lands.
-- **Development administration.** After authorization, use the supplied [Supabase MCP connection](https://supabase.com/docs/guides/ai-tools/mcp) to inspect the intended development project and provision and verify the schema. Alembic owns migration history. Apply each revision once and verify a clean replay. Keep MCP-assisted operations consistent with those revisions. The customer-facing Twiggy MCP server has no administration tools or connection to Supabase MCP.
-- **PostgreSQL** stores profiles, catalogue, versioned carts, confirmation and order records, lifecycle events, draft approvals, group membership, scheduled jobs, and product analytics. The order simulator reconciles its due transitions from persisted state.
-- **Order feed.** With `ENABLE_LIVE_TRACKING=true`, each open page holds one `GET /api/orders/events` stream. Every place that changes an order tells an in-memory feed the owner and the order id after its commit, and the stream then reads that order as the signed-in person and sends it. **Limit:** the feed lives in the memory of one process, so a change made in one process reaches only the pages connected to that process. The deployment runs one process, as the order simulator already requires. A second process would need a shared channel, such as PostgreSQL `LISTEN`/`NOTIFY`. Nothing is lost when the feed misses a change: the stream sends each order in progress again at every interval, and a page that reconnects gets the latest state.
-- **Product analytics** records searches, recommendation impressions, and committed cart and order outcomes. **Operational telemetry** correlates request timing, tool outcomes, model usage, and stream status. The [telemetry flow](FLOW_DIAGRAMS.md#analytics-and-observability) shows where each is emitted and read.
+- All durable state is in PostgreSQL. A restart loses no order: due steps are worked out from stored times.
+- One process. MCP sessions, the background loop and the live order feed live in its memory. A second process would need a shared channel, such as PostgreSQL `LISTEN`/`NOTIFY`.
+- Health: `/api/health/live` and `/api/health/ready` (database and schema).
+
+## Trade-offs
+
+| Decision | Gained | Given up |
+| --- | --- | --- |
+| One process for web, API, MCP and jobs | One deploy, one origin, no queue to run | No horizontal scaling without moving feed and jobs out |
+| Genie uses the same `/mcp` as outside clients | One set of rules, and the chat exercises the public contract on every turn | An extra HTTP hop per tool call |
+| Approval is decided by code, not the model | An order cannot be placed by a misread sentence | Stricter wording: "go ahead" does not place an order |
+| Hard rules inside the order transaction | A wrong model answer or a bad client cannot break diet, allergen or budget | More database round trips per action |
+| Row-level security with a restricted role | A query bug cannot read another person's rows | Every transaction must bind the actor |
+| Simulated delivery, no payments | The whole journey can be tested | Not a real ordering service |
+| Unfinished extras behind switches, off by default | The graded path stays stable | Some features are in the code but not visible |
+| Render instead of the planned Fly.io | Free hosting with Docker | A free service sleeps when idle and needs a monitor to stay awake |
+| Any OpenAI-compatible model endpoint | The provider can change by configuration | No provider-specific features |

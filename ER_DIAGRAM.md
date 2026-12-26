@@ -1,6 +1,6 @@
 # Twiggy Genie ER diagrams
 
-**Proposed model for PRD v1.4.** Read this alongside the [complete data dictionary](DB_SCHEMA.md), [RLS matrix](DB_SCHEMA.md#row-level-security) and [domain terms](GLOSSARY.md). Nothing here has been provisioned.
+**Design model for PRD v1.4.** The migrations in `backend/migrations/versions/` are the source of truth for the deployed schema. Read this alongside the [complete data dictionary](DB_SCHEMA.md), [RLS matrix](DB_SCHEMA.md#row-level-security) and [domain terms](GLOSSARY.md).
 
 The diagrams cover **27 application tables** and a reference to Supabase's managed `auth.users`, shown as `auth_users`. The overview follows a personal order. The detailed views repeat shared entities at domain boundaries. All names refer to the same tables across views.
 

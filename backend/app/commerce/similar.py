@@ -1,7 +1,7 @@
 """Dish names close to what was asked, by stored vectors. It finds names, never adds.
 
 A closest name always exists, so a match below the cut-off counts as none. The cut-off and
-the instruction come from a trial on the seed names with Qwen3 embeddings.
+the instruction come from a trial on the seed names with the embedding model.
 """
 
 import json

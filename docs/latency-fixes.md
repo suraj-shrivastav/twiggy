@@ -151,7 +151,7 @@ Known costs of the page start: a signed-out visitor now makes two more requests,
 
 1. Push `perf/latency-fixes` and open a pull request. Nothing is pushed.
 2. Set `LLM_REASONING_EFFORT=none` on Render and in `.env.render`, if it is not there. This is the largest single gain for a chat turn found in this work: about 40% of the turn.
-3. Delete `MCP_SERVER_URL` on Render and in `.env.render`. Unset, the app calls its own MCP server over loopback. Outside agents such as Claude and Codex use the public `/mcp` address from their own settings and never read this variable.
+3. Delete `MCP_SERVER_URL` on Render and in `.env.render`. Unset, the app calls its own MCP server over loopback. Outside agents such as other AI clients use the public `/mcp` address from their own settings and never read this variable.
 4. A choice on each item under "Not built".
 
 ## Commits

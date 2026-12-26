@@ -29,7 +29,9 @@ function Nav() {
         Sign in
       </a>
       <a className="act" href="#signup">
-        Start<span className="more"> ordering</span>
+        <span>
+          Start<span className="more"> ordering</span>
+        </span>
       </a>
       <details className="menu">
         <summary>Menu</summary>
