@@ -1975,3 +1975,11 @@ On branch `fix/weather-question`.
 - A direct question ("is it raining in Pune?") was answered "I can't see the weather" although a reading existed: the instructions covered only the unknown case. They now say to answer with the label. Prompt revision `genie-21`.
 - Checks: real model, four questions in English and Hinglish, three times each for cloudy, rain, hot and unknown: 48 of 48 correct (before, cloudy: 10 of 12 wrong or evasive). Backend tests, ruff.
 - Open: the 40-case evaluation was not re-run.
+
+## Suggestions keep the cart's allergies · 26 December 2026
+
+On branch `fix/chat-cart-limits`.
+
+- A diet or allergy kept on the cart did not reach chat searches in a later conversation, so a suggestion could show a restricted dish (the cart still refused it). Chat searches and menus now add the cart's diet and allergies.
+- Checks: 827 backend tests, ruff, mypy. Local app with the real model and deployed database: after "I have a peanut allergy", four new conversations offered no peanut dish.
+- Open: asking by name for a blocked dish is answered "not available", without naming the allergy. The 40-case evaluation was not re-run.
