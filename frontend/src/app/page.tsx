@@ -288,8 +288,6 @@ export default function Page() {
         <h2>Your preferences</h2>
         {notice && <p role="status">{notice}</p>}
         {preferences}
-        {memory && <MemoryPanel api={api} />}
-        <TokenPanel api={api} />
         <Button variant="ghost" onClick={logout}>
           Sign out
         </Button>
