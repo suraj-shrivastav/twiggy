@@ -1936,6 +1936,13 @@ On branch `feat/footer-credit`.
 
 - The very bottom of the footer has icon links to the author's portfolio, GitHub and LinkedIn; the repository link now reads "Project on GitHub".
 
+## One start file for Docker · 26 December 2026
+
+Merged in PR #32.
+
+- `./start.sh` builds the image and runs it with `.env`, pointing the app's own addresses at the chosen port.
+- Checked on port 8080: image builds; home, docs and session respond; `/mcp` refuses a request without a token; eval token, tool list (11) and a restaurant search work. Sign-in and chat in the container were not tried.
+
 ## Misspelled dish search over MCP · 26 December 2026
 
 On branch `fix/search-typo`.
@@ -1983,3 +1990,8 @@ On branch `fix/chat-cart-limits`.
 - A diet or allergy kept on the cart did not reach chat searches in a later conversation, so a suggestion could show a restricted dish (the cart still refused it). Chat searches and menus now add the cart's diet and allergies.
 - Checks: 827 backend tests, ruff, mypy. Local app with the real model and deployed database: after "I have a peanut allergy", four new conversations offered no peanut dish.
 - Open: asking by name for a blocked dish is answered "not available", without naming the allergy. The 40-case evaluation was not re-run.
+
+## Local cleanup · 26 December 2026
+
+- Done: removed 20 worktrees with no uncommitted files, and the untracked files in the main folder. Branches and stashes are kept.
+- Then, with the owner's approval: removed the `twiggy-cloudflare` worktree with its uncommitted work, and `twiggy-ui-757649b.bundle`.
