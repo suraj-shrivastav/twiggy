@@ -1848,6 +1848,15 @@ On branch `fix/landing-no-voice`.
 - Checks: unit 228 of 228, lint, typecheck, features section viewed at 1280 and 390 wide. Browser tests not run.
 - Seen, not changed: at 390 wide the header's Menu button runs off the right of the header.
 
+## Background art in light mode and during the chat · 26 December 2026
+
+On branch `fix/stage-art`.
+
+- The line art was always drawn in bone, so it could not be seen on the light theme's bone page. It now takes the theme's text colour. Dark mode looks as before.
+- Once the chat starts, the art behind the talk is blurred by 2px and fainter (opacity 0.18 to 0.12), so the dish cards hold the eye. The welcome screen keeps the full picture. The change fades in unless the person asks for reduced motion. The cart and page-margin art are unchanged.
+- Checks: new browser test `e2e/art.spec.ts` (failed on the colour before the fix), unit 228 of 228, browser tests 20 of 20, lint, typecheck, build. Prettier reports `components.json` and `tsconfig.json`, which this change does not touch. Screenshots viewed in both themes, desktop and phone, with stubbed API data.
+- Not verified: the deployed app, Safari, Firefox, a real phone.
+
 ## Phone header fixed · 26 December 2026
 
 On branch `fix/mobile-header`, not committed.

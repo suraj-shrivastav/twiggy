@@ -651,7 +651,7 @@
   .mobile {
     display: none;
   }
-  /* Line art. Decoration only: thin bone lines, faint, behind everything. */
+  /* Line art. Decoration only: thin lines in the text colour, faint, behind everything. */
   .art {
     position: absolute;
     inset: 0;
@@ -660,7 +660,7 @@
     height: 100%;
     pointer-events: none;
     fill: none;
-    stroke: var(--bone);
+    stroke: var(--foreground);
     stroke-width: 1.2;
     stroke-linecap: round;
     stroke-linejoin: round;
@@ -673,6 +673,14 @@
   .art-stage {
     height: calc(100% - var(--pad) - var(--composer));
     opacity: 0.18;
+    transition:
+      filter var(--motion),
+      opacity var(--motion);
+  }
+  /* Once the talk starts, the picture steps back so the cards hold the eye. */
+  .workspace main:not(:has(.hero)) .art-stage {
+    filter: blur(2px);
+    opacity: 0.12;
   }
   .art-cart {
     opacity: 0.14;
@@ -2019,7 +2027,7 @@
     background: var(--background);
     border-radius: var(--frame);
   }
-  dialog[data-size="large"] > .art {
+  dialog[data-size="large"] > .art.art-stage {
     display: block;
     height: 100%;
     /* Softer than in the chat: here it must stay behind what is being read. */
