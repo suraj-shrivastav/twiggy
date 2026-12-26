@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, useRef } from "react";
+import { ArrowRight, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Api, Failure, message } from "@/lib/api";
 import type {
@@ -40,9 +41,15 @@ const reasons: Record<string, string> = {
   eta_exceeded: "delivery would take longer than you allowed",
   missed: "its time was missed",
 };
-type Props = { api: Api; initialId: string; scheduled?: boolean };
+type Props = {
+  api: Api;
+  initialId: string;
+  scheduled?: boolean;
+  // The list's own action, shown beside its heading line.
+  action?: React.ReactNode;
+};
 
-export function Orders({ api, initialId, scheduled }: Props) {
+export function Orders({ api, initialId, scheduled, action }: Props) {
   const [id, select] = useState(initialId);
   function open(next: string) {
     const url = new URL(location.href);
@@ -61,7 +68,7 @@ export function Orders({ api, initialId, scheduled }: Props) {
   return id ? (
     <OrderDetail key={id} api={api} id={id} back={() => open("")} />
   ) : (
-    <History api={api} open={open} scheduled={scheduled} />
+    <History api={api} open={open} scheduled={scheduled} action={action} />
   );
 }
 
@@ -69,10 +76,12 @@ function History({
   api,
   open,
   scheduled,
+  action,
 }: {
   api: Api;
   open: (id: string) => void;
   scheduled?: boolean;
+  action?: React.ReactNode;
 }) {
   const path = scheduled ? "/orders?scheduled=true" : "/orders";
   const [page, setPage] = useState(() => recall<ListOrdersResult>(api, path));
@@ -131,58 +140,79 @@ function History({
   }, [load]);
   return (
     <div className="stack">
-      <p className="meta">
-        {scheduled
-          ? "Each order is placed at its time only if nothing you approved has changed."
-          : "Simulated orders · Newest first"}
-      </p>
-      {/* Bookings change only by the person's own action, and are read on opening. */}
-      {!scheduled && (
-        <Button variant="outline" disabled={busy} onClick={() => load()}>
-          Refresh orders
-        </Button>
-      )}
-      {busy && <p role="status">Checking orders…</p>}
-      {error && <p role="alert">{error}</p>}
-      {!busy &&
-        page?.orders.length === 0 &&
-        (scheduled ? (
-          <p>
-            Nothing is scheduled. To schedule an order, press “Schedule” on the
-            order review in your cart.
-          </p>
+      <div className="toolbar">
+        <p className="meta">
+          {scheduled
+            ? "Each order is placed at its time only if nothing you approved has changed."
+            : "Simulated orders · Newest first"}
+        </p>
+        {/* Bookings change only by the person's own action, and are read on opening. */}
+        {scheduled ? (
+          action
         ) : (
-          <p>No orders yet.</p>
-        ))}
-      {page?.orders.map((o) => (
-        <article className="line" key={o.order_id}>
-          <h3>{o.restaurant_name}</h3>
-          <small>{o.order_id}</small>
-          <div className="row">
-            <strong>{labels[o.status]}</strong>
-            <b>{inr(o.total_paise)}</b>
-          </div>
-          {o.placed_at ? (
-            <small>Placed {time(o.placed_at)}</small>
-          ) : (
-            o.scheduled_for && (
-              <small>
-                {o.status === "ACTION_REQUIRED"
-                  ? "Was due "
-                  : "Will be ordered "}
-                {time(o.scheduled_for)}
-              </small>
-            )
-          )}
           <Button
             variant="outline"
-            aria-label={"View order " + o.order_id}
-            onClick={() => open(o.order_id)}
+            aria-label="Refresh orders"
+            disabled={busy}
+            onClick={() => load()}
           >
-            View order
+            <RefreshCw />
+            Refresh
           </Button>
-        </article>
-      ))}
+        )}
+      </div>
+      {/* Read out, not shown: a line that comes and goes would move the list. */}
+      {busy && (
+        <p role="status" className="sr-only">
+          Checking orders…
+        </p>
+      )}
+      {error && <p role="alert">{error}</p>}
+      {!busy && page?.orders.length === 0 && (
+        <p className="nothing">
+          {scheduled
+            ? "Nothing is scheduled. To schedule an order, press “Schedule” on the order review in your cart."
+            : "No orders yet."}
+        </p>
+      )}
+      <div className="history">
+        {page?.orders.map((o) => (
+          <article className="order-card" key={o.order_id}>
+            <div className="row">
+              <h3>{o.restaurant_name}</h3>
+              <b>{inr(o.total_paise)}</b>
+            </div>
+            <div className="order-when">
+              <span className="status" data-status={o.status}>
+                {labels[o.status]}
+              </span>
+              {o.placed_at ? (
+                <small>Placed {time(o.placed_at)}</small>
+              ) : (
+                o.scheduled_for && (
+                  <small>
+                    {o.status === "ACTION_REQUIRED"
+                      ? "Was due "
+                      : "Will be ordered "}
+                    {time(o.scheduled_for)}
+                  </small>
+                )
+              )}
+            </div>
+            <div className="row order-foot">
+              <small title={o.order_id}>#{o.order_id.slice(0, 8)}</small>
+              <Button
+                variant="ghost"
+                aria-label={"View order " + o.order_id}
+                onClick={() => open(o.order_id)}
+              >
+                <span>View order</span>
+                <ArrowRight />
+              </Button>
+            </div>
+          </article>
+        ))}
+      </div>
       {page?.next_cursor && (
         <Button disabled={busy} onClick={() => load(page.next_cursor!)}>
           Older orders
@@ -301,13 +331,18 @@ function OrderDetail({
     if (!api.signal.aborted) await refresh(problem);
   }
   return (
-    <div className="stack">
+    <div className="stack order">
       <Button variant="ghost" onClick={back}>
         All orders
       </Button>
       <h3>Order {id}</h3>
       <small>Simulated delivery · Times shown in your local time</small>
-      {busy && <p role="status">Checking order…</p>}
+      {/* Read out, not shown: a line that comes and goes would move the list. */}
+      {busy && (
+        <p role="status" className="sr-only">
+          Checking order…
+        </p>
+      )}
       {warning && <p role="alert">{warning}</p>}
       {order && (
         <>

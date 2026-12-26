@@ -310,9 +310,11 @@ it("offers an eligible swap on the restricted line and leaves the other line alo
     actions: commands(),
   };
   render(createElement(CartPanel, props));
-  const label = await screen.findByText(/Sample Dosa is restricted/);
+  const label = await screen.findByText(
+    /Sample Dosa contains dairy, which you avoid/,
+  );
   expect(label).toBeTruthy();
-  expect(screen.queryByText(/Plain rice is restricted/)).toBeNull();
+  expect(screen.queryByText(/Plain rice (is|contains)/)).toBeNull();
   fireEvent.click(screen.getByText(/Try Plain rice/));
   expect(swap).toHaveBeenCalledWith(
     first.dish_id,

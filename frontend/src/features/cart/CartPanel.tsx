@@ -25,6 +25,29 @@ import { diets } from "../account/ProfileForm";
 import { canChoose, budget, discard, edit, update, type Write } from "./state";
 import { Checkout } from "../checkout/Checkout";
 import type { CheckoutControl, CheckoutState } from "../checkout/useCheckout";
+const blockers: Record<string, string> = {
+  ALLERGEN_BLOCKED: "A dish has an allergen you avoid",
+  DIET_BLOCKED: "A dish does not fit your diet",
+  DISH_UNAVAILABLE: "A dish is no longer available",
+  RESTAURANT_CLOSED: "The restaurant is closed",
+  BUDGET_EXCEEDED: "The total is over your order limit",
+  ETA_EXCEEDED: "Delivery would take longer than your limit",
+};
+// What is wrong with a dish already in the cart, to follow its name.
+function problem(cart: Cart, dish: Dish) {
+  if (dish.availability === "UNAVAILABLE") return "is unavailable";
+  const { diet, excluded_allergens: excluded } = cart.constraints;
+  const avoided = dish.allergens?.filter((a) => excluded?.includes(a)) ?? [];
+  if (avoided.length)
+    return (
+      "contains " +
+      avoided.join(", ").replaceAll("_", " ") +
+      ", which you avoid"
+    );
+  if (diet && diet !== "nonveg" && dish.veg_type === "nonveg")
+    return "is not vegetarian";
+  return "is outside your diet or allergens";
+}
 export function Constraints({
   cart: c,
   profile,
@@ -129,8 +152,7 @@ export function CartPanel({
               </div>
               {blocked && (
                 <p role="alert">
-                  {i.name} is {current.availability.toLowerCase()}. Remove or
-                  swap this dish.
+                  {i.name} {problem(c, current)}. Remove or swap this dish.
                 </p>
               )}
               {menu && alternative && (
@@ -200,8 +222,8 @@ export function CartPanel({
         )}
         {c.blockers.map((b) => (
           <p key={b} role="alert">
-            {b.replaceAll("_", " ").toLowerCase()} · Adjust your cart before
-            review.
+            {blockers[b] ?? b.replaceAll("_", " ").toLowerCase()} · Adjust your
+            cart before review.
           </p>
         ))}
       </section>

@@ -1033,3 +1033,25 @@ html:has(.landing) {
   --stroke: 1px solid var(--smoke);
   color: var(--bone);
 }
+
+/* Phones: the header has to hold the logo, theme button, action and Menu. */
+@media (max-width: 30rem) {
+  .landing nav.bar {
+    gap: var(--unit);
+  }
+  .landing nav.bar .act {
+    padding-inline: var(--sm);
+  }
+  .landing nav.bar .act .more {
+    display: none;
+  }
+}
+@media (max-width: 22.49rem) {
+  .landing nav.bar .logo .name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}

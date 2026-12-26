@@ -19,6 +19,38 @@ type Props = {
   choose: (r: Restaurant, d: Dish) => void;
   outgoing?: Cart["items"][number];
 };
+// Why a dish cannot be chosen, in the person's terms.
+function blocked(
+  cart: Cart,
+  restaurant: Restaurant,
+  dish: Dish,
+  outgoing: Props["outgoing"],
+  replace: boolean,
+) {
+  if (dish.dish_id === outgoing?.dish_id) return "In your cart now";
+  if (dish.availability === "UNAVAILABLE") return "Unavailable";
+  if (!restaurant.is_open) return "Restaurant closed";
+  const {
+    diet,
+    excluded_allergens: excluded,
+    max_eta_minutes: eta,
+  } = cart.constraints;
+  const avoided = dish.allergens?.filter((a) => excluded?.includes(a)) ?? [];
+  if (avoided.length)
+    return "You avoid " + avoided.join(", ").replaceAll("_", " ");
+  if (dish.availability === "RESTRICTED")
+    return diet && diet !== "nonveg" && dish.veg_type === "nonveg"
+      ? "Not vegetarian"
+      : "Outside your diet or allergens";
+  if (eta != null && dish.eta_minutes != null && dish.eta_minutes > eta)
+    return "Over your " + eta + " min limit";
+  const cost =
+    (replace ? 0 : cart.total_paise - (outgoing?.line_total_paise ?? 0)) +
+    dish.price_paise * (outgoing?.quantity ?? 1);
+  if (cost > cart.max_total_paise)
+    return "Over your " + inr(cart.max_total_paise) + " order limit";
+  return "Check cart requirements";
+}
 export function DishCard({
   restaurant: r,
   dish: d,
@@ -34,6 +66,8 @@ export function DishCard({
     canChoose(cart, d, outgoing, replace) &&
     (!outgoing || (!replace && d.dish_id !== outgoing.dish_id));
   const [details, setDetails] = useState(false);
+  // A mouse reads the details by hovering; touch and keys press the button.
+  const hovering = useRef(false);
   const allergens =
     d.allergens === null
       ? "Allergens unknown"
@@ -41,14 +75,33 @@ export function DishCard({
         ? "Contains " + d.allergens.join(", ").replaceAll("_", " ")
         : "No listed allergens";
   return (
-    <article className="dish">
+    <article
+      className="dish"
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || !details) return;
+        // Closes the details only, not the dialog they may be in.
+        e.preventDefault();
+        setDetails(false);
+      }}
+    >
       <div className="row dish-head">
         <h3>{d.name}</h3>
         <Button
           variant="ghost"
           aria-label={"Details for " + d.name}
           aria-expanded={details}
-          onClick={() => setDetails(!details)}
+          onPointerEnter={(e) => {
+            if (e.pointerType !== "mouse") return;
+            hovering.current = true;
+            setDetails(true);
+          }}
+          onPointerLeave={(e) => {
+            if (e.pointerType !== "mouse") return;
+            hovering.current = false;
+            setDetails(false);
+          }}
+          onClick={() => setDetails(hovering.current || !details)}
+          onBlur={() => setDetails(false)}
         >
           <Info />
         </Button>
@@ -88,30 +141,33 @@ export function DishCard({
           </li>
         )}
       </ul>
-      {details && (
-        <dl className="details">
-          <dt>Allergens</dt>
-          <dd>{allergens}</dd>
-          <dt>Estimated time</dt>
-          <dd>
-            {d.eta_minutes == null
-              ? "Unavailable"
-              : d.eta_minutes + " min estimate"}
-          </dd>
-          <dt>Preparation</dt>
-          <dd>
-            {d.prep_minutes == null ? "Unknown" : d.prep_minutes + " min"}
-          </dd>
-          <dt>Jain friendly</dt>
-          <dd>
-            {d.jain_friendly == null
-              ? "Unknown"
-              : d.jain_friendly
-                ? "Yes"
-                : "No"}
-          </dd>
-        </dl>
-      )}
+      {/* The details float over the card, so no card changes size. */}
+      <div className="about">
+        {details && (
+          <dl className="details">
+            <dt>Allergens</dt>
+            <dd>{allergens}</dd>
+            <dt>Estimated time</dt>
+            <dd>
+              {d.eta_minutes == null
+                ? "Unavailable"
+                : d.eta_minutes + " min estimate"}
+            </dd>
+            <dt>Preparation</dt>
+            <dd>
+              {d.prep_minutes == null ? "Unknown" : d.prep_minutes + " min"}
+            </dd>
+            <dt>Jain friendly</dt>
+            <dd>
+              {d.jain_friendly == null
+                ? "Unknown"
+                : d.jain_friendly
+                  ? "Yes"
+                  : "No"}
+            </dd>
+          </dl>
+        )}
+      </div>
       <div className="row dish-foot">
         <strong className="price">{inr(d.price_paise)}</strong>
         {allowed ? (
@@ -130,11 +186,7 @@ export function DishCard({
             </span>
           </Button>
         ) : (
-          <small>
-            {d.availability === "AVAILABLE"
-              ? "Check cart requirements"
-              : d.availability.toLowerCase()}
-          </small>
+          <small>{blocked(cart, r, d, outgoing, replace)}</small>
         )}
       </div>
     </article>
@@ -223,10 +275,16 @@ export function Results({
     <section className="stack">
       {outgoing ? (
         <>
-          <h2>Replace {outgoing.name}</h2>
-          <Button disabled={loading} onClick={() => open(cart.restaurant_id!)}>
-            See this restaurant’s menu
-          </Button>
+          <div className="toolbar">
+            <h2>Replace {outgoing.name}</h2>
+            <Button
+              variant="outline"
+              disabled={loading}
+              onClick={() => open(cart.restaurant_id!)}
+            >
+              See this restaurant’s menu
+            </Button>
+          </div>
         </>
       ) : (
         <>
@@ -288,9 +346,11 @@ export function Results({
               {r.rating} ★ · {r.is_open ? r.cuisine : "Closed"}
             </span>
           </div>
-          {matching_dishes.map((d) => (
-            <DishCard key={d.dish_id} restaurant={r} dish={d} {...props} />
-          ))}
+          <div className="dishes">
+            {matching_dishes.map((d) => (
+              <DishCard key={d.dish_id} restaurant={r} dish={d} {...props} />
+            ))}
+          </div>
           {!menu && (
             <Button
               disabled={loading}

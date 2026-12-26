@@ -644,8 +644,6 @@
     flex: 1;
     padding: var(--xs);
     margin-inline: calc(-1 * var(--xs));
-    scrollbar-gutter: stable;
-    scrollbar-color: var(--smoke) transparent;
   }
   .sheet-title {
     margin-bottom: var(--md);
@@ -740,10 +738,6 @@
     }
     .brand .bowl {
       width: 1.5rem;
-    }
-    /* The city stays in the profile button's name; four targets do not fit. */
-    .pill.city {
-      display: none;
     }
     header .button.pill {
       min-height: var(--tap);
@@ -1020,7 +1014,19 @@
     font-size: 0.6875rem;
     font-weight: 600;
   }
+  .about {
+    position: relative;
+    height: 0;
+    /* Takes back the card's gap: the anchor holds no room of its own. */
+    margin-top: -0.375rem;
+  }
   .details {
+    position: absolute;
+    top: 0;
+    inset-inline: 0;
+    z-index: 2;
+    box-shadow: var(--shadow);
+    color: var(--foreground);
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     gap: var(--unit) var(--md);
@@ -1985,5 +1991,134 @@
   /* A dialog over the landing page blurs it. */
   body:has(.landing) dialog::backdrop {
     backdrop-filter: blur(10px);
+  }
+}
+@layer components {
+  /* A sheet is not a control: its focus needs no ring of its own. */
+  dialog:focus-visible {
+    outline: none;
+  }
+  /* Sheets and panes scroll without showing a bar. */
+  dialog,
+  dialog *,
+  .scroll,
+  aside {
+    scrollbar-width: none;
+  }
+  dialog::-webkit-scrollbar,
+  dialog *::-webkit-scrollbar,
+  .scroll::-webkit-scrollbar,
+  aside::-webkit-scrollbar {
+    display: none;
+  }
+  /* Broad sheets for long content. Phones keep the full-width sheet. */
+  @media (min-width: 36.01rem) {
+    dialog[data-size="medium"] {
+      width: min(46rem, 96vw);
+    }
+    /* A steady height, so the sheet does not jump as its list arrives. */
+    dialog[data-size="large"] {
+      width: min(68rem, 96vw);
+      min-height: min(36rem, 92dvh);
+    }
+  }
+  /* The broad sheets wear the chat panel's ground and line art. */
+  dialog[data-size="large"] {
+    background: var(--background);
+    border-radius: var(--frame);
+  }
+  dialog[data-size="large"] > .art.art-stage {
+    display: block;
+    height: 100%;
+    /* Softer than in the chat: here it must stay behind what is being read. */
+    filter: blur(3px);
+    opacity: 0.1;
+  }
+  .order-card {
+    background: var(--surface);
+  }
+  /* Outline buttons sit on the line art, so they need a ground of their own. */
+  dialog[data-size="large"]
+    :is(.sheet-title, .toolbar)
+    .button[data-variant="outline"],
+  dialog[data-size="large"] .sheet-title .button {
+    background: var(--background);
+  }
+  .dishes,
+  .history {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+    column-gap: var(--xl);
+    row-gap: var(--sm);
+  }
+  .dishes .dish-foot {
+    margin-top: auto;
+  }
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sm);
+  }
+  .toolbar .meta,
+  .toolbar h2 {
+    flex: 1 1 14rem;
+  }
+  .nothing {
+    padding: var(--xl) var(--md);
+    border: 1px dashed var(--divider);
+    border-radius: var(--panel);
+    text-align: center;
+    color: var(--muted-foreground);
+  }
+  .order-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sm);
+    padding: var(--md);
+    border: var(--rule);
+    border-radius: var(--panel);
+  }
+  .order-card > .row {
+    justify-content: space-between;
+  }
+  .order-when {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--xs);
+    color: var(--muted-foreground);
+  }
+  .status {
+    padding: var(--unit) var(--sm);
+    border: var(--rule);
+    border-radius: var(--pill);
+    font-size: var(--meta);
+    font-weight: 600;
+    color: var(--action-text);
+  }
+  .status[data-status="DELIVERED"] {
+    color: var(--success);
+  }
+  .status[data-status="CANCELLED"] {
+    color: var(--muted-foreground);
+  }
+  .order-foot {
+    margin-top: auto;
+    padding-top: var(--xs);
+    border-top: var(--rule);
+    color: var(--muted-foreground);
+  }
+  /* A text link with an arrow, not a button shape. */
+  .order-foot .button {
+    padding-inline: var(--xs);
+    color: var(--action-text);
+    text-decoration: none;
+  }
+  /* One order reads as a column, even in a broad sheet. */
+  .order {
+    width: min(36rem, 100%);
+    margin-inline: auto;
   }
 }

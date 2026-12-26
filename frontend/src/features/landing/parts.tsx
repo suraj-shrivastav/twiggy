@@ -32,7 +32,7 @@ export function Mark() {
   return (
     <span className="logo">
       <Bowl />
-      Twiggy Genie
+      <span className="name">Twiggy Genie</span>
     </span>
   );
 }
