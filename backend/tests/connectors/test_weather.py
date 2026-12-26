@@ -235,3 +235,13 @@ async def test_a_failure_is_reported_in_one_safe_word(bad, reason, caplog):
         assert await service(Provider(bad)).current(City.PUNE) is None
     [line] = [x for x in lines if x.getMessage() == "weather_unavailable"]
     assert line.fields == {"city": "Pune", "reason": reason}
+
+
+async def test_a_turned_away_request_is_reported_with_its_status(caplog):
+    """A rate limit and a dead network need different repairs."""
+    caplog.set_level(logging.INFO, logger="twiggy")
+    busy = httpx.Response(429, json={"error": True, "reason": "secret provider words"})
+    with logged() as lines:
+        assert await service(Provider(busy)).current(City.PUNE) is None
+    [line] = [x for x in lines if x.getMessage() == "weather_unavailable"]
+    assert line.fields == {"city": "Pune", "reason": "unreachable", "status": 429}
