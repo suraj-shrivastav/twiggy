@@ -3,6 +3,7 @@
 import base64
 import json
 from datetime import datetime
+from difflib import get_close_matches
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncConnection
@@ -10,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from app.commerce import data
 from app.commerce.eligibility import Rules, stricter_diet, violations
 from app.commerce.policy import normalize_allergens
+from app.commerce.similar import MOST, dish_text
 from app.core.contracts import (
     DishFilters,
     ErrorCode,
@@ -54,6 +56,21 @@ def _words(text: str) -> list[str]:
 def named(name: str, asked: str | None) -> bool:
     """Every word the person used appears in the name, in any order."""
     return asked is None or all(word in name.casefold() for word in _words(asked))
+
+
+def similar_spellings(names: list[str], asked: str) -> list[str]:
+    """Dish names that match once each asked word is corrected to a word on these menus.
+
+    Spelling only: "panner" finds "Paneer". Names are suggested, never searched or added.
+    """
+    plain = sorted({dish_text(name) for name in names})
+    known = sorted({word for name in plain for word in _words(name)})
+    words = _words(asked)
+    fixed = [(get_close_matches(word, known, n=1, cutoff=0.7) or [word])[0] for word in words]
+    if fixed == words:
+        return []
+    meant = " ".join(fixed)
+    return sorted((name for name in plain if named(name, meant)), key=len)[:MOST]
 
 
 class Cursor:
@@ -139,11 +156,19 @@ async def search(
                 matching_dishes=[data.to_dish(row, eta, rules) for row, eta in eligible[:3]],
             )
         )
+    similar: list[str] = []
+    if query.dish_name and not matches:
+        names = [row.name for rows in by_restaurant.values() for row in rows]
+        if not any(named(name, query.dish_name) for name in names):
+            similar = similar_spellings(names, query.dish_name)
+
     next_cursor = None
     if more:
         last = matches[-1].restaurant
         next_cursor = cursor.write(last.rating, last.restaurant_id)
-    return SearchRestaurantsResult(restaurants=matches, next_cursor=next_cursor)
+    return SearchRestaurantsResult(
+        restaurants=matches, next_cursor=next_cursor, similar_dish_names=similar
+    )
 
 
 async def menu(

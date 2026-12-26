@@ -2593,6 +2593,13 @@
             },
             "title": "Restaurants",
             "type": "array"
+          },
+          "similar_dish_names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Similar Dish Names",
+            "type": "array"
           }
         },
         "required": [

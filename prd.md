@@ -147,7 +147,7 @@ In the schema notation below, `?` means an optional field and `null` is an expli
 
 | Tool | Input object | Success result object |
 | --- | --- | --- |
-| `search_restaurants` | `{city?: City, cuisine?: str, min_rating?: float, filters?: DishFilters, cursor?: str, limit?: int}` | `{restaurants: RestaurantMatch[], next_cursor: str or null}` |
+| `search_restaurants` | `{city?: City, cuisine?: str, min_rating?: float, filters?: DishFilters, cursor?: str, limit?: int}` | `{restaurants: RestaurantMatch[], next_cursor: str or null, similar_dish_names: str[]}`; the names are spellings to ask about, filled only when no dish has the asked name |
 | `get_menu` | `{restaurant_id: str, filters?: DishFilters, cursor?: str, limit?: int}` | `{restaurant: Restaurant, dishes: Dish[], next_cursor: str or null}` |
 | `add_to_cart` | `{dish_id: str, quantity: int, constraints?: Constraints, replace_cart?: bool, cart_id?: str, idempotency_key?: str}` | `Cart` |
 | `view_cart` | `{cart_id?: str}` | `Cart` |
