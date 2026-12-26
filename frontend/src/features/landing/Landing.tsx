@@ -2,6 +2,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import Image from "next/image";
 import { MisoPortrait } from "@/features/mascot";
 import { cravings, clients, REPO_URL } from "./content";
+import { AuthorLinks } from "./AuthorLinks";
 import { Corners, Mark, Snippets, Spark } from "./parts";
 import "./landing.css";
 
@@ -449,10 +450,12 @@ export function Landing() {
             <a href="/api/docs">API docs</a>
           </li>
           <li>
-            <a href={REPO_URL}>GitHub</a>
+            <a href={REPO_URL}>Project on GitHub</a>
           </li>
         </ul>
         <small>Simulated orders. No payment required.</small>
+        <AuthorLinks />
+        <small>Built by Suraj</small>
       </footer>
     </div>
   );

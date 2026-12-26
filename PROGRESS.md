@@ -1929,3 +1929,9 @@ On branch `docs/submission`, not committed.
 - Live switches checked through that login: preference memory, scheduled orders, live tracking and suggestions on; voice off.
 - README blanks filled. Open: dataset redistribution; commit and merge.
 - Before publishing: provider and model names replaced by neutral wording in docs, eval reports (some renamed) and test comments; `CLAUDE.md` no longer tracked. Frontend lint, typecheck and 228 unit tests passed; secret scan of files and history clean. Git history still holds the old names.
+
+## Author credit in the landing footer · 26 December 2026
+
+On branch `feat/footer-credit`.
+
+- The very bottom of the footer has icon links to the author's portfolio, GitHub and LinkedIn; the repository link now reads "Project on GitHub".

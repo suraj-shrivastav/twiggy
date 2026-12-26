@@ -1,5 +1,11 @@
 export const MCP_URL = "https://twiggy-8ja9.onrender.com/mcp";
-export const REPO_URL = "https://github.com/suraj-shrivastav/twiggy";
+export const AUTHOR = {
+  name: "Suraj Shrivastav",
+  github: "https://github.com/suraj-shrivastav",
+  linkedin: "https://www.linkedin.com/in/suraj-shrivastav/",
+  portfolio: "https://newportfolio-nine-bice.vercel.app/",
+};
+export const REPO_URL = AUTHOR.github + "/twiggy";
 
 const json = (server: object) =>
   JSON.stringify({ mcpServers: { twiggy: server } }, null, 2);
