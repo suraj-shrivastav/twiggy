@@ -1839,3 +1839,11 @@ On branch `fix/tests-and-usual`.
 - The local `.env` has preference memory off, and the local server received no chat turn, so the owner's own sessions were not inspected.
 - Then the owner asked for the fix. The usual order is now used only when asked for, or when the request gives nothing to choose by (`genie-20`). Probe, 3 runs each: "something different today", "suggest something new", "something spicy", "veg food for two" and "something sweet under 300" left the usual out; "something quick" used it once in 3; "my usual", "same as before", "I am hungry", "order lunch" and "what should I eat" used it.
 - Backend: ruff clean, 105 chat tests that need no database passed. The database tests were not run: the owner asked not to use the test database, and they create and drop databases, so they were not pointed at the deployed one.
+
+## Voice removed from the landing page · 26 December 2026
+
+On branch `fix/landing-no-voice`.
+
+- Voice is behind a switch, so the landing page no longer mentions it: the "Say it" step says "Type what you want", and the Voice feature tile is gone. The last two feature tiles are wider so the grid has no gap; on phones the last one spans the row.
+- Checks: unit 228 of 228, lint, typecheck, features section viewed at 1280 and 390 wide. Browser tests not run.
+- Seen, not changed: at 390 wide the header's Menu button runs off the right of the header.
