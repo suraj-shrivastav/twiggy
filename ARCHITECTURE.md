@@ -23,7 +23,7 @@ flowchart LR
     Auth["Supabase Auth"]
     DB[("Supabase PostgreSQL<br/>row-level security, pgvector")]
     LLM["Chat model<br/>OpenAI-compatible API"]
-    Other["Optional services<br/>embeddings, speech, Open-Meteo"]
+    Other["Optional services<br/>embeddings, speech, Open-Meteo, OpenWeather"]
 
     Browser <-->|HTTPS| API
     API --> Auth

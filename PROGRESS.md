@@ -1951,3 +1951,12 @@ On branch `fix/weather-status`.
 - On the live site every city returned no weather; Render logs said only `unreachable`. The log line now carries the HTTP status when the provider answered.
 - Checks: 52 weather tests, ruff, mypy.
 - Open: weather is still unavailable on the live site. A second provider is the likely repair once the status is known.
+
+## Second weather source · 26 December 2026
+
+On branch `feat/weather-fallback`.
+
+- The live site got HTTP 429 from Open-Meteo for every city. With `OPENWEATHER_API_KEY` set, OpenWeather is asked when Open-Meteo gives nothing. Both credited on the landing page.
+- The HTTP client logged full request addresses, which would have held the key; that log is silenced and tested.
+- Checks: backend tests, ruff, mypy; frontend lint, typecheck, unit tests.
+- Open: the key must be set on Render; not yet tried against the real OpenWeather API.

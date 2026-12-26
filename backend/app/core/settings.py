@@ -85,6 +85,8 @@ class Settings(BaseSettings):
     # Open-Meteo's forecast endpoint. It takes no key, and its free service is for
     # non-commercial use only.
     open_meteo_base_url: str = "https://api.open-meteo.com/v1/forecast"
+    # Asked only when Open-Meteo gives nothing, for example when it rate-limits a shared host.
+    openweather_api_key: SecretStr | None = None
     tts_base_url: str | None = None
     tts_api_key: SecretStr | None = None
     # The model names the voice too, for example provider-voice.

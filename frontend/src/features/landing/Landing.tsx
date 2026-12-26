@@ -338,7 +338,8 @@ function Features() {
         ))}
       </ul>
       <small>
-        Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a>
+        Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a> and{" "}
+        <a href="https://openweathermap.org/">OpenWeather</a>
       </small>
     </section>
   );

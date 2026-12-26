@@ -157,7 +157,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.weather = None
     if settings.enable_contextual_suggestions:
         # Its clock is the real one, whatever clock the orders run on.
-        app.state.weather = WeatherService(settings.open_meteo_base_url)
+        key = settings.openweather_api_key
+        app.state.weather = WeatherService(
+            settings.open_meteo_base_url,
+            fallback_key=key.get_secret_value() if key else None,
+        )
     if settings.database_url:
         # Eight for transactions and two that read credentials: the same ten as before.
         app.state.db = Database(settings.database_url.get_secret_value(), pool_size=8)
