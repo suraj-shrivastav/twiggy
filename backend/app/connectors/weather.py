@@ -108,12 +108,14 @@ class WeatherService:
             "timeformat": "unixtime",
         }
         reason = "unreachable"
+        status: dict[str, int] = {}  # Empty when no answer came at all.
         for _ in range(ATTEMPTS):
             try:
                 response = await self.http.get(self.url, params=params)
             except httpx.HTTPError:
                 continue
             if response.status_code in _RETRYABLE:
+                status = {"status": response.status_code}
                 continue
             if response.status_code != 200:
                 reason = "refused"
@@ -124,7 +126,7 @@ class WeatherService:
                 reason = "malformed"
                 break
         # One safe word. The provider's own words are not kept.
-        event("weather_unavailable", city=city.value, reason=reason)
+        event("weather_unavailable", city=city.value, reason=reason, **status)
         return None
 
     async def close(self) -> None:

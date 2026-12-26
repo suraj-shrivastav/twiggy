@@ -1943,3 +1943,11 @@ On branch `fix/search-typo`.
 - `search_restaurants` returns `similar_dish_names` when no dish has the asked name, by correcting each word against the city's menus. Nothing is searched or added without the client asking. API contract and web types regenerated.
 - Checks: backend 806 tests on a local throwaway database, ruff, mypy; frontend typecheck and 228 unit tests.
 - Open: the tool description changed, so the chat model reads a new sentence; the 40-case evaluation was not re-run.
+
+## Weather failure shows its HTTP status · 26 December 2026
+
+On branch `fix/weather-status`.
+
+- On the live site every city returned no weather; Render logs said only `unreachable`. The log line now carries the HTTP status when the provider answered.
+- Checks: 52 weather tests, ruff, mypy.
+- Open: weather is still unavailable on the live site. A second provider is the likely repair once the status is known.
