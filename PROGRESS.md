@@ -1715,3 +1715,12 @@ Full report: [docs/latency-fixes.md](docs/latency-fixes.md). 17 code commits, lo
 **Waiting for the owner.** The word to push `perf/latency-fixes` and open a pull request. Setting `LLM_REASONING_EFFORT=none` on Render and in `.env.render` if it is missing. Deleting `MCP_SERVER_URL` on Render and in `.env.render`. A choice on each item not built.
 
 **Model spend so far:** about US$1.60 of the US$10 allowed.
+
+## Schedule dialog: a calendar and a list of times (`fix/schedule-picker`) · 26 December 2026
+
+The owner found the dialog cluttered: four rows of pills for day, hour, minute and AM/PM, with day names broken over three lines.
+
+- **Changed:** a calendar of the weeks that hold today and the next 7 days, and one themed list of times, every 15 minutes. Days and times the server would refuse cannot be chosen. A time that passes while the dialog is open is still refused with the same message. No server or contract change.
+- **Test first:** 3 new picker tests failed on the old dialog, then passed.
+- **Checks:** frontend unit tests 221, lint, typecheck, prettier, build and Playwright 16 pass. Looked at in Chromium on desktop and phone width with stubbed data.
+- **Not checked:** Safari and Firefox, where the list of times opens as the browser's own menu; the dialog against the real backend.
