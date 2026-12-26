@@ -537,6 +537,9 @@ html:has(.landing) {
   grid-column: span 3;
   min-height: 14rem;
 }
+.landing .bento .card:nth-child(n + 6) {
+  grid-column: span 3;
+}
 .landing .card {
   display: grid;
   gap: var(--sm);
@@ -912,6 +915,12 @@ html:has(.landing) {
   .landing .bento .wide {
     grid-column: span 2;
     min-height: 0;
+  }
+  .landing .bento .card:nth-child(n + 6) {
+    grid-column: span 1;
+  }
+  .landing .bento .card:last-child {
+    grid-column: span 2;
   }
   .landing .stage {
     margin-top: 5rem;

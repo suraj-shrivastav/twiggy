@@ -149,7 +149,7 @@ function Ribbon() {
 }
 
 const steps = [
-  ["Say it", "Type or speak what you want in plain words.", "“teekha paneer”"],
+  ["Say it", "Type what you want in plain words.", "“teekha paneer”"],
   ["Pick it", "Compare a short list that fits your limits.", "★ 4.8 · ₹100"],
   ["Check it", "See items, total, address and time.", "Total ₹200"],
   ["Approve it", "Confirm, then follow the simulated delivery.", "Placed ✓"],
@@ -315,7 +315,6 @@ const features = [
   ],
   ["Your usual", "Reorder from your history in one line.", ""],
   ["Hinglish", "“Do samosa, no peanut” works.", ""],
-  ["Voice", "Speak your order and hear the reply.", ""],
   ["Schedule a meal", "Pick the time. Genie places it then.", ""],
   ["Weather picks", "Ideas that suit the meal time and sky.", ""],
   ["Taste memory", "Suggestions that learn what you like.", ""],
