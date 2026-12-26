@@ -992,3 +992,31 @@ html:has(.landing) {
     font-size: 1rem;
   }
 }
+
+/* Light: the ink bands turn to paper, so they still alternate with the bone ones. */
+:root[data-theme="light"] .landing .ink {
+  --background: var(--bone-hi);
+  --foreground: var(--ink);
+  --card: var(--white);
+  --muted-foreground: var(--smoke);
+  --action-text: var(--rust);
+  --rule: 1px solid var(--bone-lo);
+  --ring: var(--ink);
+  --act: var(--chilli);
+  --act-text: var(--white);
+}
+:root[data-theme="light"] .landing .grid {
+  --hairline: var(--bone);
+}
+/* The bar, its menu and the demo stay dark in both themes. */
+.landing .bar,
+.landing .demo {
+  --foreground: var(--bone);
+  --muted-foreground: var(--ash);
+  --action-text: var(--ember);
+  --ring: var(--bone-hi);
+  --accent: var(--hairline);
+  --accent-foreground: var(--bone-hi);
+  --stroke: 1px solid var(--smoke);
+  color: var(--bone);
+}

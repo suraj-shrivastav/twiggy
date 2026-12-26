@@ -1,7 +1,7 @@
 @import "tailwindcss" source(none);
 @source "../";
 :root {
-  /* The app is dark, so the browser's own controls (date picker, scrollbars) are too. */
+  /* Dark unless data-theme says light. The browser's own controls follow. */
   color-scheme: dark;
   accent-color: var(--ember);
   /* Ink and bone: two tones and one accent. */
@@ -56,6 +56,7 @@
   --message-user: var(--bone-hi);
   --muted: var(--coal);
   --muted-foreground: var(--ash);
+  --lede: var(--bone-lo);
   --input: var(--smoke);
   --divider: var(--hairline);
   --border: var(--divider);
@@ -131,6 +132,75 @@
   --add-text: var(--white);
   --rule: 1px solid var(--bone-lo);
   --stroke: 1px solid var(--ash);
+}
+/* Light: the same names, in their cream and ink forms. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  accent-color: var(--chilli);
+  --background: var(--bone);
+  --foreground: var(--ink);
+  --surface: var(--bone-hi);
+  --card: var(--bone-hi);
+  --popover: var(--bone-hi);
+  --primary: var(--ink);
+  --primary-foreground: var(--bone-hi);
+  --primary-hover: var(--coal);
+  --ring: var(--ink);
+  --accent: var(--bone-lo);
+  --accent-foreground: var(--ink);
+  --secondary: var(--bone-lo);
+  --secondary-foreground: var(--ink);
+  --action-text: var(--rust);
+  --message-user: var(--ink);
+  --muted: var(--bone-hi);
+  --muted-foreground: var(--smoke);
+  --lede: var(--smoke);
+  --input: var(--ash);
+  --divider: var(--bone-lo);
+  --success: var(--green);
+  --success-surface: color-mix(in srgb, var(--green) 14%, var(--bone-hi));
+  --warning: var(--amber);
+  --warning-surface: var(--butter);
+  --destructive: var(--red);
+  --destructive-surface: color-mix(in srgb, var(--red) 10%, var(--bone-hi));
+  --destructive-foreground: var(--white);
+  --info: var(--blue);
+  --info-surface: var(--sky);
+  --overlay: color-mix(in srgb, var(--ink) 40%, transparent);
+  --spice: var(--chilli);
+  --veg: var(--green);
+  --nonveg: var(--red);
+  --egg: var(--amber);
+  --add: var(--chilli);
+  --add-text: var(--white);
+  --shadow: 0 24px 64px color-mix(in srgb, var(--ink) 18%, transparent);
+  --rule: 1px solid var(--bone-lo);
+  --stroke: 1px solid var(--ash);
+}
+/* In light the top match is the one ink card. */
+:root[data-theme="light"] .pick[data-rank="1"] {
+  --background: var(--ink);
+  --foreground: var(--bone);
+  --surface: var(--coal);
+  --card: var(--coal);
+  --muted-foreground: var(--ash);
+  --input: var(--smoke);
+  --ring: var(--bone-hi);
+  --accent: var(--hairline);
+  --accent-foreground: var(--bone-hi);
+  --action-text: var(--ember);
+  --warning: var(--honey);
+  --warning-surface: var(--umber);
+  --destructive: var(--coral);
+  --destructive-surface: var(--maroon);
+  --spice: var(--ember);
+  --veg: var(--leaf);
+  --nonveg: var(--coral);
+  --egg: var(--honey);
+  --add: var(--bone-hi);
+  --add-text: var(--ink);
+  --rule: 1px solid var(--hairline);
+  --stroke: 1px solid var(--smoke);
 }
 @theme inline {
   --color-*: initial;
@@ -708,7 +778,7 @@
   .welcome p {
     max-width: 36ch;
     font-size: 0.9375rem;
-    color: var(--bone-lo);
+    color: var(--lede);
   }
   .account {
     width: 100%;
@@ -1142,7 +1212,7 @@
     max-width: 9em;
   }
   .hero p {
-    color: var(--bone-lo);
+    color: var(--lede);
     font-size: 0.9375rem;
     max-width: 31em;
   }
@@ -1716,5 +1786,40 @@
     .mascot-bubble {
       max-width: 11rem;
     }
+  }
+}
+
+/* What tokens alone cannot carry into light. */
+:root[data-theme="light"] .composer form {
+  background: var(--card);
+  border: var(--stroke);
+}
+:root[data-theme="light"] .miso {
+  filter: drop-shadow(0 0 1px var(--smoke));
+}
+/* The sign-in screens have no header: the switch sits in the corner. */
+.auth > .theme-toggle,
+.center > .theme-toggle {
+  position: fixed;
+  top: var(--md);
+  right: var(--md);
+  z-index: 2;
+}
+/* On a phone the header has one row: the switch takes its place beside the pills. */
+@media (max-width: 36rem) {
+  header,
+  header nav {
+    flex-wrap: nowrap;
+    gap: var(--unit);
+  }
+  header .brand {
+    font-size: 0.875rem;
+    white-space: nowrap;
+  }
+  header .tabs {
+    padding-inline: 0;
+  }
+  header .theme-toggle {
+    flex: none;
   }
 }

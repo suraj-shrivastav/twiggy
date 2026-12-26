@@ -1724,3 +1724,11 @@ Built on branch `feat/landing` from the design in [landingdesign.md](landingdesi
 - Checks: 223 unit tests, 16 browser tests with fixtures, lint, typecheck, static build. Screenshots at 390, 768 and 1366 px show no horizontal overflow. `/docs` resolves with the same static file handler the API uses.
 - Not done: no trial on the live site or with a real backend.
 - The pages state 30-day tokens and name six MCP clients and the switched features as working, as the owner asked. Before deploy: ship the 30-day change, turn the features on, test each client. Only Claude Code has been tried; the Cursor setup is not checked against its documentation.
+
+## Light and dark theme (`feat/theme-toggle`, cut from `main` at `572a5ca`) · 26 December 2026
+
+Plan: `docs/superpowers/plans/2026-12-26-theme-toggle.md`. A sun/moon switch is in the app header, the public pages' bar and the sign-in screens. The first visit follows the device; a choice is kept in this browser. Light uses the brand cream and ink, as one token block in `globals.css` plus the few places that assumed dark. No backend change.
+
+- **Tests:** `frontend/tests/theme-toggle.test.ts` and `frontend/e2e/theme.spec.ts`. The older browser specs now ask for a dark device in `playwright.config.ts`, because they describe the dark theme.
+- **Failing before this work:** `e2e/orders.spec.ts` is unstable and fails on `main` too: it looks for a button named exactly "Orders", and the arriving-order badge is part of the name. Unit test "shows in the chat why a quiet reading failed" is still unstable.
+- **Not checked:** Safari and Firefox, a real phone, a formal contrast measurement, the real backend.

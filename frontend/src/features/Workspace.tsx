@@ -1,3 +1,4 @@
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { Orders } from "./orders/Orders";
 import { useOrderSignals } from "./orders/signals";
 import { useOrderFeed } from "./orders/useOrderFeed";
@@ -245,6 +246,7 @@ export function Workspace({
             <UserRound />
             <span>Profile</span>
           </Button>
+          <ThemeToggle />
         </nav>
       }
       cart={panel}
