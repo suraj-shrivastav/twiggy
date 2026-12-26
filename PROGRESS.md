@@ -1742,3 +1742,11 @@ The owner found the dialog cluttered: four rows of pills for day, hour, minute a
 - **Test first:** 3 new picker tests failed on the old dialog, then passed.
 - **Checks:** frontend unit tests 221, lint, typecheck, prettier, build and Playwright 16 pass. Looked at in Chromium on desktop and phone width with stubbed data.
 - **Not checked:** Safari and Firefox, where the list of times opens as the browser's own menu; the dialog against the real backend.
+
+## Light and dark theme (`feat/theme-toggle`, cut from `main` at `572a5ca`) · 26 December 2026
+
+Plan: `docs/superpowers/plans/2026-12-26-theme-toggle.md`. A sun/moon switch is in the app header, the public pages' bar and the sign-in screens. The first visit follows the device; a choice is kept in this browser. Light uses the brand cream and ink, as one token block in `globals.css` plus the few places that assumed dark. No backend change.
+
+- **Tests:** `frontend/tests/theme-toggle.test.ts` and `frontend/e2e/theme.spec.ts`. The older browser specs now ask for a dark device in `playwright.config.ts`, because they describe the dark theme.
+- **Failing before this work:** `e2e/orders.spec.ts` is unstable and fails on `main` too: it looks for a button named exactly "Orders", and the arriving-order badge is part of the name. Unit test "shows in the chat why a quiet reading failed" is still unstable.
+- **Not checked:** Safari and Firefox, a real phone, a formal contrast measurement, the real backend.

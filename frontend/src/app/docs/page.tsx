@@ -1,5 +1,6 @@
 /* A full load is wanted: "/" reads the hash when it starts. */
 /* eslint-disable @next/next/no-html-link-for-pages */
+import { ThemeToggle } from "@/components/ThemeToggle";
 import type { Metadata } from "next";
 import { MCP_URL, tools } from "@/features/landing/content";
 import { Mark, Snippets } from "@/features/landing/parts";
@@ -58,6 +59,7 @@ export default function Docs() {
         <a href="/" aria-label="Twiggy Genie home">
           <Mark />
         </a>
+        <ThemeToggle />
         <a className="quiet signin" href="/#signin">
           Sign in
         </a>

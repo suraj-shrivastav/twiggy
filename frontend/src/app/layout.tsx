@@ -1,4 +1,5 @@
 import localFont from "next/font/local";
+import { themeScript } from "@/lib/theme";
 import "./globals.css";
 // Preloaded with the page. The stylesheet reads the two families as --display and --body.
 const display = localFont({
@@ -37,7 +38,11 @@ export const metadata = {
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    // The theme script sets data-theme before React starts.
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body className={display.variable + " " + body.variable}>{children}</body>
     </html>
   );

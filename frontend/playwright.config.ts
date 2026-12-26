@@ -7,7 +7,8 @@ export default defineConfig({
   testDir: "e2e",
   outputDir: "test-results/playwright",
   workers: 1,
-  use: { baseURL },
+  // The specs describe the dark theme. e2e/theme.spec.ts covers light.
+  use: { baseURL, colorScheme: "dark" },
   webServer: origin
     ? undefined
     : {

@@ -1,3 +1,4 @@
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { Api, Failure, message } from "@/lib/api";
@@ -161,6 +162,8 @@ export function AuthForm({
           </Button>
         )}
       </section>
+      {/* Last in order, so the first Tab still reaches the form. */}
+      <ThemeToggle />
     </main>
   );
 }

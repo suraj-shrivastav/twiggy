@@ -1,4 +1,5 @@
 "use client";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { useState, useEffect, useRef, useSyncExternalStore } from "react";
 import { Landing } from "@/features/landing/Landing";
 import { Api, message } from "@/lib/api";
@@ -265,6 +266,7 @@ export default function Page() {
         {notice && <p role="status">{notice}</p>}
         {settings}
       </section>
+      <ThemeToggle />
     </main>
   );
 }

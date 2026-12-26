@@ -1,3 +1,4 @@
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { MisoPortrait } from "@/features/mascot";
 import { cravings, clients, REPO_URL } from "./content";
 import { Corners, Mark, Snippets, Spark } from "./parts";
@@ -22,6 +23,7 @@ function Nav() {
           </li>
         ))}
       </ul>
+      <ThemeToggle />
       <a className="quiet signin" href="#signin">
         Sign in
       </a>
@@ -124,7 +126,9 @@ function Ribbon() {
           <a
             href="#signup"
             tabIndex={copy ? -1 : undefined}
-            onClick={() => globalThis.sessionStorage?.setItem("twiggy-draft", c)}
+            onClick={() =>
+              globalThis.sessionStorage?.setItem("twiggy-draft", c)
+            }
           >
             {c}
           </a>
