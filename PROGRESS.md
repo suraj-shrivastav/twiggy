@@ -1724,3 +1724,12 @@ Built on branch `feat/landing` from the design in [landingdesign.md](landingdesi
 - Checks: 223 unit tests, 16 browser tests with fixtures, lint, typecheck, static build. Screenshots at 390, 768 and 1366 px show no horizontal overflow. `/docs` resolves with the same static file handler the API uses.
 - Not done: no trial on the live site or with a real backend.
 - The pages state 30-day tokens and name six MCP clients and the switched features as working, as the owner asked. Before deploy: ship the 30-day change, turn the features on, test each client. Only Claude Code has been tried; the Cursor setup is not checked against its documentation.
+
+## External MCP token lifetime: 30 days (`feat/mcp-token-30-days`) · 26 December 2026
+
+Owner's decision: a token a user issues for an outside agent lasts 30 days, not 24 hours.
+
+- **Changed:** default and limit of `mcp_external_token_ttl_seconds` are 2592000. No migration. `.env.example` and the master plan's H07 decision say the same. The evaluator token stays at 24 hours and Genie's own token at 10 minutes or less.
+- **Test first:** a new API test failed with 86400 and passes with the change.
+- **For each environment:** a set `MCP_EXTERNAL_TOKEN_TTL_SECONDS` overrides the default. Remove it or set 2592000, only after this code is in place: the old code refuses to start with a larger value. Tokens already issued keep their 24 hours.
+- **Open, owner's choice:** the token list shows the 50 newest unexpired tokens and issuing has no limit, so an older token can drop out of the list and can then not be revoked there.
