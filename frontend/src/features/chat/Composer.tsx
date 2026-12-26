@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, useEffect } from "react";
 import { ArrowUp, Mic, Square, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Api } from "@/lib/api";
@@ -25,7 +25,11 @@ export function Composer({
   usual?: string | null; // The usual order of this meal time, offered first.
   voice?: Api; // Set only when the server offers voice input.
 }) {
-  const [text, setText] = useState("");
+  // A craving picked on the landing page waits here through sign-up.
+  const [text, setText] = useState(
+    () => globalThis.sessionStorage?.getItem("twiggy-draft") ?? "",
+  );
+  useEffect(() => globalThis.sessionStorage?.removeItem("twiggy-draft"), []);
   const field = useRef<HTMLInputElement>(null);
   // True while the box holds words that came from the microphone, edited or not.
   const spoken = useRef(false);

@@ -114,6 +114,7 @@ it.each(["before", "after"])(
         held.push(() => r(refused(401, "UNAUTHENTICATED"))),
       );
     });
+    history.replaceState(null, "", "/#signin");
     render(createElement(Page));
     await waitFor(() => expect(held).toHaveLength(2));
     const refuse = () => act(async () => held.forEach((answer) => answer()));

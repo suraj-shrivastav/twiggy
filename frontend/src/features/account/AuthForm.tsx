@@ -20,13 +20,15 @@ export function AuthForm({
   reset,
   notice,
   reload,
+  start = "login",
 }: {
   api: Api;
   reset: boolean;
   notice: string;
   reload: (notice?: string) => void;
+  start?: "login" | "signup";
 }) {
-  const [mode, setMode] = useState<Mode>(reset ? "reset" : "login");
+  const [mode, setMode] = useState<Mode>(reset ? "reset" : start);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [info, setInfo] = useState(notice);
