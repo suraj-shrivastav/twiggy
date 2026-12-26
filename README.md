@@ -69,6 +69,17 @@ A signed-in person can issue their own token (30 days) under Profile, MCP access
 | Shared group orders | Not built |
 | Real payments, couriers, restaurant systems | Out of scope |
 
+## Run with Docker
+
+With Docker running and `.env` filled in (database migrated and imported, see below):
+
+```bash
+./start.sh              # http://localhost:8000
+PORT=8080 ./start.sh    # another port
+```
+
+This builds one image and serves the web app, API and `/mcp` from it. Ctrl+C stops it. For sign-up and password emails to return to this address, add `http://localhost:<port>/api/auth/callback` to the allowed redirect URLs in Supabase.
+
 ## Set up locally
 
 Needs [uv](https://docs.astral.sh/uv/), Node 22, Docker and a Supabase project. Every setting is described in [.env.example](.env.example).
